@@ -1,0 +1,206 @@
+import type { ThemeId } from '../lib/themes';
+
+export interface Account {
+  id: string;
+  type: 'microsoft' | 'mojang' | 'offline';
+  username: string;
+  uuid?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  expiresAt?: number;
+  profile?: {
+    name: string;
+    skins: Array<{ url: string; variant: 'classic' | 'slim' }>;
+    capes: Array<{ url: string; alias: string }>;
+  };
+  isActive: boolean;
+}
+
+export interface GameVersion {
+  id: string;
+  type: 'release' | 'snapshot' | 'old_beta' | 'old_alpha';
+  releaseTime: string;
+  time: string;
+  url: string;
+  assets?: string;
+  assetIndex?: {
+    id: string;
+    url: string;
+  };
+  downloads?: {
+    client?: { url: string; sha1: string; size: number };
+    server?: { url: string; sha1: string; size: number };
+  };
+  libraries?: Array<{
+    name: string;
+    downloads: { artifact: { url: string; path: string; sha1: string; size: number } };
+    rules?: Array<{ action: 'allow' | 'disallow'; os?: { name: string } }>;
+  }>;
+  mainClass?: string;
+  arguments?: {
+    game: Array<string | { rules: Array<{ action: 'allow' | 'disallow'; os?: { name: string } }>; value: string[] }>;
+    jvm: Array<string | { rules: Array<{ action: 'allow' | 'disallow'; os?: { name: string } }>; value: string[] }>;
+  };
+}
+
+export interface VersionManifest {
+  latest: {
+    release: string;
+    snapshot: string;
+  };
+  versions: Array<{
+    id: string;
+    type: string;
+    url: string;
+    time: string;
+    releaseTime: string;
+  }>;
+}
+
+export interface GameProfile {
+  id: string;
+  name: string;
+  versionId: string;
+  // [ADDED] Optional to keep existing persisted profiles backward-compatible.
+  accountId?: string | null;
+  gameDir: string;
+  javaArgs: string;
+  memory: {
+    min: number;
+    max: number;
+  };
+  resolution?: {
+    width: number;
+    height: number;
+  };
+  resourcePacks: string[];
+  isDefault: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface MinecraftServer {
+  id: string;
+  name: string;
+  address: string;
+  port: number;
+}
+
+export interface TexturePack {
+  id: string;
+  name: string;
+  description: string;
+  path: string;
+  isZip: boolean;
+  packFormat: number;
+  isValid: boolean;
+  isEnabled: boolean;
+  icon?: string;
+}
+
+export interface MusicTrack {
+  id: string;
+  name: string;
+  path: string;
+  isDefault: boolean;
+  duration?: number;
+}
+
+export interface SpotifyAccount {
+  id: string;
+  displayName: string;
+}
+
+export interface SpotifyTrack {
+  uri: string;
+  name: string;
+  artists: string[];
+  album: string;
+  durationMs: number;
+}
+
+export interface SpotifyPlayback {
+  isPlaying: boolean;
+  progressMs: number | null;
+  deviceName: string | null;
+  track: SpotifyTrack | null;
+}
+
+export interface SpotifyBridgeConfig {
+  port: number;
+  token: string;
+}
+
+export interface MediaBridgeConfig {
+  port: number;
+  token: string;
+}
+
+export interface AppSettings {
+  theme: ThemeId;
+  reduceMotion: boolean;
+  newsFeedUrl?: string;
+  background: {
+    type: 'theme' | 'image' | 'black' | 'custom';
+    value: string;
+    startColor?: string;
+    endColor?: string;
+  };
+  music: {
+    enabled: boolean;
+    volume: number;
+    trackId: string;
+    autoPauseOnLaunch: boolean;
+    autoPauseOnHidden: boolean;
+  };
+  game: {
+    javaPath: string;
+    defaultMemory: { min: number; max: number };
+    customJvmArgs: string;
+    gameDirectory: string;
+    performanceProfile: 'balanced' | 'max-fps' | 'low-end';
+  };
+  window: {
+    width: number;
+    height: number;
+    isMaximized: boolean;
+    afterLaunch: 'stay' | 'minimize' | 'tray';
+  };
+}
+
+export interface LaunchLogEntry {
+  id: string;
+  timestamp: number;
+  level: 'info' | 'warn' | 'error' | 'debug';
+  message: string;
+  context?: Record<string, unknown>;
+}
+
+export interface LaunchOptions {
+  account: Account;
+  version: GameVersion;
+  profile: GameProfile;
+  texturePack?: TexturePack;
+  javaPath?: string;
+  jvmArgs?: string[];
+  gameDir?: string;
+}
+
+export interface DiagnosticData {
+  logs: LaunchLogEntry[];
+  config: AppSettings;
+  version: string;
+  platform: string;
+  timestamp: number;
+  accounts: Omit<Account, 'accessToken' | 'refreshToken'>[];
+  profiles: GameProfile[];
+  texturePacks: TexturePack[];
+}
+
+// [ADDED] Mods is a first-class navigation destination.
+export type TabId = 'play' | 'profiles' | 'accounts' | 'mods' | 'textures' | 'skins' | 'servers' | 'news' | 'settings' | 'about';
+
+export interface OnboardingState {
+  step: 'welcome' | 'account' | 'version' | 'texturePack' | 'music' | 'complete';
+  completedSteps: string[];
+}

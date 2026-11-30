@@ -1,0 +1,435 @@
+package com.tanlauncher.tansclient;
+
+import com.tanlauncher.spotify.TansSpotifyClient;
+import com.tanlauncher.tansclient.config.LauncherConfig;
+import com.tanlauncher.tansclient.config.ModuleConfig;
+import com.tanlauncher.tansclient.config.ClientPreferences;
+import com.tanlauncher.tansclient.config.ThemeConfig;
+import com.tanlauncher.tansclient.core.ModuleManager;
+import com.tanlauncher.tansclient.hud.HudProfileStore;
+import com.tanlauncher.tansclient.hud.HudModule;
+import com.tanlauncher.tansclient.hud.HudEditorScreen;
+import com.tanlauncher.tansclient.modules.ClientModules;
+import com.tanlauncher.tansclient.modules.hud.MediaPlayerModule;
+import com.tanlauncher.tansclient.modules.utility.ToggleSneakSprintModule;
+import com.tanlauncher.tansclient.modules.utility.ZoomModule;
+import com.tanlauncher.tansclient.modules.utility.ScreenshotHelperModule;
+import com.tanlauncher.tansclient.modules.utility.FreelookModule;
+import com.tanlauncher.tansclient.modules.performance.PerformancePresetModule;
+import com.tanlauncher.tansclient.modules.visual.FullbrightModule;
+import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
+import com.tanlauncher.tansclient.modules.utility.WaypointModule;
+import com.tanlauncher.tansclient.ui.ModuleMenuScreen;
+import com.tanlauncher.tansclient.ui.PerformanceBenchmarkScreen;
+import com.tanlauncher.tansclient.ui.UiTheme;
+import com.tanlauncher.tansclient.util.ClientInputState;
+import com.tanlauncher.tansclient.util.FrameBenchmark;
+import com.tanlauncher.tansclient.util.PerformanceHistoryStore;
+import com.tanlauncher.tansclient.waypoint.WaypointStore;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.lwjgl.glfw.GLFW;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class TansClient implements ClientModInitializer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
+    private static final ModuleManager MODULES = new ModuleManager();
+    private static final ClientInputState INPUT = new ClientInputState();
+    private static final ClientPreferences PREFERENCES = new ClientPreferences();
+    private static LauncherConfig launcherConfig = LauncherConfig.defaults();
+    private static Path moduleConfigPath;
+    private static Path themeOverridePath;
+    private static ThemeConfig launcherTheme = ThemeConfig.defaults();
+    private static Path waypointConfigPath;
+    private static Path performanceHistoryPath;
+    private static WaypointStore waypoints = new WaypointStore();
+    private static final FrameBenchmark PERFORMANCE_BENCHMARK = new FrameBenchmark();
+    private static List<FrameBenchmark.Snapshot> performanceHistory = new ArrayList<>();
+    private static KeyMapping menuKey;
+    private static KeyMapping hudEditorKey;
+    private static KeyMapping zoomKey;
+    private static KeyMapping screenshotKey;
+    private static KeyMapping freelookKey;
+    private static KeyMapping mediaPlayPauseKey;
+    private static KeyMapping mediaPreviousKey;
+    private static KeyMapping mediaNextKey;
+    private static HudProfileStore hudProfiles;
+    private static long pendingMenuOpenAt;
+
+    @Override
+    public void onInitializeClient() {
+        Path configDirectory = Minecraft.getInstance().gameDirectory.toPath()
+                .resolve("config")
+                .resolve("tansclient");
+        launcherConfig = LauncherConfig.load(
+                configDirectory.resolve("launcher.json"),
+                LOGGER
+        );
+        Path launcherThemePath = configDirectory.getParent().resolve("htr-theme.json");
+        themeOverridePath = configDirectory.resolve("theme-override.json");
+        launcherTheme = ThemeConfig.load(launcherThemePath, LOGGER);
+        UiTheme.apply(Files.isRegularFile(themeOverridePath)
+                ? ThemeConfig.load(themeOverridePath, LOGGER)
+                : launcherTheme);
+        ClientModules.register(MODULES, INPUT);
+        moduleConfigPath = configDirectory.resolve("modules.json");
+        waypointConfigPath = configDirectory.resolve("waypoints.json");
+        performanceHistoryPath = configDirectory.resolve("performance-history.json");
+        waypoints = WaypointStore.load(waypointConfigPath, LOGGER);
+        performanceHistory = PerformanceHistoryStore.load(performanceHistoryPath, LOGGER);
+        try {
+            ModuleConfig.load(moduleConfigPath, MODULES, PREFERENCES, LOGGER);
+        } catch (IOException error) {
+            LOGGER.error("Could not load HTR Client Mod module configuration.", error);
+        }
+        Path hudProfilesPath = configDirectory.resolve("hud-profiles.json");
+        try {
+            hudProfiles = HudProfileStore.load(hudProfilesPath, MODULES, LOGGER);
+        } catch (IOException error) {
+            LOGGER.error("Could not load HTR HUD profiles; using in-memory defaults.", error);
+            hudProfiles = HudProfileStore.inMemory(hudProfilesPath, MODULES, LOGGER);
+        }
+
+        menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.tansclient.open_menu",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+        ));
+        hudEditorKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.tansclient.edit_hud",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_RIGHT_ALT,
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+        ));
+        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.tansclient.zoom",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_C,
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+        ));
+        screenshotKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.tansclient.screenshot",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_F9,
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+        ));
+        freelookKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.tansclient.freelook",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_V,
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+        ));
+        mediaPreviousKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.tansclient.media_previous",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_F6,
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+        ));
+        mediaNextKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.tansclient.media_next",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_F7,
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+        ));
+        mediaPlayPauseKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.tansclient.media_play_pause",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_F8,
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+        ));
+        ClientTickEvents.END_CLIENT_TICK.register(TansSpotifyClient::onClientTick);
+        ClientTickEvents.END_CLIENT_TICK.register(INPUT::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            MediaPlayerModule media = mediaPlayer();
+            boolean previousPressed = mediaPreviousKey.consumeClick();
+            boolean nextPressed = mediaNextKey.consumeClick();
+            boolean playPausePressed = mediaPlayPauseKey.consumeClick();
+            if (media != null && media.isEnabled()) {
+                media.tick();
+                if (previousPressed) {
+                    media.previous();
+                }
+                if (nextPressed) {
+                    media.next();
+                }
+                if (playPausePressed) {
+                    media.playPause();
+                }
+            }
+            ZoomModule module = ZoomModule.instance();
+            if (module != null) {
+                module.tick(zoomKey.isDown());
+            }
+            FullbrightModule.enforceServerSafety();
+            FullbrightModule fullbright = FullbrightModule.instance();
+            if (fullbright != null) {
+                fullbright.tick();
+            }
+            PerformancePresetModule preset = PerformancePresetModule.instance();
+            if (preset != null) {
+                preset.tick();
+            }
+            ScreenshotHelperModule screenshot = ScreenshotHelperModule.instance();
+            if (screenshot != null && screenshotKey.consumeClick()) {
+                screenshot.capture(client);
+            }
+            FreelookModule freelook = FreelookModule.instance();
+            if (freelook != null) {
+                freelook.tick(freelookKey.isDown());
+            }
+            CursorScrollModule cursor = CursorScrollModule.instance();
+            if (cursor != null) {
+                cursor.tick(client);
+            }
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(WaypointModule::tick);
+        WorldRenderEvents.AFTER_ENTITIES.register(WaypointModule::render);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            boolean menuKeyPressed = menuKey.consumeClick();
+            boolean editHudPressed = hudEditorKey.consumeClick();
+            if (client.screen != null) {
+                pendingMenuOpenAt = 0;
+                if (menuKeyPressed
+                        && (client.screen instanceof PauseScreen || client.screen instanceof OptionsScreen)) {
+                    client.setScreen(new ModuleMenuScreen(
+                            client.screen, MODULES, TansClient::saveModuleConfig));
+                }
+                return;
+            }
+            if (editHudPressed) {
+                pendingMenuOpenAt = 0;
+                client.setScreen(new HudEditorScreen(
+                        null, MODULES, PREFERENCES, TansClient::saveModuleConfig, hudProfiles));
+                return;
+            }
+            long now = System.currentTimeMillis();
+            if (menuKeyPressed) {
+                pendingMenuOpenAt = now;
+            }
+            if (pendingMenuOpenAt > 0 && now - pendingMenuOpenAt >= 180) {
+                pendingMenuOpenAt = 0;
+                client.setScreen(new ModuleMenuScreen(null, MODULES, TansClient::saveModuleConfig));
+            }
+        });
+        HudRenderCallback.EVENT.register((graphics, tickCounter) -> {
+            Minecraft client = Minecraft.getInstance();
+            if (client.player == null || client.level == null || client.screen != null) {
+                return;
+            }
+            WaypointStore.currentContext(client).ifPresent(context -> {
+                String identity = benchmarkIdentity(context);
+                FrameBenchmark.Snapshot result = PERFORMANCE_BENCHMARK.recordFrame(
+                        System.nanoTime(), identity);
+                if (result != null) {
+                    performanceHistory.add(0, result);
+                    performanceHistory = new ArrayList<>(performanceHistory.stream().limit(2).toList());
+                    try {
+                        PerformanceHistoryStore.save(performanceHistoryPath, performanceHistory);
+                        client.player.displayClientMessage(Component.literal(String.format(
+                                java.util.Locale.ROOT,
+                                "HTR benchmark complete: %.1f average FPS, %.1f 1%% low.",
+                                result.averageFps(), result.onePercentLowFps())), true);
+                    } catch (IOException error) {
+                        LOGGER.error("Could not save HTR FPS benchmark history.", error);
+                        client.player.displayClientMessage(Component.literal(
+                                "HTR benchmark complete, but its result could not be saved."), true);
+                    }
+                }
+                if (PERFORMANCE_BENCHMARK.consumeCancellation()) {
+                    client.player.displayClientMessage(Component.literal(
+                            "HTR FPS benchmark cancelled because the world or dimension changed."), true);
+                }
+            });
+            float tickDelta = tickCounter.getGameTimeDeltaPartialTick(false);
+            for (var module : MODULES.hudModules()) {
+                if (module.isEnabled() && module instanceof HudModule hudModule) {
+                    hudModule.render(client, graphics, tickDelta, PREFERENCES.globalHudScale().value().floatValue());
+                }
+            }
+            ToggleSneakSprintModule toggleModule = ToggleSneakSprintModule.instance();
+            if (toggleModule != null) {
+                toggleModule.renderStatus(client, graphics);
+            }
+        });
+    }
+
+    public static LauncherConfig launcherConfig() {
+        return launcherConfig;
+    }
+
+    public static ModuleManager modules() {
+        return MODULES;
+    }
+
+    public static KeyMapping menuKey() {
+        return menuKey;
+    }
+
+    public static KeyMapping hudEditorKey() {
+        return hudEditorKey;
+    }
+
+    public static KeyMapping zoomKey() {
+        return zoomKey;
+    }
+
+    public static KeyMapping screenshotKey() {
+        return screenshotKey;
+    }
+
+    public static KeyMapping freelookKey() {
+        return freelookKey;
+    }
+
+    public static HudProfileStore hudProfiles() {
+        return hudProfiles;
+    }
+
+    public static ClientPreferences preferences() {
+        return PREFERENCES;
+    }
+
+    public static MediaPlayerModule mediaPlayer() {
+        return MODULES.find("media-player")
+                .filter(MediaPlayerModule.class::isInstance)
+                .map(MediaPlayerModule.class::cast)
+                .orElse(null);
+    }
+
+    public static ThemeConfig launcherTheme() {
+        return launcherTheme;
+    }
+
+    public static ThemeConfig currentTheme() {
+        return UiTheme.currentTheme();
+    }
+
+    public static void saveThemeOverride(ThemeConfig theme) throws IOException {
+        if (themeOverridePath == null) {
+            throw new IOException("HTR Client Mod theme configuration path is not initialized.");
+        }
+        theme.save(themeOverridePath);
+        UiTheme.apply(theme);
+        PREFERENCES.themeColor().setValue(theme.accentColor());
+        saveModuleConfig();
+    }
+
+    public static void resetThemeOverride() throws IOException {
+        if (themeOverridePath == null) {
+            throw new IOException("HTR Client Mod theme configuration path is not initialized.");
+        }
+        Files.deleteIfExists(themeOverridePath);
+        UiTheme.apply(launcherTheme);
+        PREFERENCES.themeColor().setValue(launcherTheme.accentColor());
+        saveModuleConfig();
+    }
+
+    public static WaypointStore waypoints() {
+        return waypoints;
+    }
+
+    public static FrameBenchmark performanceBenchmark() {
+        return PERFORMANCE_BENCHMARK;
+    }
+
+    public static List<FrameBenchmark.Snapshot> performanceHistory() {
+        return List.copyOf(performanceHistory);
+    }
+
+    public static boolean startPerformanceBenchmark() {
+        Minecraft client = Minecraft.getInstance();
+        return WaypointStore.currentContext(client).map(context -> {
+            PERFORMANCE_BENCHMARK.start(
+                    benchmarkIdentity(context),
+                    context.worldLabel() + " · " + context.dimensionId()
+            );
+            return true;
+        }).orElse(false);
+    }
+
+    public static void clearPerformanceHistory() throws IOException {
+        if (performanceHistoryPath == null) {
+            throw new IOException("HTR FPS benchmark history path is not initialized.");
+        }
+        Files.deleteIfExists(performanceHistoryPath);
+        performanceHistory.clear();
+    }
+
+    private static String benchmarkIdentity(WaypointStore.Context context) {
+        return context.worldId() + "|" + context.dimensionId();
+    }
+
+    public static void saveWaypoints() {
+        if (waypointConfigPath == null) {
+            LOGGER.error("HTR Client Mod waypoint configuration path is not initialized.");
+            return;
+        }
+        try {
+            waypoints.save(waypointConfigPath);
+        } catch (IOException error) {
+            LOGGER.error("Could not save HTR Client Mod waypoints.", error);
+        }
+    }
+
+    public static void saveModuleConfig() {
+        if (moduleConfigPath == null) {
+            LOGGER.error("HTR Client Mod module configuration path is not initialized.");
+            return;
+        }
+        if (hudProfiles != null) {
+            try {
+                hudProfiles.save();
+            } catch (IOException error) {
+                LOGGER.error("Could not save HTR HUD profiles.", error);
+            }
+        }
+        try {
+            ModuleConfig.save(moduleConfigPath, MODULES, PREFERENCES);
+        } catch (IOException error) {
+            LOGGER.error("Could not save HTR Client Mod module configuration.", error);
+        }
+    }
+
+    public static Path exportModuleConfig() throws IOException {
+        requireModuleConfigPath();
+        Path exportPath = moduleConfigPath.resolveSibling("modules-export.json");
+        ModuleConfig.save(exportPath, MODULES, PREFERENCES);
+        return exportPath;
+    }
+
+    public static void importExportedModuleConfig() throws IOException {
+        requireModuleConfigPath();
+        Path exportPath = moduleConfigPath.resolveSibling("modules-export.json");
+        if (!Files.isRegularFile(exportPath)) {
+            throw new IOException("No exported module configuration exists yet.");
+        }
+        if (!ModuleConfig.load(exportPath, MODULES, PREFERENCES, LOGGER)) {
+            throw new IOException("The exported module configuration is invalid.");
+        }
+        ModuleConfig.save(moduleConfigPath, MODULES, PREFERENCES);
+    }
+
+    private static void requireModuleConfigPath() throws IOException {
+        if (moduleConfigPath == null) {
+            throw new IOException("HTR Client Mod module configuration path is not initialized.");
+        }
+    }
+}

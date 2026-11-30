@@ -1,0 +1,45 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+
+# Build output
+**/target/
+spotify-overlay/.gradle/
+spotify-overlay/build/
+spotify-overlay/run/
+
+# Local notes and backup manifests
+CLAUDE.md
+Cargo.toml.bak
+/Cargo.lock
+assets/trxstqn's vanilla priv pack.zip
+src-tauri/resources/tans-spotify-overlay-1.0.0.jar
+
+# Local Tauri updater signing keys
+**/.tauri/
+**/*.key
+**/*.key.pub
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

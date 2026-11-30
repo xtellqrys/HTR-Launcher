@@ -1,0 +1,139 @@
+package com.tanlauncher.tansclient.ui;
+
+import com.tanlauncher.tansclient.setting.ColorSetting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+import java.util.Locale;
+import java.util.Objects;
+
+public final class ColorPickerScreen extends Screen {
+    private static final int[] PALETTE = {
+            0xFFF0F0F2, 0xFFB8A7E8, 0xFF72C99B, 0xFFE3B341,
+            0xFFEA6A6A, 0xFF6EB9E8, 0xFF8F9DAF, 0xFF4A4D55
+    };
+
+    private final Screen parent;
+    private final ColorSetting setting;
+    private final Runnable save;
+    private EditBox hexInput;
+    private String errorMessage = "";
+
+    public ColorPickerScreen(Screen parent, ColorSetting setting, Runnable save) {
+        super(Component.literal("Choose " + setting.label()));
+        this.parent = parent;
+        this.setting = Objects.requireNonNull(setting, "setting");
+        this.save = Objects.requireNonNull(save, "save");
+    }
+
+    @Override
+    protected void init() {
+        int panelWidth = Math.min(420, this.width - 24);
+        int left = (this.width - panelWidth) / 2;
+        int top = (this.height - 220) / 2;
+        hexInput = new EditBox(this.font, left + 18, top + 44,
+                Math.min(190, panelWidth - 132), 20, Component.literal("Hex color"));
+        hexInput.setMaxLength(9);
+        hexInput.setValue(String.format(Locale.ROOT, "#%08X", setting.value()));
+        addRenderableWidget(hexInput);
+
+        for (int index = 0; index < PALETTE.length; index++) {
+            int row = index / 4;
+            int column = index % 4;
+            int x = left + 18 + column * 48;
+            int y = top + 82 + row * 34;
+            int color = PALETTE[index];
+            addRenderableWidget(new ColorSwatchButton(x, y, color, button -> apply(color)));
+        }
+
+        addRenderableWidget(Button.builder(Component.literal("Apply"), button -> applyHex())
+                .bounds(left + 18, top + 174, 70, 22)
+                .build());
+        addRenderableWidget(Button.builder(Component.literal("Reset"), button ->
+                        apply(setting.defaultValue()))
+                .bounds(left + 96, top + 174, 82, 22)
+                .build());
+        addRenderableWidget(Button.builder(Component.literal("Cancel"), button -> onClose())
+                .bounds(left + panelWidth - 88, top + 174, 70, 22)
+                .build());
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        graphics.fill(0, 0, this.width, this.height, 0xB80B0D12);
+        int panelWidth = Math.min(420, this.width - 24);
+        int left = (this.width - panelWidth) / 2;
+        int top = (this.height - 220) / 2;
+        UiShape.rounded(graphics, left, top, left + panelWidth, top + 220, UiTheme.PANEL, 8);
+        graphics.fill(left + 12, top, left + panelWidth - 12, top + 1, UiTheme.ACCENT);
+        graphics.drawString(this.font, setting.label(), left + 18, top + 18, UiTheme.TEXT);
+        graphics.drawString(this.font, "Enter #RRGGBB or #AARRGGBB", left + 18, top + 32, UiTheme.TEXT_MUTED);
+        graphics.fill(left + panelWidth - 44, top + 42, left + panelWidth - 20, top + 66, setting.value());
+        graphics.drawString(this.font, String.format(Locale.ROOT, "#%08X", setting.value()),
+                left + panelWidth - 112, top + 50, UiTheme.TEXT_SECONDARY);
+        if (!errorMessage.isBlank()) {
+            graphics.drawString(this.font, errorMessage, left + 18, top + 151, 0xFFFF7777);
+        }
+        super.render(graphics, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().setScreen(parent);
+    }
+
+    private void applyHex() {
+        try {
+            apply(parseHexColor(hexInput.getValue()));
+        } catch (IllegalArgumentException error) {
+            errorMessage = error.getMessage();
+        }
+    }
+
+    static int parseHexColor(String input) {
+        String value = input == null ? "" : input.trim();
+        if (value.startsWith("#")) {
+            value = value.substring(1);
+        }
+        if (value.length() == 6) {
+            value = "FF" + value;
+        }
+        if (value.length() != 8) {
+            throw new IllegalArgumentException("Use exactly 6 or 8 hexadecimal digits.");
+        }
+        try {
+            return (int) Long.parseLong(value, 16);
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("The color contains a non-hexadecimal character.", error);
+        }
+    }
+
+    private void apply(int color) {
+        setting.setValue(color);
+        save.run();
+        Minecraft.getInstance().setScreen(parent);
+    }
+
+    private static final class ColorSwatchButton extends Button {
+        private final int color;
+
+        private ColorSwatchButton(int x, int y, int color, OnPress onPress) {
+            super(x, y, 40, 26, Component.literal(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF)),
+                    onPress, DEFAULT_NARRATION);
+            this.color = color;
+        }
+
+        @Override
+        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+            UiShape.rounded(graphics, getX(), getY(), getX() + width, getY() + height,
+                    isHoveredOrFocused() ? UiTheme.CARD_HOVER : UiTheme.CARD, 4);
+            graphics.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1,
+                    UiTheme.BORDER);
+            graphics.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, color);
+        }
+    }
+}

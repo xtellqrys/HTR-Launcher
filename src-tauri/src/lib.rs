@@ -1,0 +1,498 @@
+mod accounts;
+mod curseforge;
+mod downloads;
+mod fabric;
+mod game;
+mod java;
+mod manifest;
+mod media;
+mod microsoft;
+mod paths;
+mod resource_packs;
+mod secrets;
+mod spotify;
+mod system_info;
+mod texture;
+
+// [FIXED] Keep long-running native work off the WebView thread and retain game children for shutdown.
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    process::Child,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Emitter, Manager,
+};
+
+#[derive(Default)]
+struct LauncherState {
+    children: Arc<Mutex<HashMap<u32, Child>>>,
+    launch_cancelled: Arc<AtomicBool>,
+    shutting_down: Arc<AtomicBool>,
+    spotify_bridge: Arc<Mutex<Option<spotify::SpotifyBridgeSession>>>,
+    media_bridge: Arc<Mutex<Option<media::MediaBridgeSession>>>,
+}
+
+impl Drop for LauncherState {
+    fn drop(&mut self) {
+        self.shutting_down.store(true, Ordering::SeqCst);
+        if let Ok(mut bridge) = self.spotify_bridge.lock() {
+            bridge.take();
+        }
+        if let Ok(mut bridge) = self.media_bridge.lock() {
+            bridge.take();
+        }
+        if let Ok(mut children) = self.children.lock() {
+            for child in children.values_mut() {
+                let _ = child.kill();
+            }
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub account_type: String,
+    pub username: String,
+    #[serde(default)]
+    pub uuid: Option<String>,
+    #[serde(default)]
+    pub xuid: Option<String>,
+    #[serde(default)]
+    pub access_token: Option<String>,
+    #[serde(default)]
+    #[serde(skip_serializing)]
+    pub refresh_token: Option<String>,
+    #[serde(default)]
+    pub expires_at: Option<u64>,
+    #[serde(default)]
+    pub profile: Option<serde_json::Value>,
+    #[serde(default)]
+    pub is_active: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LaunchProgress {
+    stage: String,
+    progress: u8,
+}
+
+fn emit_launch_progress(app: &tauri::AppHandle, stage: &str, progress: u8) {
+    if let Err(error) = app.emit(
+        "htr-launch-progress",
+        LaunchProgress {
+            stage: stage.to_string(),
+            progress,
+        },
+    ) {
+        eprintln!("Could not report Minecraft launch progress: {error}");
+    }
+}
+
+fn restore_main_window(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        eprintln!("Could not restore HTR Launcher: the main window is unavailable.");
+        return;
+    };
+    if let Err(error) = window.show() {
+        eprintln!("Could not show HTR Launcher from the system tray: {error}");
+        return;
+    }
+    if let Err(error) = window.set_focus() {
+        eprintln!("Could not focus HTR Launcher from the system tray: {error}");
+    }
+}
+
+async fn run_blocking<T: Send + 'static>(
+    task: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|_| "Background operation failed before completion.".into())
+}
+
+#[tauri::command]
+async fn fetch_version_manifest() -> Result<manifest::VersionManifest, String> {
+    run_blocking(manifest::fetch_manifest).await?
+}
+
+#[tauri::command]
+async fn authenticate_microsoft() -> Result<Account, String> {
+    run_blocking(accounts::authenticate_microsoft).await?
+}
+
+#[tauri::command]
+fn authenticate_mojang(_username: String, _password: String) -> Result<Account, String> {
+    Err("Mojang password authentication is retired. Migrate your Mojang account to a Microsoft account, then sign in with Microsoft.".into())
+}
+
+#[tauri::command]
+fn authenticate_offline(username: String) -> Result<Account, String> {
+    accounts::offline_account(username)
+}
+
+#[tauri::command]
+async fn refresh_account(account: Account) -> Result<Account, String> {
+    run_blocking(move || accounts::refresh_account(account)).await?
+}
+
+#[tauri::command]
+async fn launch_game(
+    account: Account,
+    version_id: String,
+    game_dir: String,
+    profile_name: String,
+    java_path: String,
+    jvm_args: Vec<String>,
+    memory: game::Memory,
+    resource_packs: Vec<String>,
+    htr_theme: spotify::HtrThemeConfig,
+    server_address: Option<String>,
+    server_port: Option<u16>,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, LauncherState>,
+) -> Result<game::LaunchResult, String> {
+    let children = Arc::clone(&state.children);
+    let launch_cancelled = Arc::clone(&state.launch_cancelled);
+    let shutting_down = Arc::clone(&state.shutting_down);
+    launch_cancelled.store(false, Ordering::SeqCst);
+    run_blocking(move || {
+        let mut report_progress = |stage: &str, progress: u8| {
+            emit_launch_progress(&app, stage, progress);
+        };
+        report_progress("Preparing launch", 2);
+        if version_id.starts_with("fabric-loader-") && version_id.ends_with("-1.21.11") {
+            report_progress("Preparing the HTR Client mod", 5);
+            spotify::install_overlay(&game_dir, &version_id)?;
+            spotify::write_launcher_config(
+                &game_dir,
+                env!("CARGO_PKG_VERSION"),
+                &account.username,
+                &profile_name,
+                &htr_theme,
+            )?;
+        }
+        let result = game::launch(
+            account,
+            &version_id,
+            &game_dir,
+            &java_path,
+            &jvm_args,
+            &memory,
+            &resource_packs,
+            server_address.as_deref(),
+            server_port,
+            app.clone(),
+            &children,
+            &launch_cancelled,
+            &mut report_progress,
+        );
+        if shutting_down.load(Ordering::SeqCst) {
+            if let Ok(mut children) = children.lock() {
+                for child in children.values_mut() {
+                    let _ = child.kill();
+                }
+                children.clear();
+            }
+        }
+        result
+    })
+    .await?
+}
+
+#[tauri::command]
+fn cancel_launch(state: tauri::State<'_, LauncherState>) {
+    state.launch_cancelled.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+async fn open_versions_folder(game_dir: String) -> Result<(), String> {
+    run_blocking(move || {
+        let versions_dir = std::path::PathBuf::from(game_dir).join("versions");
+        paths::ensure_directory(&versions_dir)?;
+        open::that(&versions_dir)
+            .map_err(|error| format!("Could not open Minecraft versions folder: {error}"))
+    })
+    .await?
+}
+
+// [ADDED] Prepare a selected Minecraft version without spawning the game process.
+#[tauri::command]
+async fn prepare_minecraft_version(version_id: String, game_dir: String) -> Result<bool, String> {
+    run_blocking(move || game::prepare(&version_id, &game_dir)).await?
+}
+
+#[tauri::command]
+async fn list_local_versions(game_dir: String) -> Result<Vec<String>, String> {
+    run_blocking(move || game::list_local_versions(&game_dir)).await?
+}
+
+#[tauri::command]
+async fn detect_java() -> Result<Vec<String>, String> {
+    run_blocking(java::detect_java).await?
+}
+
+#[tauri::command]
+async fn get_system_info() -> Result<system_info::SystemInfo, String> {
+    run_blocking(system_info::detect).await?
+}
+
+#[tauri::command]
+async fn validate_texture_pack(path: String) -> Result<texture::TexturePackInfo, String> {
+    run_blocking(move || texture::validate(&path)).await?
+}
+
+#[tauri::command]
+async fn copy_texture_pack(source_path: String, game_dir: String) -> Result<String, String> {
+    run_blocking(move || texture::copy_to_game(&source_path, &game_dir)).await?
+}
+
+#[tauri::command]
+async fn get_minecraft_directory() -> Result<String, String> {
+    run_blocking(|| paths::minecraft_directory().map(|p| p.to_string_lossy().into_owned())).await?
+}
+
+#[tauri::command]
+async fn list_resource_packs(
+    game_dir: String,
+) -> Result<Vec<resource_packs::ResourcePackInfo>, String> {
+    run_blocking(move || resource_packs::list(&game_dir)).await?
+}
+
+#[tauri::command]
+async fn set_resource_pack_enabled(
+    game_dir: String,
+    filename: String,
+    enabled: bool,
+) -> Result<(), String> {
+    run_blocking(move || resource_packs::set_enabled(&game_dir, &filename, enabled)).await?
+}
+
+#[tauri::command]
+async fn install_mod_from_url(
+    game_dir: String,
+    url: String,
+    filename: String,
+    expected_sha1: Option<String>,
+) -> Result<String, String> {
+    run_blocking(move || {
+        downloads::install_mod(&game_dir, &url, &filename, expected_sha1.as_deref())
+    })
+    .await?
+}
+
+// [ADDED] Copy native file-drop JARs into the selected game's mods directory.
+#[tauri::command]
+async fn install_local_mods(
+    game_dir: String,
+    source_paths: Vec<String>,
+) -> Result<Vec<String>, String> {
+    run_blocking(move || downloads::install_local_mods(&game_dir, &source_paths)).await?
+}
+
+// [ADDED] Enumerate installed mods in the native layer so user-selected paths stay outside frontend FS access.
+#[tauri::command]
+async fn list_installed_mods(game_dir: String) -> Result<Vec<downloads::InstalledMod>, String> {
+    run_blocking(move || downloads::list_installed_mods(&game_dir)).await?
+}
+
+#[tauri::command]
+async fn open_mods_folder(game_dir: String) -> Result<(), String> {
+    run_blocking(move || {
+        let mods_dir = downloads::ensure_mod_directory(&game_dir)?;
+        open::that(&mods_dir).map_err(|error| format!("Could not open Mods folder: {error}"))
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn set_mod_enabled(game_dir: String, filename: String, enabled: bool) -> Result<(), String> {
+    run_blocking(move || downloads::set_mod_enabled(&game_dir, &filename, enabled)).await?
+}
+
+#[tauri::command]
+async fn uninstall_mod(game_dir: String, filename: String) -> Result<(), String> {
+    run_blocking(move || downloads::uninstall_mod(&game_dir, &filename)).await?
+}
+
+#[tauri::command]
+async fn download_texture_pack_from_url(game_dir: String, url: String) -> Result<String, String> {
+    run_blocking(move || downloads::download_texture_pack(&game_dir, &url)).await?
+}
+
+#[tauri::command]
+async fn install_fabric_loader(
+    game_dir: String,
+    mc_version: String,
+    loader_version: String,
+) -> Result<String, String> {
+    run_blocking(move || fabric::install(&game_dir, &mc_version, &loader_version)).await?
+}
+
+#[tauri::command]
+async fn search_curseforge(
+    query: String,
+    mc_version: String,
+    mod_loader: String,
+) -> Result<Vec<curseforge::CurseForgeMod>, String> {
+    run_blocking(move || curseforge::search(&query, &mc_version, &mod_loader)).await?
+}
+
+#[tauri::command]
+async fn spotify_connect(client_id: String) -> Result<spotify::SpotifyAccount, String> {
+    run_blocking(move || spotify::connect(&client_id)).await?
+}
+
+#[tauri::command]
+async fn spotify_get_account(client_id: String) -> Result<Option<spotify::SpotifyAccount>, String> {
+    run_blocking(move || spotify::account(&client_id)).await?
+}
+
+#[tauri::command]
+async fn spotify_disconnect(state: tauri::State<'_, LauncherState>) -> Result<(), String> {
+    state
+        .spotify_bridge
+        .lock()
+        .map_err(|_| "Spotify in-game controls are unavailable.".to_string())?
+        .take();
+    run_blocking(spotify::disconnect).await?
+}
+
+#[tauri::command]
+async fn spotify_search_tracks(
+    client_id: String,
+    query: String,
+) -> Result<Vec<spotify::SpotifyTrack>, String> {
+    run_blocking(move || spotify::search_tracks(&client_id, &query)).await?
+}
+
+#[tauri::command]
+async fn spotify_get_playback(
+    client_id: String,
+) -> Result<Option<spotify::SpotifyPlayback>, String> {
+    run_blocking(move || spotify::playback(&client_id)).await?
+}
+
+#[tauri::command]
+async fn spotify_play_track(client_id: String, uri: String) -> Result<(), String> {
+    run_blocking(move || spotify::play_track(&client_id, &uri)).await?
+}
+
+#[tauri::command]
+async fn spotify_player_command(client_id: String, action: String) -> Result<(), String> {
+    run_blocking(move || spotify::player_command(&client_id, &action)).await?
+}
+
+#[tauri::command]
+async fn spotify_get_game_bridge(
+    client_id: String,
+    game_dir: String,
+    version_id: String,
+    state: tauri::State<'_, LauncherState>,
+) -> Result<spotify::SpotifyBridgeConfig, String> {
+    let bridge = Arc::clone(&state.spotify_bridge);
+    run_blocking(move || spotify::get_or_start_bridge(&bridge, &client_id, &game_dir, &version_id))
+        .await?
+}
+
+#[tauri::command]
+async fn media_get_game_bridge(
+    game_dir: String,
+    version_id: String,
+    state: tauri::State<'_, LauncherState>,
+) -> Result<media::MediaBridgeConfig, String> {
+    let bridge = Arc::clone(&state.media_bridge);
+    run_blocking(move || media::get_or_start_bridge(&bridge, &game_dir, &version_id)).await?
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            let show = MenuItem::with_id(app, "show", "Show HTR Launcher", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit HTR Launcher", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let icon = app.default_window_icon().cloned().ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "The HTR Launcher tray icon is not configured.",
+                )
+            })?;
+            TrayIconBuilder::new()
+                .icon(icon)
+                .tooltip("HTR Launcher")
+                .menu(&menu)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "show" => restore_main_window(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        restore_main_window(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+            Ok(())
+        })
+        .manage(LauncherState::default())
+        .invoke_handler(tauri::generate_handler![
+            fetch_version_manifest,
+            authenticate_microsoft,
+            authenticate_mojang,
+            authenticate_offline,
+            refresh_account,
+            launch_game,
+            cancel_launch,
+            open_versions_folder,
+            prepare_minecraft_version,
+            list_local_versions,
+            detect_java,
+            get_system_info,
+            validate_texture_pack,
+            copy_texture_pack,
+            get_minecraft_directory,
+            list_resource_packs,
+            set_resource_pack_enabled,
+            install_mod_from_url,
+            install_local_mods,
+            list_installed_mods,
+            open_mods_folder,
+            set_mod_enabled,
+            uninstall_mod,
+            install_fabric_loader,
+            download_texture_pack_from_url,
+            search_curseforge,
+            spotify_connect,
+            spotify_get_account,
+            spotify_disconnect,
+            spotify_search_tracks,
+            spotify_get_playback,
+            spotify_play_track,
+            spotify_player_command,
+            spotify_get_game_bridge,
+            media_get_game_bridge
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

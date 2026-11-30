@@ -1,0 +1,72 @@
+package com.tanlauncher.tansclient.ui;
+
+import com.tanlauncher.tansclient.waypoint.Waypoint;
+import com.tanlauncher.tansclient.waypoint.WaypointStore;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+import java.util.Objects;
+
+public final class WaypointRenameScreen extends Screen {
+    private final Screen parent;
+    private final WaypointStore store;
+    private final Waypoint waypoint;
+    private final Runnable save;
+    private EditBox nameBox;
+    private String errorMessage = "";
+
+    public WaypointRenameScreen(Screen parent, WaypointStore store, Waypoint waypoint, Runnable save) {
+        super(Component.literal("Rename waypoint"));
+        this.parent = parent;
+        this.store = Objects.requireNonNull(store, "store");
+        this.waypoint = Objects.requireNonNull(waypoint, "waypoint");
+        this.save = Objects.requireNonNull(save, "save");
+    }
+
+    @Override
+    protected void init() {
+        int left = this.width / 2 - 150;
+        int top = this.height / 2 - 45;
+        nameBox = new EditBox(this.font, left, top + 26, 300, 20, Component.literal("Waypoint name"));
+        nameBox.setMaxLength(48);
+        nameBox.setValue(waypoint.name());
+        addRenderableWidget(nameBox);
+        addRenderableWidget(Button.builder(Component.literal("Save"), button -> {
+                    try {
+                        store.update(waypoint.withName(nameBox.getValue()));
+                        save.run();
+                        Minecraft.getInstance().setScreen(parent);
+                    } catch (IllegalArgumentException error) {
+                        errorMessage = error.getMessage();
+                    }
+                })
+                .bounds(left + 86, top + 58, 64, 20)
+                .build());
+        addRenderableWidget(Button.builder(Component.literal("Cancel"), button -> onClose())
+                .bounds(left + 156, top + 58, 64, 20)
+                .build());
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        graphics.fill(0, 0, this.width, this.height, 0xCC0B0D12);
+        int left = this.width / 2 - 160;
+        int top = this.height / 2 - 55;
+        graphics.fill(left, top, left + 320, top + 102, 0xFF181B23);
+        graphics.fill(left, top, left + 320, top + 2, 0xFFB8A7E8);
+        graphics.drawString(this.font, "Rename waypoint", left + 12, top + 10, 0xFFF2F3F6);
+        if (!errorMessage.isBlank()) {
+            graphics.drawString(this.font, errorMessage, left + 12, top + 84, 0xFFFF7777);
+        }
+        super.render(graphics, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().setScreen(parent);
+    }
+}

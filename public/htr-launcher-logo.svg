@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">HTR Launcher</title>
+  <defs>
+    <linearGradient id="surface" x1="64" y1="40" x2="448" y2="472" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#242333"/>
+      <stop offset="1" stop-color="#111318"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="106" y1="110" x2="410" y2="404" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F7F2FF"/>
+      <stop offset=".55" stop-color="#CDBBFF"/>
+      <stop offset="1" stop-color="#9B7CFF"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="40" y1="36" x2="472" y2="476" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D2C4FF" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#6C62A0" stop-opacity=".12"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="132" fill="url(#surface)"/>
+  <rect x="17" y="17" width="478" height="478" rx="131" fill="none" stroke="url(#edge)" stroke-width="2"/>
+  <text
+    x="256"
+    y="322"
+    text-anchor="middle"
+    fill="url(#mark)"
+    font-family="Inter, Segoe UI, sans-serif"
+    font-size="168"
+    font-weight="800"
+    letter-spacing="-8"
+  >HTR</text>
+  <path d="m395 366 25 14-25 14v-28Z" fill="#D9CCFF"/>
+  <circle cx="390" cy="124" r="4" fill="#F4EEFF" opacity=".8"/>
+</svg>

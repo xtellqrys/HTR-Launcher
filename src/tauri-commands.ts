@@ -1,0 +1,264 @@
+import { invokeNative, requireTauriRuntime } from './lib/tauri';
+import { isTauri } from '@tauri-apps/api/core';
+import { open, save, message } from '@tauri-apps/plugin-dialog';
+import { readTextFile, writeTextFile, BaseDirectory } from '@tauri-apps/plugin-fs';
+import { open as shellOpen } from '@tauri-apps/plugin-shell';
+import type {
+  Account,
+  GameVersion,
+  MediaBridgeConfig,
+  SpotifyAccount,
+  SpotifyBridgeConfig,
+  SpotifyPlayback,
+  SpotifyTrack,
+} from './types/index';
+import type { HtrThemeConfig } from './lib/themes';
+
+export async function fetchVersionManifest(): Promise<{ latest: { release: string; snapshot: string }; versions: GameVersion[] }> {
+  return invokeNative('fetch_version_manifest');
+}
+
+export async function authenticateMicrosoft(): Promise<Account> {
+  // [ADDED] Native OAuth needs the app's registered public client ID; never ship a client secret.
+  return invokeNative('authenticate_microsoft');
+}
+
+export async function authenticateMojang(username: string, password: string): Promise<Account> {
+  return invokeNative('authenticate_mojang', { username, password });
+}
+
+export async function authenticateOffline(username: string): Promise<Account> {
+  return invokeNative('authenticate_offline', { username });
+}
+
+export async function refreshAccount(account: Account): Promise<Account> {
+  return invokeNative('refresh_account', { account });
+}
+
+export async function launchGame(options: {
+  account: Account;
+  versionId: string;
+  gameDir: string;
+  profileName: string;
+  javaPath: string;
+  jvmArgs: string[];
+  memory: { min: number; max: number };
+  resourcePacks: string[];
+  htrTheme: HtrThemeConfig;
+  serverAddress: string | null;
+  serverPort: number | null;
+}): Promise<{ success: boolean; pid?: number; error?: string }> {
+  return invokeNative('launch_game', options);
+}
+
+export async function cancelGameLaunch(): Promise<void> {
+  return invokeNative('cancel_launch');
+}
+
+export async function openVersionsFolder(gameDir: string): Promise<void> {
+  return invokeNative('open_versions_folder', { gameDir });
+}
+
+export async function listLocalVersions(gameDir: string): Promise<string[]> {
+  return invokeNative('list_local_versions', { gameDir });
+}
+
+export async function connectSpotify(clientId: string): Promise<SpotifyAccount> {
+  return invokeNative('spotify_connect', { clientId });
+}
+
+export async function getSpotifyAccount(clientId: string): Promise<SpotifyAccount | null> {
+  return invokeNative('spotify_get_account', { clientId });
+}
+
+export async function disconnectSpotify(): Promise<void> {
+  return invokeNative('spotify_disconnect');
+}
+
+export async function searchSpotifyTracks(clientId: string, query: string): Promise<SpotifyTrack[]> {
+  return invokeNative('spotify_search_tracks', { clientId, query });
+}
+
+export async function getSpotifyPlayback(clientId: string): Promise<SpotifyPlayback | null> {
+  return invokeNative('spotify_get_playback', { clientId });
+}
+
+export async function playSpotifyTrack(clientId: string, uri: string): Promise<void> {
+  return invokeNative('spotify_play_track', { clientId, uri });
+}
+
+export async function spotifyPlayerCommand(
+  clientId: string,
+  action: 'play' | 'pause' | 'toggle' | 'next' | 'previous',
+): Promise<void> {
+  return invokeNative('spotify_player_command', { clientId, action });
+}
+
+export async function getSpotifyGameBridge(
+  clientId: string,
+  gameDir: string,
+  versionId: string,
+): Promise<SpotifyBridgeConfig> {
+  return invokeNative('spotify_get_game_bridge', { clientId, gameDir, versionId });
+}
+
+export async function getMediaGameBridge(
+  gameDir: string,
+  versionId: string,
+): Promise<MediaBridgeConfig> {
+  return invokeNative('media_get_game_bridge', { gameDir, versionId });
+}
+
+// [ADDED] Prepare Mojang metadata, client, libraries, natives, and assets before selecting a version.
+export async function prepareMinecraftVersion(versionId: string, gameDir: string): Promise<boolean> {
+  return invokeNative('prepare_minecraft_version', { versionId, gameDir });
+}
+
+export async function detectJava(): Promise<string[]> {
+  return invokeNative('detect_java');
+}
+
+export interface SystemInfo {
+  totalMemoryMb: number;
+  logicalCores: number;
+  recommendedMemoryMb: number;
+}
+
+export async function getSystemInfo(): Promise<SystemInfo> {
+  return invokeNative('get_system_info');
+}
+
+export async function validateTexturePack(path: string): Promise<{ isValid: boolean; packFormat: number; name: string; description: string; icon?: string }> {
+  return invokeNative('validate_texture_pack', { path });
+}
+
+export async function copyTexturePackToGameDir(sourcePath: string, gameDir: string): Promise<string> {
+  return invokeNative('copy_texture_pack', { sourcePath, gameDir });
+}
+
+// [ADDED] Resource-pack state is managed by Rust so options.txt updates are atomic.
+export interface InstalledResourcePack {
+  name: string;
+  enabled: boolean;
+}
+
+export async function listResourcePacks(gameDir: string): Promise<InstalledResourcePack[]> {
+  return invokeNative('list_resource_packs', { gameDir });
+}
+
+export async function setResourcePackEnabled(gameDir: string, filename: string, enabled: boolean): Promise<void> {
+  return invokeNative('set_resource_pack_enabled', { gameDir, filename, enabled });
+}
+
+export async function downloadTexturePackFromUrl(gameDir: string, url: string): Promise<string> {
+  return invokeNative('download_texture_pack_from_url', { gameDir, url });
+}
+
+// [ADDED] Modrinth downloads and Fabric installation stay in the native layer.
+export async function installModFromUrl(gameDir: string, url: string, filename: string, expectedSha1?: string): Promise<string> {
+  return invokeNative('install_mod_from_url', { gameDir, url, filename, expectedSha1: expectedSha1 ?? null });
+}
+
+export async function installLocalMods(gameDir: string, sourcePaths: string[]): Promise<string[]> {
+  return invokeNative('install_local_mods', { gameDir, sourcePaths });
+}
+
+export interface InstalledMod {
+  fileName: string;
+  enabled: boolean;
+}
+
+// [FIX] List enabled and disabled JARs from their native instance directories.
+export async function listInstalledMods(gameDir: string): Promise<InstalledMod[]> {
+  return invokeNative('list_installed_mods', { gameDir });
+}
+
+export async function openModsFolder(gameDir: string): Promise<void> {
+  return invokeNative('open_mods_folder', { gameDir });
+}
+
+export async function setModEnabled(gameDir: string, filename: string, enabled: boolean): Promise<void> {
+  return invokeNative('set_mod_enabled', { gameDir, filename, enabled });
+}
+
+export async function uninstallMod(gameDir: string, filename: string): Promise<void> {
+  return invokeNative('uninstall_mod', { gameDir, filename });
+}
+
+export async function installFabricLoader(gameDir: string, mcVersion: string, loaderVersion: string): Promise<string> {
+  return invokeNative('install_fabric_loader', { gameDir, mcVersion, loaderVersion });
+}
+
+export interface CurseForgeMod {
+  id: number;
+  name: string;
+  summary: string;
+  downloadUrl?: string;
+  fileName?: string;
+}
+
+export async function searchCurseForge(query: string, mcVersion: string, modLoader: string): Promise<CurseForgeMod[]> {
+  return invokeNative('search_curseforge', { query, mcVersion, modLoader });
+}
+
+export async function getMinecraftDirectory(): Promise<string> {
+  return invokeNative('get_minecraft_directory');
+}
+
+export async function selectFile(options: { title: string; filters: Array<{ name: string; extensions: string[] }>; directory?: boolean }): Promise<string | null> {
+  requireTauriRuntime();
+  return open(options);
+}
+
+export async function selectDirectory(title: string): Promise<string | null> {
+  requireTauriRuntime();
+  return open({ title, directory: true });
+}
+
+export async function saveFile(options: { title: string; filters: Array<{ name: string; extensions: string[] }>; defaultPath?: string }): Promise<string | null> {
+  requireTauriRuntime();
+  return save(options);
+}
+
+export async function showMessage(options: { title: string; message: string; kind?: 'info' | 'warning' | 'error' }): Promise<void> {
+  if (!isTauri()) {
+    window.alert(`${options.title}\n\n${options.message}`);
+    return;
+  }
+  await message(options.message, { title: options.title, kind: options.kind || 'info' });
+}
+
+// [FIXED] Absolute user-selected paths are not incorrectly resolved relative to AppConfig.
+export async function readFileText(path: string, baseDir?: BaseDirectory): Promise<string> {
+  requireTauriRuntime();
+  return readTextFile(path, baseDir ? { baseDir } : undefined);
+}
+
+export async function writeFileText(path: string, content: string, baseDir?: BaseDirectory): Promise<void> {
+  requireTauriRuntime();
+  return writeTextFile(path, content, baseDir ? { baseDir } : undefined);
+}
+
+export async function openExternal(url: string): Promise<void> {
+  if (!isTauri()) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  return shellOpen(url);
+}
+
+// [FIXED] Use the platform shell for both external URLs and user-selected directories.
+export async function openLocalPath(path: string): Promise<void> {
+  requireTauriRuntime();
+  return shellOpen(path);
+}
+
+export async function exportDiagnostics(data: string): Promise<string | null> {
+  const path = await save({
+    title: 'Save Diagnostics',
+    filters: [{ name: 'JSON', extensions: ['json'] }],
+    defaultPath: 'htr-launcher-diagnostics.json',
+  });
+  if (path) await writeFileText(path, data);
+  return path;
+}
