@@ -54,7 +54,7 @@
   "plugins": {
     "store": {},
     "updater": {
-      "pubkey": "untrusted comment: minisign public key: 3DEA2D6A746B92D8\nRWTYkmt0ai3qPVpHwk9eOEHc3HoCU/kGHl3p56Rg5zAVHmALRe7r36hk",
+      "pubkey": "RWTYkmt0ai3qPVpHwk9eOEHc3HoCU/kGHl3p56Rg5zAVHmALRe7r36hk",
       "endpoints": [
         "https://github.com/xtellqrys/HTR-Launcher/releases/latest/download/latest.json"
       ],
