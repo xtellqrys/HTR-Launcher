@@ -1,6 +1,6 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-use reqwest::blocking::Client;
+use reqwest::{blocking::Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -12,7 +12,8 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const ACCESS_API_BASE_URL: &str = "https://htr-launcher-access.htrlauncher.workers.dev";
 const MACHINE_ID_SALT: &str = "com.tan.launcher:friendly-access-v1";
-const ACCESS_PUBLIC_KEY_HEX: &str = "dbeff9602290b621dfcdf7c196a02299300be1a223b20b985dbd2076fa64048c";
+const ACCESS_PUBLIC_KEY_HEX: &str =
+    "dbeff9602290b621dfcdf7c196a02299300be1a223b20b985dbd2076fa64048c";
 const TOKEN_FILE_NAME: &str = "access-token.json";
 const TEN_DAYS_SECONDS: u64 = 10 * 24 * 60 * 60;
 
@@ -183,23 +184,33 @@ fn http_client() -> Result<Client, String> {
         .map_err(|error| format!("Could not initialize access verification: {error}"))
 }
 
-fn response_status(response: reqwest::blocking::Response) -> Result<StatusResponse, String> {
-    let status_code = response.status();
-    let value = response
-        .json::<serde_json::Value>()
-        .map_err(|error| format!("The access server returned an invalid response: {error}"))?;
-    if !status_code.is_success() && status_code.as_u16() != 404 {
+fn decode_status_response(status_code: StatusCode, body: &[u8]) -> Result<StatusResponse, String> {
+    if !status_code.is_success() && status_code != StatusCode::NOT_FOUND {
+        let value = serde_json::from_slice::<serde_json::Value>(body).ok();
         let detail = value
-            .get("error")
+            .as_ref()
+            .and_then(|value| value.get("error"))
             .and_then(serde_json::Value::as_str)
             .unwrap_or("request failed");
         return Err(format!(
             "The access server returned HTTP {}: {detail}.",
-            status_code.as_u16()
+            status_code.as_u16(),
         ));
     }
-    serde_json::from_value(value)
-        .map_err(|error| format!("The access server returned an invalid response: {error}"))
+    serde_json::from_slice(body).map_err(|error| {
+        format!(
+            "The access server returned an invalid response (HTTP {}): {error}",
+            status_code.as_u16(),
+        )
+    })
+}
+
+fn response_status(response: reqwest::blocking::Response) -> Result<StatusResponse, String> {
+    let status_code = response.status();
+    let body = response
+        .bytes()
+        .map_err(|error| format!("Could not read the access server response: {error}"))?;
+    decode_status_response(status_code, &body)
 }
 
 fn remote_status(id: &str) -> Result<StatusResponse, String> {
@@ -339,6 +350,32 @@ mod tests {
             payload,
             signature: URL_SAFE_NO_PAD.encode(signing_key.sign(&message).to_bytes()),
         }
+    }
+
+    #[test]
+    fn reports_http_errors_without_decoding_them_as_success_responses() {
+        let error = decode_status_response(
+            StatusCode::BAD_GATEWAY,
+            b"<html>upstream unavailable</html>",
+        )
+        .err()
+        .expect("an HTTP error should be returned");
+        assert_eq!(
+            error,
+            "The access server returned HTTP 502: request failed."
+        );
+    }
+
+    #[test]
+    fn accepts_json_not_found_status_and_describes_invalid_json() {
+        let response =
+            decode_status_response(StatusCode::NOT_FOUND, br#"{"status":"not_found"}"#).unwrap();
+        assert_eq!(response.status, "not_found");
+
+        let error = decode_status_response(StatusCode::OK, b"not-json")
+            .err()
+            .expect("malformed JSON should be returned as an error");
+        assert!(error.starts_with("The access server returned an invalid response (HTTP 200):"));
     }
 
     #[test]
