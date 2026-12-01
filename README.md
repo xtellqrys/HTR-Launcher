@@ -82,8 +82,8 @@ npm run tauri build -- --bundles nsis --config src-tauri/tauri.installer.conf.js
 
 The installers are created under:
 
-- `src-tauri/target/release/bundle/msi/HTR Launcher_1.0.17_x64_en-US.msi`
-- `src-tauri/target/release/bundle/nsis/HTR Launcher_1.0.17_x64-setup.exe`
+- `src-tauri/target/release/bundle/msi/HTR Launcher_1.0.18_x64_en-US.msi`
+- `src-tauri/target/release/bundle/nsis/HTR Launcher_1.0.18_x64-setup.exe`
 
 The installer override disables only updater-artifact generation, so these commands do not need the separate Tauri updater private key. If you also want signed updater artifacts, omit `--config src-tauri/tauri.installer.conf.json` and set `TAURI_SIGNING_PRIVATE_KEY` (and its password if applicable) in your local PowerShell session. Never commit that signing key.
 

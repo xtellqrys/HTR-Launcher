@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.18
+
+### Friends-only access
+- Improved access-service error reporting so HTTP failures show their status instead of a misleading response-decoding error.
+
 ## 1.0.17
 
 ### Friends-only access
