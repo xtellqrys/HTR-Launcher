@@ -1,87 +1,91 @@
 package com.tanlauncher.tansclient.ui;
 
-import com.tanlauncher.tansclient.TansClient;
-import com.tanlauncher.tansclient.hud.HudEditorScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ShareToLanScreen;
 import net.minecraft.client.gui.screens.achievement.StatsScreen;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.network.chat.Component;
 
 public final class HtrPauseScreen extends Screen {
+    private int menuTop;
+    private int menuGap;
+
     public HtrPauseScreen() {
-        super(Component.literal("Paused"));
+        super(Component.literal("Game Menu"));
     }
 
     @Override
     protected void init() {
         Minecraft client = Minecraft.getInstance();
-        HtrScreenChrome.Panel panel = HtrScreenChrome.layout(this.width, this.height, 540, 460);
-        int panelWidth = panel.width();
-        int buttonWidth = (panelWidth - 56) / 2;
-        int left = panel.left() + 20;
-        int right = left + buttonWidth + 16;
-        int top = panel.top() + 92;
-        addRenderableWidget(Button.builder(Component.literal("Back to Game"), button ->
+        int contentWidth = Math.max(1, Math.min(320, this.width - 24));
+        int left = (this.width - contentWidth) / 2;
+        int buttonHeight = Math.max(14,
+                Math.min(UiTheme.SMALL_CONTROL_HEIGHT, (this.height - 70) / 7));
+        menuGap = Math.min(UiTheme.SPACE_1, Math.max(1, this.height / 90));
+        int halfWidth = Math.max(1, (contentWidth - menuGap) / 2);
+        menuTop = Math.max(this.font.lineHeight + menuGap,
+                this.height / 2 - (buttonHeight + menuGap) * 5);
+
+        addRenderableWidget(Button.builder(UiTheme.text("Back to Game"), button ->
                         client.setScreen(null))
-                .bounds(left, top, buttonWidth, 30)
+                .bounds(left, menuTop, contentWidth, buttonHeight)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal("HTR Client"), button ->
-                        client.setScreen(new ModuleMenuScreen(
-                                this, TansClient.modules(), TansClient::saveModuleConfig)))
-                .bounds(right, top, buttonWidth, 30)
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("Options"), button ->
-                        client.setScreen(new HtrOptionsScreen(this)))
-                .bounds(left, top + 80, buttonWidth, 28)
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("Edit HUD"), button ->
-                        client.setScreen(new HudEditorScreen(
-                                this,
-                                TansClient.modules(),
-                                TansClient.preferences(),
-                                TansClient::saveModuleConfig,
-                                TansClient.hudProfiles())))
-                .bounds(right, top + 80, buttonWidth, 28)
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("Advancements"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("Advancements"), button -> {
                     if (client.player != null) {
                         client.setScreen(new AdvancementsScreen(
                                 client.player.connection.getAdvancements(), this));
                     }
                 })
-                .bounds(left, top + 40, buttonWidth, 28)
+                .bounds(left, menuTop + buttonHeight + menuGap, halfWidth, buttonHeight)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal("Statistics"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("Statistics"), button -> {
                     if (client.player != null) {
                         client.setScreen(new StatsScreen(this, client.player.getStats()));
                     }
                 })
-                .bounds(right, top + 40, buttonWidth, 28)
+                .bounds(left + halfWidth + menuGap,
+                        menuTop + buttonHeight + menuGap, halfWidth, buttonHeight)
                 .build());
-        Button lanButton = Button.builder(Component.literal("Open to LAN"), button ->
+        addRenderableWidget(Button.builder(UiTheme.text("Mods"), button ->
+                        ModMenuScreenOpener.open(this))
+                .bounds(left, menuTop + (buttonHeight + menuGap) * 2, contentWidth, buttonHeight)
+                .build());
+        addRenderableWidget(Button.builder(UiTheme.text("Options"), button ->
+                        client.setScreen(new OptionsScreen(this, client.options)))
+                .bounds(left, menuTop + (buttonHeight + menuGap) * 3, halfWidth, buttonHeight)
+                .build());
+        addRenderableWidget(Button.builder(UiTheme.text("HTR Options"), button ->
+                        client.setScreen(new HtrOptionsScreen(this)))
+                .bounds(left + halfWidth + menuGap, menuTop + (buttonHeight + menuGap) * 3,
+                        halfWidth, buttonHeight)
+                .build());
+        Button lanButton = Button.builder(UiTheme.text("Open to LAN"), button ->
                         client.setScreen(new ShareToLanScreen(this)))
-                .bounds(right, top + 120, buttonWidth, 28)
+                .bounds(left, menuTop + (buttonHeight + menuGap) * 4, contentWidth, buttonHeight)
                 .build();
         lanButton.active = client.isLocalServer();
         addRenderableWidget(lanButton);
-        addRenderableWidget(Button.builder(Component.literal("Theme"), button ->
-                        client.setScreen(new ThemeEditorScreen(this)))
-                .bounds(left, top + 120, buttonWidth, 28)
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("Save and Quit"), button ->
-                        client.disconnectWithProgressScreen())
-                .bounds(left, top + 160, buttonWidth * 2 + 16, 28)
+        addRenderableWidget(Button.builder(UiTheme.text("Save and Quit to Title"), button ->
+                        client.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE))
+                .bounds(left, menuTop + (buttonHeight + menuGap) * 5, contentWidth, buttonHeight)
                 .build());
     }
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
-                540, 460, "PAUSED", "GAME MENU");
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.drawCenteredString(this.font, UiTheme.text("Game Menu"), this.width / 2,
+                menuTop - menuGap - this.font.lineHeight, UiTheme.TEXT);
     }
 
     @Override

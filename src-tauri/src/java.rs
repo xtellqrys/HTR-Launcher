@@ -6,6 +6,12 @@ use std::{
     process::Command,
 };
 
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
 pub fn detect_java() -> Result<Vec<String>, String> {
     let mut candidates = BTreeSet::new();
     if let Some(home) = env::var_os("JAVA_HOME") {
@@ -49,7 +55,7 @@ pub fn detect_java() -> Result<Vec<String>, String> {
 }
 
 pub fn major_version(java_path: &str) -> Result<u32, String> {
-    let output = Command::new(java_path)
+    let output = hidden_java(Path::new(java_path))
         .arg("-version")
         .output()
         .map_err(|error| format!("Could not query the selected Java runtime: {error}"))?;
@@ -87,6 +93,18 @@ fn java_executable() -> &'static str {
     }
 }
 
+#[cfg(windows)]
+fn hidden_java(java_path: &Path) -> Command {
+    let mut command = Command::new(java_path);
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+#[cfg(not(windows))]
+fn hidden_java(java_path: &Path) -> Command {
+    Command::new(java_path)
+}
+
 fn add_java(results: &mut BTreeSet<PathBuf>, home: PathBuf) {
     add_executable(results, home.join("bin").join(java_executable()));
     if home
@@ -109,7 +127,7 @@ fn add_executable(results: &mut BTreeSet<PathBuf>, path: PathBuf) {
     if results.contains(&path) {
         return;
     }
-    let Ok(output) = std::process::Command::new(&path).arg("-version").output() else {
+    let Ok(output) = hidden_java(&path).arg("-version").output() else {
         return;
     };
     let version = format!(

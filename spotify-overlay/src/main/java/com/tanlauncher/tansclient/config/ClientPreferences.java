@@ -15,21 +15,9 @@ public final class ClientPreferences {
             "Blocks optional client features that may violate server rules.", true);
     private final BooleanSetting vanillaUiEnabled = new BooleanSetting(
             "vanilla-ui-enabled",
-            "Theme vanilla screens",
-            "Apply the HTR theme to Minecraft menu screens and controls.",
+            "Use vanilla look",
+            "Use Minecraft's native menu colors and control style.",
             true
-    );
-    private final BooleanSetting vanillaPauseLayout = new BooleanSetting(
-            "vanilla-pause-layout",
-            "Use vanilla pause screen",
-            "Keep Minecraft's original pause menu layout instead of the HTR pause screen.",
-            false
-    );
-    private final BooleanSetting vanillaOptionsLayout = new BooleanSetting(
-            "vanilla-options-layout",
-            "Use vanilla Options screen",
-            "Keep Minecraft's original root Options screen layout instead of the HTR screen.",
-            false
     );
     private final BooleanSetting vanillaUiBlurEnabled = new BooleanSetting(
             "vanilla-ui-blur-enabled",
@@ -42,6 +30,12 @@ public final class ClientPreferences {
             "Screen text shadow",
             "Show shadows behind text while a Minecraft screen is open.",
             false
+    );
+    private final BooleanSetting htrLoadingScreen = new BooleanSetting(
+            "htr-loading-screen",
+            "HTR loading screen",
+            "Use the compact HTR loading overlay while Minecraft reloads resources.",
+            true
     );
     private final NumberSetting vanillaUiOpacity = new NumberSetting(
             "vanilla-ui-opacity",
@@ -111,20 +105,16 @@ public final class ClientPreferences {
         return vanillaUiEnabled;
     }
 
-    public BooleanSetting vanillaPauseLayout() {
-        return vanillaPauseLayout;
-    }
-
-    public BooleanSetting vanillaOptionsLayout() {
-        return vanillaOptionsLayout;
-    }
-
     public BooleanSetting vanillaUiBlurEnabled() {
         return vanillaUiBlurEnabled;
     }
 
     public BooleanSetting vanillaUiTextShadow() {
         return vanillaUiTextShadow;
+    }
+
+    public BooleanSetting htrLoadingScreen() {
+        return htrLoadingScreen;
     }
 
     public NumberSetting vanillaUiOpacity() {
@@ -157,10 +147,9 @@ public final class ClientPreferences {
         json.add("moduleSortByCategory", moduleSortByCategory.toJson());
         json.add("serverCompatibleMode", serverCompatibleMode.toJson());
         json.add("vanillaUiEnabled", vanillaUiEnabled.toJson());
-        json.add("vanillaPauseLayout", vanillaPauseLayout.toJson());
-        json.add("vanillaOptionsLayout", vanillaOptionsLayout.toJson());
         json.add("vanillaUiBlurEnabled", vanillaUiBlurEnabled.toJson());
         json.add("vanillaUiTextShadow", vanillaUiTextShadow.toJson());
+        json.add("htrLoadingScreen", htrLoadingScreen.toJson());
         json.add("vanillaUiOpacity", vanillaUiOpacity.toJson());
         json.add("vanillaUiTextScale", vanillaUiTextScale.toJson());
         json.add("globalHudScale", globalHudScale.toJson());
@@ -179,10 +168,9 @@ public final class ClientPreferences {
         loadIfPresent(object, "moduleSortByCategory", moduleSortByCategory);
         loadIfPresent(object, "serverCompatibleMode", serverCompatibleMode);
         loadIfPresent(object, "vanillaUiEnabled", vanillaUiEnabled);
-        loadIfPresent(object, "vanillaPauseLayout", vanillaPauseLayout);
-        loadIfPresent(object, "vanillaOptionsLayout", vanillaOptionsLayout);
         loadIfPresent(object, "vanillaUiBlurEnabled", vanillaUiBlurEnabled);
         loadIfPresent(object, "vanillaUiTextShadow", vanillaUiTextShadow);
+        loadIfPresent(object, "htrLoadingScreen", htrLoadingScreen);
         loadIfPresent(object, "vanillaUiOpacity", vanillaUiOpacity);
         loadIfPresent(object, "vanillaUiTextScale", vanillaUiTextScale);
         loadIfPresent(object, "globalHudScale", globalHudScale);
@@ -196,10 +184,9 @@ public final class ClientPreferences {
         moduleSortByCategory.reset();
         serverCompatibleMode.reset();
         vanillaUiEnabled.reset();
-        vanillaPauseLayout.reset();
-        vanillaOptionsLayout.reset();
         vanillaUiBlurEnabled.reset();
         vanillaUiTextShadow.reset();
+        htrLoadingScreen.reset();
         vanillaUiOpacity.reset();
         vanillaUiTextScale.reset();
         globalHudScale.reset();

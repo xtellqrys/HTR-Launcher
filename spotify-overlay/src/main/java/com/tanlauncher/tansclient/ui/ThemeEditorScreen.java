@@ -27,7 +27,7 @@ public final class ThemeEditorScreen extends Screen {
     private int contentWidth;
 
     public ThemeEditorScreen(Screen parent) {
-        super(Component.literal("HTR Client theme"));
+        super(UiTheme.text("HTR Client theme"));
         this.parent = parent;
         ThemeConfig theme = TansClient.currentTheme();
         radius = theme.cornerRadius();
@@ -45,40 +45,40 @@ public final class ThemeEditorScreen extends Screen {
         addRenderableWidget(accentField);
         addRenderableWidget(backgroundField);
 
-        addRenderableWidget(Button.builder(Component.literal("−"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("−"), button -> {
                     radius = Math.max(2, radius - 1);
-                    radiusLabel.setMessage(Component.literal("Radius: " + radius));
+                    radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
                 })
                 .bounds(contentLeft + contentWidth - 180, 304, 34, 22)
                 .build());
-        radiusLabel = Button.builder(Component.literal("Radius: " + radius), button -> {})
+        radiusLabel = Button.builder(UiTheme.text("Radius: " + radius), button -> {})
                 .bounds(contentLeft + contentWidth - 140, 304, 100, 22)
                 .build();
         radiusLabel.active = false;
         addRenderableWidget(radiusLabel);
-        addRenderableWidget(Button.builder(Component.literal("+"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("+"), button -> {
                     radius = Math.min(20, radius + 1);
-                    radiusLabel.setMessage(Component.literal("Radius: " + radius));
+                    radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
                 })
                 .bounds(contentLeft + contentWidth - 34, 304, 34, 22)
                 .build());
 
-        addRenderableWidget(Button.builder(Component.literal("Use launcher theme"), button -> resetToLauncherTheme())
+        addRenderableWidget(Button.builder(UiTheme.text("Use launcher theme"), button -> resetToLauncherTheme())
                 .bounds(contentLeft, this.height - 44, 170, 22)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal("Apply"), button -> applyTheme())
+        addRenderableWidget(Button.builder(UiTheme.text("Apply"), button -> applyTheme())
                 .bounds(contentLeft + contentWidth - 166, this.height - 44, 76, 22)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal("Back"), button -> onClose())
+        addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
                 .bounds(contentLeft + contentWidth - 82, this.height - 44, 82, 22)
                 .build());
     }
 
     private EditBox createColorField(int x, int y, int color) {
-        EditBox field = new EditBox(this.font, x, y, 160, 22, Component.literal("Hex color"));
+        EditBox field = new EditBox(this.font, x, y, 160, 22, UiTheme.text("Hex color"));
         field.setMaxLength(7);
         field.setValue(String.format(Locale.ROOT, "#%06X", color & 0x00FFFFFF));
-        field.setHint(Component.literal("#RRGGBB"));
+        field.setHint(UiTheme.text("#RRGGBB"));
         return field;
     }
 
@@ -106,7 +106,7 @@ public final class ThemeEditorScreen extends Screen {
             accentField.setValue(formatColor(theme.accentColor()));
             backgroundField.setValue(formatColor(theme.backgroundColor()));
             radius = theme.cornerRadius();
-            radiusLabel.setMessage(Component.literal("Radius: " + radius));
+            radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
             status = "Restored the theme supplied by HTR Launcher.";
         } catch (java.io.IOException error) {
             status = "Could not restore launcher theme: " + error.getMessage();
@@ -132,18 +132,20 @@ public final class ThemeEditorScreen extends Screen {
                 this.height - 30, UiTheme.BORDER, UiTheme.RADIUS_LARGE);
         UiShape.rounded(graphics, contentLeft - 11, 39, contentLeft + contentWidth + 11,
                 this.height - 31, UiTheme.PANEL, Math.max(2, UiTheme.RADIUS_LARGE - 1));
-        graphics.drawString(this.font, "HTR Client theme", contentLeft, 58, UiTheme.TEXT);
-        graphics.drawString(this.font, "Set a custom palette for the in-game HTR interface.", contentLeft, 78,
+        graphics.drawString(this.font, UiTheme.text("HTR Client theme"), contentLeft, 58, UiTheme.TEXT);
+        graphics.drawString(this.font, UiTheme.text("Set a custom palette for the in-game HTR interface."),
+                contentLeft, 78,
                 UiTheme.TEXT_SECONDARY);
 
         drawColorRow(graphics, "Primary", primaryField, 118);
         drawColorRow(graphics, "Accent", accentField, 170);
         drawColorRow(graphics, "Background", backgroundField, 222);
-        graphics.drawString(this.font, "Corner radius", contentLeft, 311, UiTheme.TEXT_SECONDARY);
-        graphics.drawString(this.font, "Changes apply to HTR Client screens and the optional vanilla screen theme.",
+        graphics.drawString(this.font, UiTheme.text("Corner radius"), contentLeft, 311, UiTheme.TEXT_SECONDARY);
+        graphics.drawString(this.font, UiTheme.text(
+                "Changes apply to HTR Client screens and the optional vanilla screen theme."),
                 contentLeft, 346, UiTheme.TEXT_MUTED);
         if (!status.isBlank()) {
-            graphics.drawString(this.font, status, contentLeft, this.height - 62,
+            graphics.drawString(this.font, UiTheme.text(status), contentLeft, this.height - 62,
                     status.startsWith("Could not") || status.startsWith("Enter")
                             ? 0xFFFF7777
                             : UiTheme.TEXT_SECONDARY);
@@ -152,7 +154,7 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private void drawColorRow(GuiGraphics graphics, String label, EditBox field, int y) {
-        graphics.drawString(this.font, label, contentLeft, y, UiTheme.TEXT_SECONDARY);
+        graphics.drawString(this.font, UiTheme.text(label), contentLeft, y, UiTheme.TEXT_SECONDARY);
         int swatch = parseColor(field.getValue()) == null ? UiTheme.CARD : parseColor(field.getValue());
         UiShape.rounded(graphics, contentLeft + contentWidth - 206, y - 2,
                 contentLeft + contentWidth - 186, y + 18, swatch, 4);

@@ -56,6 +56,7 @@ public final class HtrWorldSelectScreen extends SelectWorldScreen {
         addRenderableWidget(sortButton);
 
         List<Button> buttons = buttons();
+        buttons.forEach(button -> button.setMessage(UiTheme.text(button.getMessage())));
         int columns = Math.min(3, Math.max(1, buttons.size()));
         int rows = (buttons.size() + columns - 1) / columns;
         int footerTop = this.height - 20 - rows * 28;
@@ -97,7 +98,8 @@ public final class HtrWorldSelectScreen extends SelectWorldScreen {
             String message = searchBox != null && !searchBox.getValue().isBlank()
                     ? "No worlds match your search."
                     : "No worlds yet. Create one to begin.";
-            graphics.drawCenteredString(font, message, width / 2, listTopForEmptyState(), UiTheme.TEXT_SECONDARY);
+            graphics.drawCenteredString(font, UiTheme.text(message), width / 2,
+                    listTopForEmptyState(), UiTheme.TEXT_SECONDARY);
         }
     }
 
@@ -136,7 +138,7 @@ public final class HtrWorldSelectScreen extends SelectWorldScreen {
     }
 
     private Component sortLabel() {
-        return Component.literal("Sort: " + sortMode.label);
+        return UiTheme.text("Sort: " + sortMode.label);
     }
 
     private int listTopForEmptyState() {

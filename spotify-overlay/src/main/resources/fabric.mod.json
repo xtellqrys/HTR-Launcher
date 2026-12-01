@@ -3,7 +3,7 @@
   "id": "tansclient",
   "version": "${version}",
   "name": "HTR Client Mod",
-  "description": "Client-side Minecraft features and Spotify controls for HTR Launcher.",
+  "description": "Client-side Minecraft features for HTR Launcher.",
   "environment": "client",
   "entrypoints": {
     "client": [

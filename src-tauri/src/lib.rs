@@ -3,6 +3,7 @@ mod curseforge;
 mod downloads;
 mod fabric;
 mod game;
+mod htr_client;
 mod java;
 mod manifest;
 mod media;
@@ -10,7 +11,7 @@ mod microsoft;
 mod paths;
 mod resource_packs;
 mod secrets;
-mod spotify;
+mod skins;
 mod system_info;
 mod texture;
 
@@ -35,16 +36,12 @@ struct LauncherState {
     children: Arc<Mutex<HashMap<u32, Child>>>,
     launch_cancelled: Arc<AtomicBool>,
     shutting_down: Arc<AtomicBool>,
-    spotify_bridge: Arc<Mutex<Option<spotify::SpotifyBridgeSession>>>,
     media_bridge: Arc<Mutex<Option<media::MediaBridgeSession>>>,
 }
 
 impl Drop for LauncherState {
     fn drop(&mut self) {
         self.shutting_down.store(true, Ordering::SeqCst);
-        if let Ok(mut bridge) = self.spotify_bridge.lock() {
-            bridge.take();
-        }
         if let Ok(mut bridge) = self.media_bridge.lock() {
             bridge.take();
         }
@@ -147,6 +144,15 @@ async fn refresh_account(account: Account) -> Result<Account, String> {
 }
 
 #[tauri::command]
+async fn upload_minecraft_skin(
+    access_token: String,
+    file_path: String,
+    variant: String,
+) -> Result<(), String> {
+    run_blocking(move || skins::upload_skin(access_token, file_path, variant)).await?
+}
+
+#[tauri::command]
 async fn launch_game(
     account: Account,
     version_id: String,
@@ -156,9 +162,7 @@ async fn launch_game(
     jvm_args: Vec<String>,
     memory: game::Memory,
     resource_packs: Vec<String>,
-    htr_theme: spotify::HtrThemeConfig,
-    server_address: Option<String>,
-    server_port: Option<u16>,
+    htr_theme: htr_client::HtrThemeConfig,
     app: tauri::AppHandle,
     state: tauri::State<'_, LauncherState>,
 ) -> Result<game::LaunchResult, String> {
@@ -173,8 +177,8 @@ async fn launch_game(
         report_progress("Preparing launch", 2);
         if version_id.starts_with("fabric-loader-") && version_id.ends_with("-1.21.11") {
             report_progress("Preparing the HTR Client mod", 5);
-            spotify::install_overlay(&game_dir, &version_id)?;
-            spotify::write_launcher_config(
+            htr_client::install_overlay(&game_dir, &version_id)?;
+            htr_client::write_launcher_config(
                 &game_dir,
                 env!("CARGO_PKG_VERSION"),
                 &account.username,
@@ -190,8 +194,6 @@ async fn launch_game(
             &jvm_args,
             &memory,
             &resource_packs,
-            server_address.as_deref(),
-            server_port,
             app.clone(),
             &children,
             &launch_cancelled,
@@ -208,6 +210,33 @@ async fn launch_game(
         result
     })
     .await?
+}
+
+#[tauri::command]
+fn is_game_running(state: tauri::State<'_, LauncherState>) -> Result<bool, String> {
+    let mut children = state
+        .children
+        .lock()
+        .map_err(|_| "Game process tracker is unavailable.".to_string())?;
+    let mut finished = Vec::new();
+
+    for (&pid, child) in children.iter_mut() {
+        match child.try_wait() {
+            Ok(Some(_)) => finished.push(pid),
+            Ok(None) => {}
+            Err(error) => {
+                return Err(format!(
+                    "Could not inspect Minecraft process {pid}: {error}"
+                ));
+            }
+        }
+    }
+
+    for pid in finished {
+        children.remove(&pid);
+    }
+
+    Ok(!children.is_empty())
 }
 
 #[tauri::command]
@@ -284,9 +313,16 @@ async fn install_mod_from_url(
     url: String,
     filename: String,
     expected_sha1: Option<String>,
+    expected_sha512: Option<String>,
 ) -> Result<String, String> {
     run_blocking(move || {
-        downloads::install_mod(&game_dir, &url, &filename, expected_sha1.as_deref())
+        downloads::install_mod(
+            &game_dir,
+            &url,
+            &filename,
+            expected_sha1.as_deref(),
+            expected_sha512.as_deref(),
+        )
     })
     .await?
 }
@@ -344,65 +380,26 @@ async fn search_curseforge(
     query: String,
     mc_version: String,
     mod_loader: String,
+    sort_by_downloads: bool,
 ) -> Result<Vec<curseforge::CurseForgeMod>, String> {
-    run_blocking(move || curseforge::search(&query, &mc_version, &mod_loader)).await?
-}
-
-#[tauri::command]
-async fn spotify_connect(client_id: String) -> Result<spotify::SpotifyAccount, String> {
-    run_blocking(move || spotify::connect(&client_id)).await?
-}
-
-#[tauri::command]
-async fn spotify_get_account(client_id: String) -> Result<Option<spotify::SpotifyAccount>, String> {
-    run_blocking(move || spotify::account(&client_id)).await?
-}
-
-#[tauri::command]
-async fn spotify_disconnect(state: tauri::State<'_, LauncherState>) -> Result<(), String> {
-    state
-        .spotify_bridge
-        .lock()
-        .map_err(|_| "Spotify in-game controls are unavailable.".to_string())?
-        .take();
-    run_blocking(spotify::disconnect).await?
-}
-
-#[tauri::command]
-async fn spotify_search_tracks(
-    client_id: String,
-    query: String,
-) -> Result<Vec<spotify::SpotifyTrack>, String> {
-    run_blocking(move || spotify::search_tracks(&client_id, &query)).await?
-}
-
-#[tauri::command]
-async fn spotify_get_playback(
-    client_id: String,
-) -> Result<Option<spotify::SpotifyPlayback>, String> {
-    run_blocking(move || spotify::playback(&client_id)).await?
-}
-
-#[tauri::command]
-async fn spotify_play_track(client_id: String, uri: String) -> Result<(), String> {
-    run_blocking(move || spotify::play_track(&client_id, &uri)).await?
-}
-
-#[tauri::command]
-async fn spotify_player_command(client_id: String, action: String) -> Result<(), String> {
-    run_blocking(move || spotify::player_command(&client_id, &action)).await?
-}
-
-#[tauri::command]
-async fn spotify_get_game_bridge(
-    client_id: String,
-    game_dir: String,
-    version_id: String,
-    state: tauri::State<'_, LauncherState>,
-) -> Result<spotify::SpotifyBridgeConfig, String> {
-    let bridge = Arc::clone(&state.spotify_bridge);
-    run_blocking(move || spotify::get_or_start_bridge(&bridge, &client_id, &game_dir, &version_id))
+    run_blocking(move || curseforge::search(&query, &mc_version, &mod_loader, sort_by_downloads))
         .await?
+}
+
+#[tauri::command]
+async fn curseforge_get_mod_details(
+    mod_id: u64,
+) -> Result<curseforge::CurseForgeModDetails, String> {
+    run_blocking(move || curseforge::get_mod_details(mod_id)).await?
+}
+
+#[tauri::command]
+async fn curseforge_get_mod_files(
+    mod_id: u64,
+    mc_version: String,
+    mod_loader: String,
+) -> Result<Vec<curseforge::CurseForgeFile>, String> {
+    run_blocking(move || curseforge::get_mod_files(mod_id, &mc_version, &mod_loader)).await?
 }
 
 #[tauri::command]
@@ -415,6 +412,21 @@ async fn media_get_game_bridge(
     run_blocking(move || media::get_or_start_bridge(&bridge, &game_dir, &version_id)).await?
 }
 
+#[tauri::command]
+async fn media_get_state(artwork_key: String) -> Result<media::MediaState, String> {
+    run_blocking(move || media::get_state(&artwork_key)).await?
+}
+
+#[tauri::command]
+async fn media_select_source(source_id: String) -> Result<media::MediaState, String> {
+    run_blocking(move || media::select_source(&source_id)).await?
+}
+
+#[tauri::command]
+async fn media_send_command(action: String, position_ms: Option<u64>) -> Result<(), String> {
+    run_blocking(move || media::command(&action, position_ms)).await?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -424,6 +436,9 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            if let Err(error) = secrets::remove_legacy_media_credential() {
+                eprintln!("Could not clear obsolete media credential: {error}");
+            }
             let show = MenuItem::with_id(app, "show", "Show HTR Launcher", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit HTR Launcher", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
@@ -462,7 +477,9 @@ pub fn run() {
             authenticate_mojang,
             authenticate_offline,
             refresh_account,
+            upload_minecraft_skin,
             launch_game,
+            is_game_running,
             cancel_launch,
             open_versions_folder,
             prepare_minecraft_version,
@@ -483,15 +500,12 @@ pub fn run() {
             install_fabric_loader,
             download_texture_pack_from_url,
             search_curseforge,
-            spotify_connect,
-            spotify_get_account,
-            spotify_disconnect,
-            spotify_search_tracks,
-            spotify_get_playback,
-            spotify_play_track,
-            spotify_player_command,
-            spotify_get_game_bridge,
-            media_get_game_bridge
+            curseforge_get_mod_details,
+            curseforge_get_mod_files,
+            media_get_game_bridge,
+            media_get_state,
+            media_select_source,
+            media_send_command
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

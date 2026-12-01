@@ -7,6 +7,7 @@ import type { AppSettings } from '../types';
 import { normalizeTheme, themeOptions } from '../lib/themes';
 import { isTauri } from '@tauri-apps/api/core';
 import type { SystemInfo } from '../tauri-commands';
+import { AnchoredSelect } from '../components/AnchoredSelect';
 
 const isAppSettings = (value: unknown): value is AppSettings => {
   if (!value || typeof value !== 'object') return false;
@@ -21,11 +22,30 @@ const isAppSettings = (value: unknown): value is AppSettings => {
   return (
     normalizeTheme(settings.theme) !== null &&
     (settings.reduceMotion === undefined || typeof settings.reduceMotion === 'boolean') &&
+    (settings.uiScale === undefined ||
+      (typeof settings.uiScale === 'number' && settings.uiScale >= 90 && settings.uiScale <= 125)) &&
+    (settings.density === undefined ||
+      settings.density === 'comfortable' || settings.density === 'compact') &&
+    (settings.glassIntensity === undefined ||
+      settings.glassIntensity === 'low' ||
+      settings.glassIntensity === 'medium' ||
+      settings.glassIntensity === 'high') &&
+    (settings.solidMode === undefined || typeof settings.solidMode === 'boolean') &&
+    (settings.animatedBackground === undefined || typeof settings.animatedBackground === 'boolean') &&
+    (settings.backgroundIntensity === undefined ||
+      (typeof settings.backgroundIntensity === 'number' && settings.backgroundIntensity >= 0 && settings.backgroundIntensity <= 100)) &&
+    (settings.backgroundSpeed === undefined ||
+      (typeof settings.backgroundSpeed === 'number' && settings.backgroundSpeed >= 0 && settings.backgroundSpeed <= 100)) &&
+    (settings.lowPowerMode === undefined || typeof settings.lowPowerMode === 'boolean') &&
     (settings.newsFeedUrl === undefined || typeof settings.newsFeedUrl === 'string') &&
     !!background && ['theme', 'image', 'black', 'custom'].includes(String(background.type)) &&
     typeof background.value === 'string' &&
     (background.type !== 'custom' || (isHexColor(background.startColor) && isHexColor(background.endColor))) &&
+    (background.middleColor === undefined || isHexColor(background.middleColor)) &&
+    (background.angle === undefined ||
+      (typeof background.angle === 'number' && background.angle >= 0 && background.angle <= 360)) &&
     !!music && typeof music.enabled === 'boolean' && typeof music.volume === 'number' &&
+    (music.showPlayer === undefined || typeof music.showPlayer === 'boolean') &&
     typeof music.trackId === 'string' && typeof music.autoPauseOnLaunch === 'boolean' &&
     typeof music.autoPauseOnHidden === 'boolean' &&
     !!game && typeof game.javaPath === 'string' && typeof game.customJvmArgs === 'string' &&
@@ -45,7 +65,16 @@ const isAppSettings = (value: unknown): value is AppSettings => {
 };
 
 export function SettingsScreen() {
-  const { settings, updateSettings, addLog, logs, clearLogs } = useAppStore();
+  const {
+    settings,
+    updateSettings,
+    addLog,
+    logs,
+    clearLogs,
+    pendingSettingsSection,
+    setPendingSettingsSection,
+    setOnboardingStep,
+  } = useAppStore();
   const { profiles, activeProfileId, updateProfile } = useProfileStore();
   const activeProfile = profiles.find((profile) => profile.id === activeProfileId);
   const [javaPaths, setJavaPaths] = useState<string[]>([]);
@@ -62,15 +91,20 @@ export function SettingsScreen() {
   const backgroundEnd = settings.background.endColor && /^#[0-9a-f]{6}$/i.test(settings.background.endColor)
     ? settings.background.endColor
     : '#222630';
+  const backgroundMiddle = settings.background.middleColor && /^#[0-9a-f]{6}$/i.test(settings.background.middleColor)
+    ? settings.background.middleColor
+    : '#7b6aa8';
 
-  const updateCustomGradient = (color: 'startColor' | 'endColor', value: string) => {
+  const updateCustomGradient = (color: 'startColor' | 'middleColor' | 'endColor', value: string) => {
     updateSettings({
       background: {
         ...settings.background,
         type: 'custom',
         value: 'custom',
         startColor: backgroundStart,
+        middleColor: backgroundMiddle,
         endColor: backgroundEnd,
+        angle: settings.background.angle ?? 135,
         [color]: value,
       },
     });
@@ -85,6 +119,17 @@ export function SettingsScreen() {
   useEffect(() => {
     setNewsFeedUrlDraft(settings.newsFeedUrl || '');
   }, [settings.newsFeedUrl]);
+
+  useEffect(() => {
+    if (!pendingSettingsSection) return;
+    requestAnimationFrame(() => {
+      document.getElementById(pendingSettingsSection)?.scrollIntoView({
+        behavior: settings.reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+      setPendingSettingsSection(null);
+    });
+  }, [pendingSettingsSection, setPendingSettingsSection, settings.reduceMotion]);
 
   const loadSystemInfo = useCallback(async () => {
     if (!isTauri()) return;
@@ -186,9 +231,17 @@ export function SettingsScreen() {
       updateSettings({
         theme: 'midnight',
         reduceMotion: false,
+        glassIntensity: 'medium',
+        solidMode: false,
+        uiScale: 100,
+        density: 'comfortable',
+        animatedBackground: true,
+        backgroundIntensity: 36,
+        backgroundSpeed: 45,
+        lowPowerMode: false,
         newsFeedUrl: '',
         background: { type: 'theme', value: 'midnight' },
-        music: { enabled: true, volume: 0.5, trackId: 'default', autoPauseOnLaunch: true, autoPauseOnHidden: true },
+        music: { enabled: true, showPlayer: true, volume: 0.5, trackId: 'default', autoPauseOnLaunch: true, autoPauseOnHidden: true },
         game: {
           javaPath: '',
           defaultMemory: { min: 512, max: 4096 },
@@ -235,6 +288,23 @@ export function SettingsScreen() {
         ...config,
         theme: normalizeTheme(config.theme) ?? 'midnight',
         reduceMotion: config.reduceMotion ?? false,
+        uiScale: config.uiScale ?? 100,
+        density: config.density ?? 'comfortable',
+        glassIntensity: config.glassIntensity ?? 'medium',
+        solidMode: config.solidMode ?? false,
+        animatedBackground: config.animatedBackground ?? true,
+        backgroundIntensity: config.backgroundIntensity ?? 36,
+        backgroundSpeed: config.backgroundSpeed ?? 45,
+        lowPowerMode: config.lowPowerMode ?? false,
+        music: {
+          ...config.music,
+          showPlayer: config.music.showPlayer ?? true,
+        },
+        background: {
+          ...config.background,
+          middleColor: config.background.middleColor ?? backgroundMiddle,
+          angle: config.background.angle ?? 135,
+        },
         game: {
           ...config.game,
           performanceProfile: config.game.performanceProfile ?? 'balanced',
@@ -256,12 +326,19 @@ export function SettingsScreen() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-in">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-heading font-semibold">Settings</h1>
           <p className="text-caption text-text-muted">Appearance, audio, Java, and game configuration.</p>
         </div>
         <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setOnboardingStep('welcome')}
+            className="btn-secondary text-caption"
+          >
+            Run setup again
+          </button>
           <button onClick={handleResetSettings} className="btn-secondary btn-icon" aria-label="Reset settings to defaults" title="Reset settings">
             <RefreshCw className="h-4 w-4" />
           </button>
@@ -275,7 +352,7 @@ export function SettingsScreen() {
       </div>
 
       <div className="space-y-6">
-        <section className="space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
+        <section id="settings-appearance" className="scroll-mt-6 space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
           <h2 className="text-title font-semibold">Appearance</h2>
 
           <div className="space-y-2">
@@ -288,7 +365,7 @@ export function SettingsScreen() {
                   type="button"
                   aria-pressed={settings.theme === theme.id}
                   aria-label={`${theme.label} theme`}
-                  className={`relative rounded-md border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  className={`glass-surface relative rounded-md p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     settings.theme === theme.id ? 'border-primary bg-primary/5' : 'border-border hover:border-border-strong'
                   }`}
                 >
@@ -304,6 +381,40 @@ export function SettingsScreen() {
             </div>
           </div>
 
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="space-y-2">
+              <span className="label">Interface scale: {settings.uiScale}%</span>
+              <input
+                type="range"
+                min={90}
+                max={125}
+                step={5}
+                value={settings.uiScale}
+                onChange={(event) => updateSettings({ uiScale: Number(event.target.value) })}
+                className="w-full accent-primary"
+                aria-label="Interface scale"
+              />
+              <span className="flex justify-between text-small text-text-subtle"><span>90%</span><span>125%</span></span>
+            </label>
+            <fieldset className="space-y-2">
+              <legend className="label">Layout density</legend>
+              <div className="flex gap-2">
+                {(['comfortable', 'compact'] as const).map((density) => (
+                  <button
+                    key={density}
+                    type="button"
+                    aria-pressed={settings.density === density}
+                    onClick={() => updateSettings({ density })}
+                    className={settings.density === density ? 'btn-primary flex-1 capitalize' : 'btn-secondary flex-1 capitalize'}
+                  >
+                    {density}
+                  </button>
+                ))}
+              </div>
+              <p className="text-caption text-text-muted">Choose more breathing room or fit more controls on screen.</p>
+            </fieldset>
+          </div>
+
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
@@ -316,6 +427,94 @@ export function SettingsScreen() {
               <span className="text-caption text-text-muted">Shorten transitions and disable decorative motion.</span>
             </span>
           </label>
+
+          <div className="glass-surface grid gap-4 rounded-lg p-4 md:grid-cols-2">
+            <label className="space-y-2">
+              <span className="label">Glass intensity: {settings.glassIntensity}</span>
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={1}
+                value={settings.glassIntensity === 'low' ? 1 : settings.glassIntensity === 'high' ? 3 : 2}
+                onChange={(event) => updateSettings({
+                  glassIntensity: event.target.value === '1' ? 'low' : event.target.value === '3' ? 'high' : 'medium',
+                })}
+                className="w-full accent-primary"
+                aria-label="Glass intensity"
+              />
+              <span className="flex justify-between text-small text-text-subtle"><span>Low</span><span>Medium</span><span>High</span></span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={settings.solidMode}
+                onChange={(event) => updateSettings({ solidMode: event.target.checked })}
+                className="mt-1 h-4 w-4 rounded accent-primary"
+              />
+              <span>
+                <span className="block font-medium">Solid mode</span>
+                <span className="text-caption text-text-muted">Disable blur for lower-end PCs.</span>
+              </span>
+            </label>
+          </div>
+
+          <div className="glass-surface space-y-4 rounded-lg p-4">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={settings.animatedBackground}
+                onChange={(event) => updateSettings({ animatedBackground: event.target.checked })}
+                className="mt-1 h-4 w-4 rounded accent-primary"
+              />
+              <span>
+                <span className="block font-medium">Animated background</span>
+                <span className="text-caption text-text-muted">Pause automatically while the launcher is inactive.</span>
+              </span>
+            </label>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="space-y-2">
+                <span className="label">Background intensity: {settings.backgroundIntensity}%</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={settings.backgroundIntensity}
+                  onChange={(event) => updateSettings({ backgroundIntensity: Number(event.target.value) })}
+                  className="w-full accent-primary"
+                  aria-label="Background intensity"
+                  disabled={!settings.animatedBackground}
+                />
+              </label>
+              <label className="space-y-2">
+                <span className="label">Background speed: {settings.backgroundSpeed}%</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={settings.backgroundSpeed}
+                  onChange={(event) => updateSettings({ backgroundSpeed: Number(event.target.value) })}
+                  className="w-full accent-primary"
+                  aria-label="Background speed"
+                  disabled={!settings.animatedBackground}
+                />
+              </label>
+            </div>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={settings.lowPowerMode}
+                onChange={(event) => updateSettings({ lowPowerMode: event.target.checked })}
+                className="mt-1 h-4 w-4 rounded accent-primary"
+              />
+              <span>
+                <span className="block font-medium">Low power</span>
+                <span className="text-caption text-text-muted">Use a static theme gradient and minimize visual effects.</span>
+              </span>
+            </label>
+          </div>
 
           <div className="space-y-2">
             <label className="label">Background</label>
@@ -341,7 +540,9 @@ export function SettingsScreen() {
               <div className={`card p-3 ${settings.background.type === 'custom' ? 'border-primary' : ''}`}>
                 <div
                   className="h-16 rounded-lg"
-                  style={{ backgroundImage: `linear-gradient(135deg, ${backgroundStart}, ${backgroundEnd})` }}
+                  style={{
+                    backgroundImage: `linear-gradient(${settings.background.angle ?? 135}deg, ${backgroundStart}, ${backgroundMiddle}, ${backgroundEnd})`,
+                  }}
                 />
                 <button
                   type="button"
@@ -371,6 +572,16 @@ export function SettingsScreen() {
                     />
                   </label>
                   <label className="flex items-center gap-2 text-caption text-text-muted">
+                    Middle
+                    <input
+                      type="color"
+                      value={backgroundMiddle}
+                      onChange={(event) => updateCustomGradient('middleColor', event.target.value)}
+                      aria-label="Custom gradient middle color"
+                      className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-caption text-text-muted">
                     End
                     <input
                       type="color"
@@ -381,12 +592,27 @@ export function SettingsScreen() {
                     />
                   </label>
                 </div>
+                <label className="mt-3 block space-y-1 text-caption text-text-muted">
+                  Gradient angle: {settings.background.angle ?? 135}°
+                  <input
+                    type="range"
+                    min={0}
+                    max={360}
+                    step={15}
+                    value={settings.background.angle ?? 135}
+                    onChange={(event) => updateSettings({
+                      background: { ...settings.background, type: 'custom', angle: Number(event.target.value) },
+                    })}
+                    className="w-full accent-primary"
+                    aria-label="Custom gradient angle"
+                  />
+                </label>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="space-y-3 border-b border-border pb-7 last:border-0 last:pb-0">
+        <section className="scroll-mt-6 space-y-3 border-b border-border pb-7 last:border-0 last:pb-0">
           <div>
             <h2 className="text-title font-semibold">Play page announcements</h2>
             <p className="text-caption text-text-muted">
@@ -420,8 +646,20 @@ export function SettingsScreen() {
           </div>
         </section>
 
-        <section className="space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
+        <section id="settings-audio" className="scroll-mt-6 space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
           <h2 className="text-title font-semibold">Music</h2>
+
+          <div className="space-y-2">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings.music.showPlayer}
+                onChange={(event) => updateSettings({ music: { ...settings.music, showPlayer: event.target.checked } })}
+                className="h-4 w-4 accent-primary rounded"
+              />
+              <span>Show media player</span>
+            </label>
+          </div>
 
           <div className="space-y-2">
             <label className="flex items-center gap-3 cursor-pointer">
@@ -474,7 +712,7 @@ export function SettingsScreen() {
           </div>
         </section>
 
-        <section className="space-y-3 border-b border-border pb-7 last:border-0 last:pb-0">
+        <section className="scroll-mt-6 space-y-3 border-b border-border pb-7 last:border-0 last:pb-0">
           <div>
             <h2 className="text-title font-semibold">After launch</h2>
             <p className="text-caption text-text-muted">
@@ -482,21 +720,25 @@ export function SettingsScreen() {
             </p>
           </div>
           <label htmlFor="after-launch-behavior" className="label">Launcher window</label>
-          <select
+          <AnchoredSelect
             id="after-launch-behavior"
+            label="Launcher window"
             value={settings.window.afterLaunch}
-            onChange={(event) => updateSettings({
-              window: { ...settings.window, afterLaunch: event.target.value === 'minimize' ? 'minimize' : 'stay' },
+            onChange={(value) => updateSettings({
+              window: {
+                ...settings.window,
+                afterLaunch: value === 'minimize' || value === 'tray' ? value : 'stay',
+              },
             })}
-            className="input"
-          >
-            <option value="stay">Keep HTR Launcher open</option>
-            <option value="minimize">Minimize HTR Launcher</option>
-            <option value="tray">Hide to system tray</option>
-          </select>
+            options={[
+              { value: 'stay', label: 'Keep HTR Launcher open' },
+              { value: 'minimize', label: 'Minimize HTR Launcher' },
+              { value: 'tray', label: 'Hide to system tray' },
+            ]}
+          />
         </section>
 
-        <section className="space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
+        <section id="settings-game-java" className="scroll-mt-6 space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
           <div>
             <h2 className="text-title font-semibold">Launch Options</h2>
             <p className="text-caption text-text-muted">
@@ -506,21 +748,22 @@ export function SettingsScreen() {
 
           <div className="space-y-2">
             <label htmlFor="performance-profile" className="label">Performance profile</label>
-            <select
+            <AnchoredSelect
               id="performance-profile"
+              label="Performance profile"
               value={settings.game.performanceProfile}
-              onChange={(event) => {
-                const profile = event.target.value === 'max-fps' || event.target.value === 'low-end'
-                  ? event.target.value
+              onChange={(value) => {
+                const profile = value === 'max-fps' || value === 'low-end'
+                  ? value
                   : 'balanced';
                 updateSettings({ game: { ...settings.game, performanceProfile: profile } });
               }}
-              className="input"
-            >
-              <option value="balanced">Balanced (recommended)</option>
-              <option value="max-fps">Max FPS (shorter GC pauses)</option>
-              <option value="low-end">Low-end PC (lower CPU pressure)</option>
-            </select>
+              options={[
+                { value: 'balanced', label: 'Balanced (recommended)' },
+                { value: 'max-fps', label: 'Max FPS (shorter GC pauses)' },
+                { value: 'low-end', label: 'Low-end PC (lower CPU pressure)' },
+              ]}
+            />
             <p className="text-caption text-text-muted">
               Applies conservative G1GC settings. This tunes garbage collection only; it does not change graphics or install mods.
             </p>
@@ -528,28 +771,28 @@ export function SettingsScreen() {
 
           <div className="space-y-2">
             <label htmlFor="java-executable" className="label">Java executable</label>
-            <div className="relative">
-              <select
+            <div className="flex items-center gap-2">
+              <AnchoredSelect
                 id="java-executable"
+                label="Java executable"
                 value={settings.game.javaPath}
-                onChange={(e) => updateSettings({ game: { ...settings.game, javaPath: e.target.value } })}
-                className="input pr-10"
+                onChange={(javaPath) => updateSettings({ game: { ...settings.game, javaPath } })}
+                className="min-w-0 flex-1"
                 disabled={isDetectingJava}
-              >
-                {javaPaths.length > 0 ? (
-                  javaPaths.map((path) => <option key={path} value={path}>{path}</option>)
-                ) : (
-                  <option value="">Click "Detect Java" to find installations</option>
-                )}
-                {settings.game.javaPath && !javaPaths.includes(settings.game.javaPath) && (
-                  <option value={settings.game.javaPath}>{settings.game.javaPath} (custom)</option>
-                )}
-              </select>
+                options={[
+                  ...(javaPaths.length > 0
+                    ? javaPaths.map((path) => ({ value: path, label: path }))
+                    : [{ value: '', label: 'Click "Detect Java" to find installations' }]),
+                  ...(settings.game.javaPath && !javaPaths.includes(settings.game.javaPath)
+                    ? [{ value: settings.game.javaPath, label: `${settings.game.javaPath} (custom)` }]
+                    : []),
+                ]}
+              />
               <button
                 type="button"
                 onClick={handleDetectJava}
                 disabled={isDetectingJava}
-                className="absolute right-2 top-1/2 -translate-y-1/2 btn-icon p-1"
+                className="btn-icon p-1"
                 aria-label="Detect Java installations"
               >
                 {isDetectingJava ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
@@ -670,7 +913,7 @@ export function SettingsScreen() {
           </div>
         </section>
 
-        <section className="space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
+        <section id="settings-game-directory" className="scroll-mt-6 space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
           <h2 className="text-title font-semibold">Game Directory</h2>
 
           <div className="space-y-2">
@@ -709,7 +952,7 @@ export function SettingsScreen() {
           </p>
         </section>
 
-        <section className="space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
+        <section id="settings-advanced" className="scroll-mt-6 space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">
           <h2 className="text-title font-semibold">Advanced</h2>
 
           <div className="flex items-center gap-4">

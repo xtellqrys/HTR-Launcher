@@ -1,11 +1,15 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AppSettings, TabId, OnboardingState, LaunchLogEntry, Account, GameVersion, GameProfile, MinecraftServer, TexturePack, MusicTrack } from '../types/index';
+import type { AppSettings, TabId, OnboardingState, LaunchLogEntry, Account, GameVersion, GameProfile, TexturePack, MusicTrack } from '../types/index';
 import { invokeNative } from '../lib/tauri';
 import { normalizeTheme } from '../lib/themes';
 
 interface AppState {
   activeTab: TabId;
+  activePopoverId: string | null;
+  setActivePopover: (id: string | null) => void;
+  pendingSettingsSection: string | null;
+  setPendingSettingsSection: (section: string | null) => void;
   navigationHistory: TabId[];
   navigationIndex: number;
   setActiveTab: (tab: TabId) => void;
@@ -33,18 +37,24 @@ interface AppState {
   clearLaunchCancelRequest: () => void;
   launchProgress: { stage: string; progress: number } | null;
   setLaunchProgress: (progress: { stage: string; progress: number } | null) => void;
-  pendingServer: MinecraftServer | null;
-  setPendingServer: (server: MinecraftServer) => void;
-  clearPendingServer: () => void;
 }
 
 const defaultSettings: AppSettings = {
   theme: 'midnight',
   reduceMotion: false,
+  glassIntensity: 'medium',
+  solidMode: false,
+  uiScale: 100,
+  density: 'comfortable',
+  animatedBackground: true,
+  backgroundIntensity: 36,
+  backgroundSpeed: 45,
+  lowPowerMode: false,
   newsFeedUrl: '',
   background: { type: 'theme', value: 'midnight' },
   music: {
     enabled: true,
+    showPlayer: true,
     volume: 0.5,
     trackId: 'default',
     autoPauseOnLaunch: true,
@@ -69,13 +79,17 @@ export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
       activeTab: 'play',
+      activePopoverId: null,
+      setActivePopover: (id) => set({ activePopoverId: id }),
+      pendingSettingsSection: null,
+      setPendingSettingsSection: (section) => set({ pendingSettingsSection: section }),
       navigationHistory: ['play'],
       navigationIndex: 0,
       setActiveTab: (tab) => set((state) => {
         if (state.activeTab === tab) return state;
         const history = state.navigationHistory.slice(0, state.navigationIndex + 1);
         history.push(tab);
-        return { activeTab: tab, navigationHistory: history, navigationIndex: history.length - 1 };
+        return { activeTab: tab, navigationHistory: history, navigationIndex: history.length - 1, activePopoverId: null };
       }),
       goBack: () => set((state) => {
         if (state.navigationIndex <= 0) return state;
@@ -83,6 +97,7 @@ export const useAppStore = create<AppState>()(
         return {
           activeTab: state.navigationHistory[navigationIndex],
           navigationIndex,
+          activePopoverId: null,
         };
       }),
       goForward: () => set((state) => {
@@ -91,13 +106,14 @@ export const useAppStore = create<AppState>()(
         return {
           activeTab: state.navigationHistory[navigationIndex],
           navigationIndex,
+          activePopoverId: null,
         };
       }),
       // [ADDED] One-shot request used by Play to open the Accounts dialog after navigation.
       addAccountDialogRequested: false,
       requestAddAccountDialog: () => set({ addAccountDialogRequested: true }),
       clearAddAccountDialogRequest: () => set({ addAccountDialogRequested: false }),
-      isSidebarCollapsed: true,
+      isSidebarCollapsed: false,
       toggleSidebar: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
       settings: defaultSettings,
       updateSettings: (newSettings) =>
@@ -125,7 +141,7 @@ export const useAppStore = create<AppState>()(
           },
         })),
       completeOnboarding: () =>
-        set({ onboarding: { step: 'complete', completedSteps: ['welcome', 'account', 'version', 'texturePack', 'music'] } }),
+        set({ onboarding: { step: 'complete', completedSteps: ['welcome', 'account', 'version', 'texturePack', 'music', 'theme', 'finish'] } }),
       isLaunching: false,
       setIsLaunching: (launching) => set({ isLaunching: launching }),
       launchCancelRequested: false,
@@ -133,22 +149,57 @@ export const useAppStore = create<AppState>()(
       clearLaunchCancelRequest: () => set({ launchCancelRequested: false }),
       launchProgress: null,
       setLaunchProgress: (progress) => set({ launchProgress: progress }),
-      pendingServer: null,
-      setPendingServer: (server) => set({ pendingServer: server }),
-      clearPendingServer: () => set({ pendingServer: null }),
     }),
     {
       name: 'tans-launcher-app',
       storage: createJSONStorage(() => localStorage),
-      version: 3,
+      version: 5,
       migrate: (persistedState, version) => {
-        const state = persistedState as Partial<AppState>;
+        const state = (persistedState ?? {}) as Partial<AppState>;
         const settings = state.settings;
+        const activeTab = state.activeTab && [
+          'play', 'profiles', 'accounts', 'mods', 'textures', 'skins', 'news', 'settings', 'about',
+        ].includes(state.activeTab)
+          ? state.activeTab
+          : 'play';
         return {
           ...state,
+          activeTab,
+          navigationHistory: [activeTab],
+          navigationIndex: 0,
+          onboarding: version < 5 && settings
+            ? {
+                step: 'complete',
+                completedSteps: ['welcome', 'gameLocation', 'account', 'game', 'performance', 'appearance', 'review'],
+              }
+            : state.onboarding ?? defaultOnboarding,
           settings: {
             ...defaultSettings,
             ...settings,
+            uiScale: typeof settings?.uiScale === 'number'
+              ? Math.max(90, Math.min(125, settings.uiScale))
+              : defaultSettings.uiScale,
+            density: settings?.density === 'compact' ? 'compact' : 'comfortable',
+            glassIntensity:
+              settings?.glassIntensity === 'low' ||
+              settings?.glassIntensity === 'high' ||
+              settings?.glassIntensity === 'medium'
+                ? settings.glassIntensity
+                : defaultSettings.glassIntensity,
+            solidMode: settings?.solidMode ?? defaultSettings.solidMode,
+            animatedBackground: settings?.animatedBackground ?? defaultSettings.animatedBackground,
+            backgroundIntensity: settings?.backgroundIntensity ?? defaultSettings.backgroundIntensity,
+            backgroundSpeed: settings?.backgroundSpeed ?? defaultSettings.backgroundSpeed,
+            lowPowerMode: settings?.lowPowerMode ?? defaultSettings.lowPowerMode,
+            music: {
+              ...defaultSettings.music,
+              ...settings?.music,
+              showPlayer: settings?.music?.showPlayer ?? defaultSettings.music.showPlayer,
+            },
+            background: {
+              ...defaultSettings.background,
+              ...settings?.background,
+            },
             game: {
               ...defaultSettings.game,
               ...settings?.game,
@@ -159,10 +210,11 @@ export const useAppStore = create<AppState>()(
             },
             theme: normalizeTheme(settings?.theme) ?? defaultSettings.theme,
           },
-          isSidebarCollapsed: version === 0 ? true : state.isSidebarCollapsed ?? true,
+          isSidebarCollapsed: version === 0 ? false : state.isSidebarCollapsed ?? false,
         } as AppState;
       },
       partialize: (state) => ({
+        activeTab: state.activeTab,
         settings: state.settings,
         onboarding: state.onboarding,
         isSidebarCollapsed: state.isSidebarCollapsed,
@@ -217,6 +269,14 @@ export const useAccountStore = create<AccountState>()(
     {
       name: 'tans-launcher-accounts',
       storage: createJSONStorage(() => localStorage),
+      version: 1,
+      migrate: (persistedState) => {
+        const state = (persistedState ?? {}) as Partial<AccountState>;
+        return {
+          accounts: Array.isArray(state.accounts) ? state.accounts : [],
+          activeAccountId: state.activeAccountId ?? null,
+        };
+      },
       partialize: (state) => ({
         accounts: state.accounts.map(({ accessToken, refreshToken, ...rest }) => rest),
         activeAccountId: state.activeAccountId,
@@ -304,36 +364,14 @@ export const useProfileStore = create<ProfileState>()(
     {
       name: 'tans-launcher-profiles',
       storage: createJSONStorage(() => localStorage),
-    }
-  )
-);
-
-interface ServerState {
-  servers: MinecraftServer[];
-  addServer: (server: Omit<MinecraftServer, 'id'>) => MinecraftServer;
-  removeServer: (id: string) => void;
-  updateServer: (id: string, updates: Partial<Omit<MinecraftServer, 'id'>>) => void;
-}
-
-export const useServerStore = create<ServerState>()(
-  persist(
-    (set) => ({
-      servers: [],
-      addServer: (server) => {
-        const newServer = { ...server, id: crypto.randomUUID() };
-        set((state) => ({ servers: [...state.servers, newServer] }));
-        return newServer;
+      version: 1,
+      migrate: (persistedState) => {
+        const state = (persistedState ?? {}) as Partial<ProfileState>;
+        return {
+          profiles: Array.isArray(state.profiles) ? state.profiles : [],
+          activeProfileId: state.activeProfileId ?? null,
+        };
       },
-      removeServer: (id) => set((state) => ({
-        servers: state.servers.filter((server) => server.id !== id),
-      })),
-      updateServer: (id, updates) => set((state) => ({
-        servers: state.servers.map((server) => server.id === id ? { ...server, ...updates } : server),
-      })),
-    }),
-    {
-      name: 'tans-launcher-servers',
-      storage: createJSONStorage(() => localStorage),
     }
   )
 );
@@ -383,6 +421,13 @@ export const useTexturePackStore = create<TexturePackState>()(
     {
       name: 'tans-launcher-texture-packs',
       storage: createJSONStorage(() => localStorage),
+      version: 1,
+      migrate: (persistedState) => {
+        const state = (persistedState ?? {}) as Partial<TexturePackState>;
+        return {
+          packs: Array.isArray(state.packs) ? state.packs : [],
+        };
+      },
     }
   )
 );
@@ -433,6 +478,18 @@ export const useMusicStore = create<MusicState>()(
     {
       name: 'tans-launcher-music',
       storage: createJSONStorage(() => localStorage),
+      version: 1,
+      migrate: (persistedState) => {
+        const state = (persistedState ?? {}) as Partial<MusicState>;
+        return {
+          tracks: Array.isArray(state.tracks) ? state.tracks : [],
+          currentTrackId: state.currentTrackId ?? null,
+          volume: typeof state.volume === 'number'
+            ? Math.max(0, Math.min(1, state.volume))
+            : 0.5,
+          isMuted: state.isMuted ?? false,
+        };
+      },
       partialize: (state) => ({
         tracks: state.tracks,
         currentTrackId: state.currentTrackId,
@@ -441,23 +498,4 @@ export const useMusicStore = create<MusicState>()(
       }),
     }
   )
-);
-
-interface SpotifyPreferencesState {
-  clientId: string;
-  setClientId: (clientId: string) => void;
-}
-
-export const useSpotifyPreferencesStore = create<SpotifyPreferencesState>()(
-  persist(
-    (set) => ({
-      clientId: '',
-      setClientId: (clientId) => set({ clientId: clientId.trim() }),
-    }),
-    {
-      name: 'tans-launcher-spotify',
-      storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ clientId: state.clientId }),
-    },
-  ),
 );

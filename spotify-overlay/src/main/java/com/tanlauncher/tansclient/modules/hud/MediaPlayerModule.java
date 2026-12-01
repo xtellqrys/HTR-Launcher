@@ -89,6 +89,11 @@ public final class MediaPlayerModule extends HudModule {
                 textX, 20, artistColor.value(), false);
 
         if (layout.value() == Layout.FULL) {
+            String sourceDetails = String.join(" · ",
+                    nonBlank(state.album(), ""),
+                    nonBlank(state.sourceName(), "Windows media session")).replaceFirst("^ · | · $", "");
+            HudDrawing.drawText(this, client, graphics, truncate(client, sourceDetails, textWidth),
+                    textX, 31, artistColor.value(), false);
             drawProgress(client, graphics, state, textX, width - textX - 8);
             drawControls(client, graphics, state, 117, 70);
         } else {

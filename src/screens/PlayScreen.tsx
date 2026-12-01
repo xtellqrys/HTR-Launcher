@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { useAppStore, useSpotifyPreferencesStore } from '../stores/appStore';
+import { MicrosoftMark } from '../components/MicrosoftMark';
+import { useAppStore } from '../stores/appStore';
 import { useAccountStore } from '../stores/appStore';
 import { useVersionStore } from '../stores/appStore';
 import { useProfileStore } from '../stores/appStore';
@@ -10,6 +11,8 @@ import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { SkinPreview } from '../components/SkinPreview';
+import { AnchoredPopover } from '../components/AnchoredPopover';
+import { AnchoredSelect } from '../components/AnchoredSelect';
 import { LauncherNews } from '../components/LauncherNews';
 import { getPerformanceJvmArgs } from '../lib/performance';
 import { createHtrThemeConfig } from '../lib/themes';
@@ -19,8 +22,6 @@ import {
   cancelGameLaunch,
   getMinecraftDirectory,
   getMediaGameBridge,
-  getSpotifyAccount,
-  getSpotifyGameBridge,
   launchGame,
   listLocalVersions,
   openVersionsFolder,
@@ -51,8 +52,8 @@ export function PlayScreen() {
     clearLaunchCancelRequest,
     requestAddAccountDialog,
     setActiveTab,
-    pendingServer,
-    clearPendingServer,
+    activePopoverId,
+    setActivePopover,
     logs,
     setLaunchLogExpanded,
   } = useAppStore();
@@ -82,9 +83,9 @@ export function PlayScreen() {
       : `Minecraft ${selectedVersionId}`
     : 'Select a version below';
 
-  const [showAccountMenu, setShowAccountMenu] = useState(false);
-  const [showVersionMenu, setShowVersionMenu] = useState(false);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const showAccountMenu = activePopoverId === 'play-account';
+  const showVersionMenu = activePopoverId === 'play-version';
+  const showProfileMenu = activePopoverId === 'play-profile';
   const [isPreparingVersion, setIsPreparingVersion] = useState(false);
   const [isAuthenticatingMicrosoft, setIsAuthenticatingMicrosoft] = useState(false);
   const [localVersions, setLocalVersions] = useState<string[]>([]);
@@ -145,9 +146,7 @@ export function PlayScreen() {
 
   const handleToggleVersionMenu = () => {
     const shouldOpen = !showVersionMenu;
-    setShowAccountMenu(false);
-    setShowProfileMenu(false);
-    setShowVersionMenu(shouldOpen);
+    setActivePopover(shouldOpen ? 'play-version' : null);
     if (shouldOpen) {
       void refreshLocalVersions();
       if (versions.length === 0) void fetchVersions();
@@ -179,19 +178,10 @@ export function PlayScreen() {
         : showProfileMenu
           ? profileSelectorRef
           : null;
-    setShowAccountMenu(false);
-    setShowVersionMenu(false);
-    setShowProfileMenu(false);
+    setActivePopover(null);
     if (restoreFocus && activeSelector?.current) {
       requestAnimationFrame(() => activeSelector.current?.focus());
     }
-  };
-
-  const handleSelectorKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Escape') return;
-    if (!showAccountMenu && !showVersionMenu && !showProfileMenu) return;
-    event.preventDefault();
-    closeSelectors(true);
   };
 
   const handleCancelLaunch = async () => {
@@ -289,49 +279,6 @@ export function PlayScreen() {
         }
       }
 
-      const spotifyClientId = useSpotifyPreferencesStore.getState().clientId;
-      if (spotifyClientId) {
-        try {
-          const spotifyAccount = await getSpotifyAccount(spotifyClientId);
-          throwIfLaunchCancelled();
-          if (
-            spotifyAccount &&
-            selectedVersionId.startsWith('fabric-loader-') &&
-            selectedVersionId.endsWith('-1.21.11')
-          ) {
-            const bridge = await getSpotifyGameBridge(spotifyClientId, gameDir, selectedVersionId);
-            throwIfLaunchCancelled();
-            jvmArgs.push(
-              `-Dtanslauncher.spotify.port=${bridge.port}`,
-              `-Dtanslauncher.spotify.token=${bridge.token}`,
-            );
-          } else if (spotifyAccount) {
-            addLog({
-              level: 'warn',
-              message: 'Spotify in-game controls skipped because the selected profile is not Fabric',
-              context: { version: selectedVersionId },
-            });
-            await showMessage({
-              title: 'Spotify In-Game Controls',
-              message: 'Spotify will play normally, but the in-game controls need a Fabric Loader profile for Minecraft 1.21.11. Select or install that profile to use the overlay.',
-              kind: 'warning',
-            });
-          }
-        } catch (error) {
-          const spotifyError = error instanceof Error ? error.message : String(error);
-          addLog({
-            level: 'warn',
-            message: 'Spotify in-game controls could not be prepared',
-            context: { error: spotifyError },
-          });
-          await showMessage({
-            title: 'Spotify In-Game Controls',
-            message: `The game will launch without the in-game Spotify overlay. ${spotifyError}`,
-            kind: 'warning',
-          });
-        }
-      }
-
       throwIfLaunchCancelled();
       const result = await launchGame({
         account: accountForLaunch,
@@ -342,13 +289,16 @@ export function PlayScreen() {
         jvmArgs,
         memory,
         resourcePacks: enabledPacks.map(p => p.path),
-        htrTheme: createHtrThemeConfig(settings.theme, settings.background),
-        serverAddress: pendingServer?.address ?? null,
-        serverPort: pendingServer?.port ?? null,
+        htrTheme: createHtrThemeConfig(
+          settings.theme,
+          settings.background,
+          settings.glassIntensity,
+          settings.solidMode,
+          settings.reduceMotion,
+        ),
       });
 
       if (result.success) {
-        clearPendingServer();
         clearLaunchCancelRequest();
         addLog({ level: 'info', message: 'Game launched successfully', context: { pid: result.pid } });
         setLaunchProgress({ stage: 'Game started!', progress: 100 });
@@ -538,7 +488,7 @@ export function PlayScreen() {
   }, [activeProfile?.versionId]);
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5 animate-in" onKeyDown={handleSelectorKeyDown}>
+    <div className="max-w-6xl mx-auto space-y-5 animate-in">
       {isLaunching && launchProgress && (
         <div className="launch-experience-overlay" role="status" aria-live="polite">
           <div className="launch-experience-card">
@@ -564,7 +514,7 @@ export function PlayScreen() {
               {launchProgress.stage === 'Game started!' ? (
                 <CheckCircle className="launch-ring-icon launch-ring-icon--success" aria-hidden="true" />
               ) : (
-                <img src="/htr-launcher-logo.svg" alt="" className="launch-ring-logo" />
+                <img src="/htr-launcher-logo.jpg" alt="" className="launch-ring-logo" />
               )}
             </div>
             <p className="launch-experience-brand">HTR LAUNCHER</p>
@@ -586,11 +536,7 @@ export function PlayScreen() {
           </div>
         </div>
       )}
-      <section className="relative isolate min-h-56 overflow-hidden rounded-xl border border-border bg-surface-elevated p-6 sm:p-8">
-        <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_22%,rgba(182,156,255,0.12),transparent_48%),linear-gradient(125deg,rgba(17,19,24,0.15),rgba(17,19,24,0.72))]"
-          aria-hidden="true"
-        />
+      <section className="play-hero relative isolate min-h-56 overflow-hidden rounded-xl p-6 sm:p-8">
         <div className="relative z-10 flex min-h-40 flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="min-w-0">
             <p className="text-small font-medium uppercase tracking-[0.12em] text-text-subtle">HTR Launcher</p>
@@ -627,31 +573,12 @@ export function PlayScreen() {
               <SettingsIcon className="h-5 w-5" />
             </button>
             <div className="flex flex-col items-end gap-2">
-              {pendingServer && (
-                <div className="mb-2 flex max-w-[280px] items-center justify-between gap-3 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-left">
-                  <div className="min-w-0">
-                    <p className="text-small font-medium">Joining {pendingServer.name}</p>
-                    <p className="truncate font-mono text-caption text-text-muted">
-                      {pendingServer.address}:{pendingServer.port}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={clearPendingServer}
-                    className="btn-ghost btn-icon h-8 w-8 shrink-0"
-                    aria-label="Clear selected server"
-                    title="Clear selected server"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleLaunch}
                   disabled={isLaunching || !canLaunch}
                   className={[
-                    'btn-primary launch-button min-w-[152px] justify-center gap-2 py-3 text-body',
+                    'btn-primary launch-button min-w-[152px] justify-center gap-2 rounded-pill px-6 py-3 text-body',
                     isLaunching ? 'launch-button--active' : '',
                     launchProgress?.stage === 'Game started!' ? 'launch-button--success' : '',
                   ].filter(Boolean).join(' ')}
@@ -668,9 +595,7 @@ export function PlayScreen() {
                       ? 'Preparing version...'
                       : isLaunching
                         ? 'Launching...'
-                        : pendingServer
-                          ? 'Join Server'
-                          : 'Play'}
+                        : 'Play'}
                   </span>
                 </button>
                 {isLaunching && launchProgress?.stage !== 'Game started!' && (
@@ -745,18 +670,21 @@ export function PlayScreen() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(260px,0.8fr)]">
         <div className="space-y-4">
-          <div className="grid gap-0 rounded-lg border border-border bg-surface md:grid-cols-3 md:divide-x md:divide-border">
-            <div className="relative min-w-0 p-3">
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="glass-surface relative min-w-0 rounded-lg p-4">
               <div className="min-w-0">
             <h2 className="mb-2 text-caption font-medium text-text-muted">Account</h2>
 
-            {showAccountMenu && (
-              <div
-                id="play-account-menu"
-                role="region"
-                aria-labelledby="play-account-selector"
-                className="absolute left-0 top-full z-30 max-h-[calc(100vh-12rem)] w-[min(36rem,calc(100vw-20rem))] overflow-y-auto rounded-md border border-border-strong bg-surface p-4 shadow-elevated animate-in"
-              >
+            <AnchoredPopover
+              id="play-account-menu"
+              label="Choose an account"
+              anchor={accountSelectorRef.current}
+              open={showAccountMenu}
+              onClose={() => closeSelectors()}
+              width={500}
+              className="overflow-y-auto p-4"
+            >
+              <>
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="font-medium">Choose an account</h3>
                   <button type="button" className="btn-ghost btn-icon" onClick={() => closeSelectors()} aria-label="Close account selector">
@@ -764,14 +692,13 @@ export function PlayScreen() {
                   </button>
                 </div>
                 <button
+                  data-popover-item="true"
                   onClick={handleMicrosoftAuth}
                   disabled={isAuthenticatingMicrosoft}
                   className="btn-secondary w-full justify-center gap-3 py-3"
                 >
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
-                    <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-1.2-1.079-2.641-1.882-4.321-2.16-.361.599-.961.96-1.561.96-.839 0-1.501-.398-1.861-1.02l-.72-1.199c2.699-.72 4.801-2.639 5.641-5.339.06-.179-.06-.359-.24-.419-.181-.059-.36-.06-.541.06-1.32 2.159-3.841 3.779-6.721 3.779-4.08 0-7.2-2.939-7.2-7.201 0-.599.06-1.199.18-1.739.659-2.519 2.639-4.56 5.221-5.159.42-.06.72-.42.72-.9.001-1.321 1.321-3.12 4.021-3.12 1.02 0 1.92.119 2.701.359.061 4.68-3.419 8.58-7.621 9.659-.42.119-.72.479-.72.9 0 3.241 2.52 6.18 6.9 6.18 2.459 0 4.56-1.079 5.94-2.879.18.06.36.06.541-.06.179-.06.3-.24.359-.42zm-5.521-7.2c-2.16 0-4.14-1.379-4.74-3.299.72-2.579 3.06-4.56 5.64-4.56 1.799 0 3.36.78 4.501 2.1l-.72 1.2c-1.2-1.32-2.879-2.1-4.74-2.1-3.36 0-6.06 2.34-6.06 6.06 0 1.799.78 3.36 2.1 4.5zm0 0" />
-                    </svg>
+                    <MicrosoftMark className="h-5 w-5" />
                   </div>
                   {isAuthenticatingMicrosoft && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>{isAuthenticatingMicrosoft ? 'Waiting for Microsoft sign-in...' : 'Sign in with Microsoft'}</span>
@@ -798,6 +725,7 @@ export function PlayScreen() {
                     onKeyDown={(e) => e.key === 'Enter' && handleOfflineAuth()}
                   />
                   <button
+                    data-popover-item="true"
                     onClick={handleOfflineAuth}
                     disabled={!offlineUsername.trim()}
                     className="btn-secondary w-full justify-center"
@@ -812,6 +740,7 @@ export function PlayScreen() {
                     {accounts.map((account) => (
                       <button
                         key={account.id}
+                        data-popover-item="true"
                         onClick={() => handleSelectAccount(account.id)}
                         className={`w-full flex items-center justify-between p-3 rounded-lg transition-colors ${
                           account.id === activeAccount?.id
@@ -822,16 +751,20 @@ export function PlayScreen() {
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-primary">
                             {account.type === 'microsoft' ? (
-                              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-1.2-1.079-2.641-1.882-4.321-2.16-.361.599-.961.96-1.561.96-.839 0-1.501-.398-1.861-1.02l-.72-1.199c2.699-.72 4.801-2.639 5.641-5.339.06-.179-.06-.359-.24-.419-.181-.059-.36-.06-.541.06-1.32 2.159-3.841 3.779-6.721 3.779-4.08 0-7.2-2.939-7.2-7.201 0-.599.06-1.199.18-1.739.659-2.519 2.639-4.56 5.221-5.159.42-.06.72-.42.72-.9.001-1.321 1.321-3.12 4.021-3.12 1.02 0 1.92.119 2.701.359.061 4.68-3.419 8.58-7.621 9.659-.42.119-.72.479-.72.9 0 3.241 2.52 6.18 6.18 2.459 0 4.56-1.079 5.94-2.879.18.06.36.06.541-.06.179-.06.3-.24.359-.42zm-5.521-7.2c-2.16 0-4.14-1.379-4.74-3.299.72-2.579 3.06-4.56 5.64-4.56 1.799 0 3.36.78 4.501 2.1l-.72 1.2c-1.2-1.32-2.879-2.1-4.74-2.1-3.36 0-6.06 2.34-6.06 6.06 0 1.799.78 3.36 2.1 4.5zm0 0" />
-                              </svg>
+                              <MicrosoftMark className="h-5 w-5" />
                             ) : (
                               <User className="h-5 w-5" />
                             )}
                           </div>
                           <div className="min-w-0">
                             <p className="truncate font-medium" title={account.username}>{account.username}</p>
-                            <p className="text-caption text-text-muted capitalize">{account.type}</p>
+                            {account.type === 'microsoft' ? (
+                              <span className="inline-flex items-center gap-1 text-caption text-text-muted" aria-label="Microsoft account" title="Microsoft account">
+                                <MicrosoftMark className="h-4 w-4" />
+                              </span>
+                            ) : (
+                              <p className="text-caption text-text-muted capitalize">{account.type}</p>
+                            )}
                           </div>
                         </div>
                         {account.id === activeAccount?.id && <CheckCircle className="h-5 w-5 text-primary" />}
@@ -841,6 +774,7 @@ export function PlayScreen() {
                 )}
                 <button
                   type="button"
+                  data-popover-item="true"
                   className="btn-ghost w-full justify-start px-2"
                   onClick={() => {
                     closeSelectors();
@@ -849,8 +783,8 @@ export function PlayScreen() {
                 >
                   Manage accounts
                 </button>
-              </div>
-            )}
+              </>
+            </AnchoredPopover>
 
             <button
                 type="button"
@@ -860,7 +794,7 @@ export function PlayScreen() {
                   if (activeAccount) {
                     const shouldOpen = !showAccountMenu;
                     closeSelectors();
-                    setShowAccountMenu(shouldOpen);
+                    setActivePopover(shouldOpen ? 'play-account' : null);
                   } else {
                     requestAddAccountDialog();
                     setActiveTab('accounts');
@@ -869,14 +803,12 @@ export function PlayScreen() {
                 aria-expanded={showAccountMenu}
                 aria-controls="play-account-menu"
                 aria-label={activeAccount ? `Manage account ${activeAccount.username}` : 'Add account'}
-                className={`w-full text-left flex items-center gap-3 rounded-md px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                activeAccount ? 'bg-surface-elevated hover:bg-border' : 'border border-warning/40 bg-warning-muted'
+                className={`w-full text-left flex items-center gap-3 rounded-md px-3 py-3 transition-all duration-fast hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                activeAccount ? 'bg-surface-elevated hover:bg-surface' : 'bg-warning-muted'
               }`}>
                 <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-muted text-primary">
                   {activeAccount?.type === 'microsoft' ? (
-                    <svg className="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-1.2-1.079-2.641-1.882-4.321-2.16-.361.599-.961.96-1.561.96-.839 0-1.501-.398-1.861-1.02l-.72-1.199c2.699-.72 4.801-2.639 5.641-5.339.06-.179-.06-.359-.24-.419-.181-.059-.36-.06-.541.06-1.32 2.159-3.841 3.779-6.721 3.779-4.08 0-7.2-2.939-7.2-7.201 0-.599.06-1.199.18-1.739.659-2.519 2.639-4.56 5.221-5.159.42-.06.72-.42.72-.9.001-1.321 1.321-3.12 4.021-3.12 1.02 0 1.92.119 2.701.359.061 4.68-3.419 8.58-7.621 9.659-.42.119-.72.479-.72.9 0 3.241 2.52 6.18 6.18 2.459 0 4.56-1.079 5.94-2.879.18.06.36.06.541-.06.179-.06.3-.24.359-.42zm-5.521-7.2c-2.16 0-4.14-1.379-4.74-3.299.72-2.579 3.06-4.56 5.64-4.56 1.799 0 3.36.78 4.501 2.1l-.72 1.2c-1.2-1.32-2.879-2.1-4.74-2.1-3.36 0-6.06 2.34-6.06 6.06 0 1.799.78 3.36 2.1 4.5zm0 0" />
-                    </svg>
+                    <MicrosoftMark className="h-6 w-6" />
                   ) : (
                     <User className="h-6 w-6" />
                   )}
@@ -892,18 +824,22 @@ export function PlayScreen() {
           </div>
 
             </div>
-          <div className="relative min-w-0 border-t border-border p-3 md:border-l md:border-t-0">
+          <div className="glass-surface relative min-w-0 rounded-lg p-4">
             <div className="min-w-0">
               <div className="min-w-0">
               <h2 className="mb-2 text-caption font-medium text-text-muted">Version</h2>
 
-            {showVersionMenu && (
-              <div
-                id="play-version-menu"
-                role="region"
-                aria-labelledby="play-version-selector"
-                className="absolute left-1/2 top-full z-30 max-h-[calc(100vh-12rem)] w-[min(36rem,calc(100vw-20rem))] -translate-x-1/2 overflow-y-auto rounded-md border border-border-strong bg-surface p-4 shadow-elevated animate-in"
-              >
+            <AnchoredPopover
+              id="play-version-menu"
+              label="Choose a Minecraft version"
+              anchor={versionSelectorRef.current}
+              open={showVersionMenu}
+              onClose={() => closeSelectors()}
+              width={520}
+              align="center"
+              className="overflow-y-auto p-4"
+            >
+              <>
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="font-medium">Choose a Minecraft version</h3>
                   <div className="flex items-center gap-1">
@@ -933,20 +869,23 @@ export function PlayScreen() {
                       className="input w-full pl-10"
                     />
                   </div>
-                  <select
-                    aria-label="Filter Minecraft versions"
+                  <AnchoredSelect
+                    id="play-version-filter"
+                    label="Filter Minecraft versions"
                     value={filter}
-                    onChange={(e) => setFilter(e.target.value as typeof filter)}
-                    className="input w-auto"
-                  >
-                    <option value="all">All</option>
-                    <option value="release">Releases</option>
-                    <option value="snapshot">Snapshots</option>
-                  </select>
+                    onChange={(value) => setFilter(value as typeof filter)}
+                    className="w-auto"
+                    options={[
+                      { value: 'all', label: 'All' },
+                      { value: 'release', label: 'Releases' },
+                      { value: 'snapshot', label: 'Snapshots' },
+                    ]}
+                  />
                 </div>
 
                 <button
                   type="button"
+                  data-popover-item="true"
                   onClick={() => void handlePrepareFeaturedVersion()}
                   disabled={isPreparingVersion}
                   aria-busy={isPreparingVersion}
@@ -1001,6 +940,7 @@ export function PlayScreen() {
                           <button
                             key={versionId}
                             type="button"
+                            data-popover-item="true"
                             onClick={() => handleSelectVersion(versionId)}
                             className={`w-full rounded-lg p-3 text-left transition-colors ${
                               selectedVersionId === versionId
@@ -1026,6 +966,7 @@ export function PlayScreen() {
                     {manifest && (
                       <div className="space-y-1">
                         <button
+                          data-popover-item="true"
                           onClick={() => handleSelectVersion(manifest.latest.release)}
                           className={`w-full text-left p-3 rounded-lg transition-colors ${
                             selectedVersionId === manifest.latest.release ? 'bg-primary/10 border border-primary/30' : 'hover:bg-surface-elevated'
@@ -1040,6 +981,7 @@ export function PlayScreen() {
                           </div>
                         </button>
                         <button
+                          data-popover-item="true"
                           onClick={() => handleSelectVersion(manifest.latest.snapshot)}
                           className={`w-full text-left p-3 rounded-lg transition-colors ${
                             selectedVersionId === manifest.latest.snapshot ? 'bg-primary/10 border border-primary/30' : 'hover:bg-surface-elevated'
@@ -1059,6 +1001,7 @@ export function PlayScreen() {
                     {filteredVersions.map((version) => (
                       <button
                         key={version.id}
+                        data-popover-item="true"
                         onClick={() => handleSelectVersion(version.id)}
                         className={`w-full text-left p-3 rounded-lg transition-colors ${
                           selectedVersionId === version.id ? 'bg-primary/10 border border-primary/30' : 'hover:bg-surface-elevated'
@@ -1081,8 +1024,8 @@ export function PlayScreen() {
                     )}
                   </div>
                 )}
-              </div>
-            )}
+              </>
+            </AnchoredPopover>
 
             <button
                 type="button"
@@ -1094,8 +1037,8 @@ export function PlayScreen() {
                 aria-expanded={showVersionMenu}
                 aria-controls="play-version-menu"
                 aria-label={selectedVersionId ? 'Change selected Minecraft version' : 'Click to select version'}
-                className={`w-full text-left flex items-center gap-3 rounded-md px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                selectedVersionId ? 'bg-surface-elevated' : 'bg-warning/10 border border-warning/30'
+                className={`w-full text-left flex items-center gap-3 rounded-md px-3 py-3 transition-all duration-fast hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                selectedVersionId ? 'bg-surface-elevated' : 'bg-warning-muted'
               }`}>
                 <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-muted text-primary">
                   <Cube className="h-4 w-4" />
@@ -1116,18 +1059,22 @@ export function PlayScreen() {
 
             </div>
           </div>
-          <div className="relative min-w-0 border-t border-border p-3 md:border-l md:border-t-0">
+          <div className="glass-surface relative min-w-0 rounded-lg p-4">
             <div className="min-w-0">
               <div className="min-w-0">
             <h2 className="mb-2 text-caption font-medium text-text-muted">Profile</h2>
 
-            {showProfileMenu && (
-              <div
-                id="play-profile-menu"
-                role="region"
-                aria-labelledby="play-profile-selector"
-                className="absolute right-0 top-full z-30 max-h-[calc(100vh-12rem)] w-[min(36rem,calc(100vw-20rem))] overflow-y-auto rounded-md border border-border-strong bg-surface p-4 shadow-elevated animate-in"
-              >
+            <AnchoredPopover
+              id="play-profile-menu"
+              label="Choose a profile"
+              anchor={profileSelectorRef.current}
+              open={showProfileMenu}
+              onClose={() => closeSelectors()}
+              width={360}
+              align="right"
+              className="overflow-y-auto p-4"
+            >
+              <>
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="font-medium">Choose a profile</h3>
                   <button type="button" className="btn-ghost btn-icon" onClick={() => closeSelectors()} aria-label="Close profile selector">
@@ -1138,6 +1085,7 @@ export function PlayScreen() {
                   {profiles.map((profile) => (
                     <button
                       key={profile.id}
+                      data-popover-item="true"
                       onClick={() => {
                         setActiveProfile(profile.id);
                         setSelectedVersion(profile.versionId);
@@ -1160,6 +1108,7 @@ export function PlayScreen() {
                     </button>
                   ))}
                   <button
+                    data-popover-item="true"
                     onClick={() => {
                       const profile = createProfile({
                         name: `Profile ${profiles.length + 1}`,
@@ -1179,8 +1128,8 @@ export function PlayScreen() {
                     Create New Profile
                   </button>
                 </div>
-              </div>
-            )}
+              </>
+            </AnchoredPopover>
 
             {activeProfile && (
               <button
@@ -1190,7 +1139,7 @@ export function PlayScreen() {
                 onClick={() => {
                   const shouldOpen = !showProfileMenu;
                   closeSelectors();
-                  setShowProfileMenu(shouldOpen);
+                  setActivePopover(shouldOpen ? 'play-profile' : null);
                 }}
                 aria-expanded={showProfileMenu}
                 aria-controls="play-profile-menu"
@@ -1216,11 +1165,11 @@ export function PlayScreen() {
                 onClick={() => {
                   const shouldOpen = !showProfileMenu;
                   closeSelectors();
-                  setShowProfileMenu(shouldOpen);
+                  setActivePopover(shouldOpen ? 'play-profile' : null);
                 }}
                 aria-expanded={showProfileMenu}
                 aria-controls="play-profile-menu"
-                className="flex w-full items-center gap-3 rounded-md border border-warning/40 bg-warning-muted px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex w-full items-center gap-3 rounded-md bg-warning-muted px-3 py-3 text-left transition-all duration-fast hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-md bg-surface text-warning">
                   <AlertCircle className="h-6 w-6" />
@@ -1238,7 +1187,7 @@ export function PlayScreen() {
           </div>
 
           {enabledPacks.length > 0 && (
-            <div className="rounded-lg border border-border bg-surface p-4">
+            <div className="glass-surface rounded-lg p-4">
               <h2 className="text-title font-semibold mb-3">Active texture packs</h2>
               <div className="flex flex-wrap gap-2">
                 {enabledPacks.map((pack) => (

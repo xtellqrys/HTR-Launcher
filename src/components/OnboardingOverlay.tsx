@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { MicrosoftMark } from './MicrosoftMark';
 import { useAppStore } from '../stores/appStore';
 import { useAccountStore } from '../stores/appStore';
 import { useVersionStore } from '../stores/appStore';
@@ -7,6 +8,7 @@ import { useMusicStore } from '../stores/appStore';
 import { Play, UserPlus, ArrowRight, ArrowLeft, Check, Loader2, FolderOpen, Music, Image, Settings, CheckCircle, ChevronDown, Search } from 'lucide-react';
 import { authenticateMicrosoft, authenticateOffline, validateTexturePack, selectDirectory, selectFile } from '../tauri-commands';
 import { themeOptions } from '../lib/themes';
+import { AnchoredPopover } from './AnchoredPopover';
 
 const steps = [
   { id: 'welcome', title: 'Welcome', description: 'Let\'s set up HTR Launcher for the best experience', icon: Play },
@@ -15,6 +17,8 @@ const steps = [
   { id: 'version', title: 'Version', description: 'Choose your Minecraft version to play', icon: Settings },
   { id: 'texturePack', title: 'Texture Pack', description: 'Add your custom texture pack (optional)', icon: Image },
   { id: 'music', title: 'Background Music', description: 'Set up background music for the launcher', icon: Music },
+  { id: 'theme', title: 'Theme', description: 'Choose the launcher appearance', icon: Settings },
+  { id: 'finish', title: 'Ready', description: 'Review your setup', icon: CheckCircle },
 ] as const;
 
 export function OnboardingOverlay() {
@@ -34,6 +38,7 @@ export function OnboardingOverlay() {
   const [texturePackValid, setTexturePackValid] = useState(false);
   const [isVersionPickerOpen, setIsVersionPickerOpen] = useState(false);
   const [versionSearch, setVersionSearch] = useState('');
+  const versionPickerRef = useRef<HTMLButtonElement>(null);
 
   const currentStep = steps[currentStepIndex];
   const isAuthenticating = authenticatingProvider !== null;
@@ -61,27 +66,11 @@ export function OnboardingOverlay() {
     }
   }, [onboarding.step]);
 
-  const handleNext = useCallback(async () => {
-    if (!canAdvance || isProcessing) return;
-    if (currentStepIndex >= steps.length - 1) {
-      await completeOnboardingFlow();
-      return;
-    }
+  useEffect(() => {
+    setIsVersionPickerOpen(false);
+  }, [currentStepIndex]);
 
-    const nextStep = steps[currentStepIndex + 1];
-    setOnboardingStep(nextStep.id);
-    setCurrentStepIndex(currentStepIndex + 1);
-  }, [canAdvance, isProcessing, currentStepIndex, setOnboardingStep, completeOnboarding]);
-
-  const handleBack = useCallback(() => {
-    if (currentStepIndex > 0) {
-      const prevStep = steps[currentStepIndex - 1];
-      setOnboardingStep(prevStep.id);
-      setCurrentStepIndex(currentStepIndex - 1);
-    }
-  }, [currentStepIndex, setOnboardingStep]);
-
-  const completeOnboardingFlow = async () => {
+  const completeOnboardingFlow = useCallback(async () => {
     setIsProcessing(true);
     try {
       if (accounts.length > 0 && !accounts.find(a => a.isActive)) {
@@ -99,7 +88,27 @@ export function OnboardingOverlay() {
     } finally {
       setIsProcessing(false);
     }
-  };
+  }, [accounts, addLog, completeOnboarding, manifest, selectedVersionId, setActiveAccount, setSelectedVersion]);
+
+  const handleNext = useCallback(async () => {
+    if (!canAdvance || isProcessing) return;
+    if (currentStepIndex >= steps.length - 1) {
+      await completeOnboardingFlow();
+      return;
+    }
+
+    const nextStep = steps[currentStepIndex + 1];
+    setOnboardingStep(nextStep.id);
+    setCurrentStepIndex(currentStepIndex + 1);
+  }, [canAdvance, isProcessing, currentStepIndex, setOnboardingStep, completeOnboardingFlow]);
+
+  const handleBack = useCallback(() => {
+    if (currentStepIndex > 0) {
+      const prevStep = steps[currentStepIndex - 1];
+      setOnboardingStep(prevStep.id);
+      setCurrentStepIndex(currentStepIndex - 1);
+    }
+  }, [currentStepIndex, setOnboardingStep]);
 
   // [FIX] Step 2 Microsoft login uses the native PKCE flow and reports the actual provider error.
   const handleMicrosoftAuth = async () => {
@@ -249,9 +258,7 @@ export function OnboardingOverlay() {
                 className="btn-primary w-full justify-center gap-3 py-4"
               >
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
-                  <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-1.2-1.079-2.641-1.882-4.321-2.16-.361.599-.961.96-1.561.96-.839 0-1.501-.398-1.861-1.02l-.72-1.199c2.699-.72 4.801-2.639 5.641-5.339.06-.179-.06-.359-.24-.419-.181-.059-.36-.06-.541.06-1.32 2.159-3.841 3.779-6.721 3.779-4.08 0-7.2-2.939-7.2-7.201 0-.599.06-1.199.18-1.739.659-2.519 2.639-4.56 5.221-5.159.42-.06.72-.42.72-.9.001-1.321 1.321-3.12 4.021-3.12 1.02 0 1.92.119 2.701.359.061 4.68-3.419 8.58-7.621 9.659-.42.119-.72.479-.72.9 0 3.241 2.52 6.18 6.9 6.18 2.459 0 4.56-1.079 5.94-2.879.18.06.36.06.541-.06.179-.06.3-.24.359-.42zm-5.521-7.2c-2.16 0-4.14-1.379-4.74-3.299.72-2.579 3.06-4.56 5.64-4.56 1.799 0 3.36.78 4.501 2.1l-.72 1.2c-1.2-1.32-2.879-2.1-4.74-2.1-3.36 0-6.06 2.34-6.06 6.06 0 1.799.78 3.36 2.1 4.5zm0 0" />
-                  </svg>
+                  <MicrosoftMark className="h-5 w-5" />
                 </div>
                 <span>{authenticatingProvider === 'microsoft' ? 'Waiting for Microsoft sign-in...' : 'Continue with Microsoft'}</span>
                 {authenticatingProvider === 'microsoft' && <Loader2 className="h-5 w-5 animate-spin" />}
@@ -298,16 +305,18 @@ export function OnboardingOverlay() {
                       <div className="flex items-center gap-2">
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/20 text-primary">
                           {account.type === 'microsoft' ? (
-                            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-                              <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-1.2-1.079-2.641-1.882-4.321-2.16-.361.599-.961.96-1.561.96-.839 0-1.501-.398-1.861-1.02l-.72-1.199c2.699-.72 4.801-2.639 5.641-5.339.06-.179-.06-.359-.24-.419-.181-.059-.36-.06-.541.06-1.32 2.159-3.841 3.779-6.721 3.779-4.08 0-7.2-2.939-7.2-7.201 0-.599.06-1.199.18-1.739.659-2.519 2.639-4.56 5.221-5.159.42-.06.72-.42.72-.9.001-1.321 1.321-3.12 4.021-3.12 1.02 0 1.92.119 2.701.359.061 4.68-3.419 8.58-7.621 9.659-.42.119-.72.479-.72.9 0 3.241 2.52 6.18 6.9 6.18 2.459 0 4.56-1.079 5.94-2.879.18.06.36.06.541-.06.179-.06.3-.24.359-.42zm-5.521-7.2c-2.16 0-4.14-1.379-4.74-3.299.72-2.579 3.06-4.56 5.64-4.56 1.799 0 3.36.78 4.501 2.1l-.72 1.2c-1.2-1.32-2.879-2.1-4.74-2.1-3.36 0-6.06 2.34-6.06 6.06 0 1.799.78 3.36 2.1 4.5zm0 0" />
-                            </svg>
+                            <MicrosoftMark className="h-4 w-4" />
                           ) : (
                             <UserPlus className="h-4 w-4" />
                           )}
                         </div>
                         <span className="font-medium">{account.username}</span>
                       </div>
-                      <span className="badge-primary text-xs capitalize">{account.type}</span>
+                      {account.type === 'microsoft' ? (
+                        <MicrosoftMark className="h-4 w-4" />
+                      ) : (
+                        <span className="badge-primary text-xs capitalize">{account.type}</span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -325,18 +334,26 @@ export function OnboardingOverlay() {
               <div className="relative">
                 <button
                   type="button"
+                  ref={versionPickerRef}
                   onClick={() => setIsVersionPickerOpen((open) => !open)}
                   aria-haspopup="listbox"
                   aria-expanded={isVersionPickerOpen}
-                  aria-controls="onboarding-version-list"
+                  aria-controls="onboarding-version-popover"
                   className="input flex w-full items-center justify-between text-left"
                 >
                   <span>{selectedVersionId || 'Select a version...'}</span>
                   <ChevronDown className={`h-4 w-4 transition-transform ${isVersionPickerOpen ? 'rotate-180' : ''}`} />
                 </button>
 
-                {isVersionPickerOpen && (
-                  <div className="absolute z-20 mt-2 w-full rounded-xl border border-border bg-surface p-3 shadow-xl">
+                <AnchoredPopover
+                  id="onboarding-version-popover"
+                  label="Choose a Minecraft release"
+                  anchor={versionPickerRef.current}
+                  open={isVersionPickerOpen}
+                  onClose={() => setIsVersionPickerOpen(false)}
+                  width={420}
+                  className="p-3"
+                >
                     <div className="relative">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-subtle" />
                       <input
@@ -368,6 +385,7 @@ export function OnboardingOverlay() {
                           <button
                             key={version.id}
                             type="button"
+                            data-popover-item="true"
                             role="option"
                             aria-selected={selectedVersionId === version.id}
                             onClick={() => {
@@ -388,8 +406,7 @@ export function OnboardingOverlay() {
                         )}
                       </div>
                     )}
-                  </div>
-                )}
+                </AnchoredPopover>
               </div>
             </div>
 
@@ -522,28 +539,64 @@ export function OnboardingOverlay() {
               </div>
             )}
 
-            <div className="pt-4 border-t border-border">
-              <p className="text-caption text-text-muted mb-3">Theme</p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {themeOptions.map((theme) => (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => updateSettings({ theme: theme.id, background: { type: 'theme', value: theme.id } })}
-                    aria-pressed={settings.theme === theme.id}
-                    className={`card relative p-4 ${settings.theme === theme.id ? 'border-primary bg-primary/5' : ''}`}
-                  >
-                    {settings.theme === theme.id && (
-                      <div className="absolute top-2 right-2">
-                        <CheckCircle className="h-5 w-5 text-primary" />
-                      </div>
-                    )}
-                    <div className="h-16 rounded-lg" style={{ backgroundImage: theme.preview }} />
-                    <span className="mt-2 block text-center">{theme.label}</span>
-                  </button>
-                ))}
-              </div>
+          </div>
+        );
+
+      case 'theme':
+        return (
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-title font-semibold">Choose your launcher theme</h2>
+              <p className="mt-1 text-caption text-text-muted">You can change this any time in Settings.</p>
             </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {themeOptions.map((theme) => (
+                <button
+                  key={theme.id}
+                  type="button"
+                  onClick={() => updateSettings({ theme: theme.id, background: { type: 'theme', value: theme.id } })}
+                  aria-pressed={settings.theme === theme.id}
+                  className={`card relative p-4 ${settings.theme === theme.id ? 'border-primary bg-primary/5' : ''}`}
+                >
+                  {settings.theme === theme.id && (
+                    <div className="absolute right-2 top-2">
+                      <CheckCircle className="h-5 w-5 text-primary" />
+                    </div>
+                  )}
+                  <div className="h-16 rounded-lg" style={{ backgroundImage: theme.preview }} />
+                  <span className="mt-2 block text-center">{theme.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+
+      case 'finish':
+        return (
+          <div className="space-y-5 text-center">
+            <CheckCircle className="mx-auto h-12 w-12 text-success" aria-hidden="true" />
+            <div>
+              <h2 className="text-title font-semibold">You're ready to play</h2>
+              <p className="mt-1 text-caption text-text-muted">Review your choices. Your setup is saved as you go.</p>
+            </div>
+            <dl className="grid gap-3 text-left sm:grid-cols-2">
+              <div className="rounded-lg bg-surface p-3">
+                <dt className="text-small text-text-subtle">Account</dt>
+                <dd className="mt-1 truncate font-medium">{accounts.find((account) => account.id === activeAccountId)?.username ?? 'Not selected'}</dd>
+              </div>
+              <div className="rounded-lg bg-surface p-3">
+                <dt className="text-small text-text-subtle">Minecraft version</dt>
+                <dd className="mt-1 font-medium">{selectedVersionId || 'Latest release'}</dd>
+              </div>
+              <div className="rounded-lg bg-surface p-3">
+                <dt className="text-small text-text-subtle">Theme</dt>
+                <dd className="mt-1 font-medium">{themeOptions.find((theme) => theme.id === settings.theme)?.label ?? settings.theme}</dd>
+              </div>
+              <div className="rounded-lg bg-surface p-3">
+                <dt className="text-small text-text-subtle">Optional content</dt>
+                <dd className="mt-1 font-medium">{packs.length} texture packs · {tracks.length} music tracks</dd>
+              </div>
+            </dl>
           </div>
         );
 
@@ -553,7 +606,7 @@ export function OnboardingOverlay() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg overflow-auto p-4">
+    <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-bg overflow-auto p-4">
       <div className="w-full max-w-2xl animate-in">
         <div className="card-elevated overflow-hidden">
           <div className="border-b border-border px-6 py-4">

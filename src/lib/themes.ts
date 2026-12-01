@@ -1,22 +1,65 @@
 export type ThemeId = 'midnight' | 'aurora' | 'sunset' | 'mono' | 'light';
 
+export const DESIGN_TOKENS = {
+  spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 },
+  typography: {
+    sizes: { caption: 12, small: 11, body: 14, title: 16, heading: 20, pageTitle: 28, display: 40 },
+    lineHeights: { caption: 16, small: 16, body: 21, title: 24, heading: 28, pageTitle: 34, display: 48 },
+  },
+  radii: { xs: 6, sm: 8, md: 12, lg: 16, xl: 24, panel: 24, pill: 999 },
+  glass: {
+    surfaceOpacity: 82,
+    strongSurfaceOpacity: 94,
+    subtleSurfaceOpacity: 62,
+    blurRadius: 18,
+    borderOpacity: 8,
+    highlightOpacity: 10,
+    shadowOpacity: 58,
+    shadowBlur: 38,
+  },
+  motion: { fast: 120, normal: 200, slow: 300 },
+} as const;
+
+export type HtrDesignTokens = {
+  spacing: typeof DESIGN_TOKENS.spacing;
+  typography: typeof DESIGN_TOKENS.typography;
+  radii: typeof DESIGN_TOKENS.radii;
+  glass: {
+    surfaceOpacity: number;
+    strongSurfaceOpacity: number;
+    subtleSurfaceOpacity: number;
+    blurRadius: number;
+    borderOpacity: number;
+    highlightOpacity: number;
+    shadowOpacity: number;
+    shadowBlur: number;
+  };
+  motion: typeof DESIGN_TOKENS.motion;
+};
+
 export interface HtrThemeConfig {
   theme: ThemeId;
   primaryColor: string;
   accentColor: string;
   backgroundColor: string;
+  successColor: string;
+  dangerColor: string;
   gradientStart: string;
   gradientEnd: string;
   cornerRadius: number;
-  fontFamily: 'minecraft:default';
+  fontFamily: 'tansclient:inter';
   blurEnabled: boolean;
+  reduceMotion: boolean;
+  designTokens: HtrDesignTokens;
 }
 
 export interface ThemeBackground {
   type: 'theme' | 'image' | 'black' | 'custom';
   value: string;
   startColor?: string;
+  middleColor?: string;
   endColor?: string;
+  angle?: number;
 }
 
 export const themeOptions: Array<{
@@ -26,6 +69,8 @@ export const themeOptions: Array<{
   primaryColor: string;
   accentColor: string;
   backgroundColor: string;
+  successColor: string;
+  dangerColor: string;
   gradientStart: string;
   gradientEnd: string;
 }> = [
@@ -35,6 +80,8 @@ export const themeOptions: Array<{
     primaryColor: '#B69CFF',
     accentColor: '#B69CFF',
     backgroundColor: '#111318',
+    successColor: '#66D49B',
+    dangerColor: '#FF7A7A',
     gradientStart: '#111318',
     gradientEnd: '#222630',
     preview: 'linear-gradient(135deg, #111318, #222630)',
@@ -45,6 +92,8 @@ export const themeOptions: Array<{
     primaryColor: '#76D8BA',
     accentColor: '#92E7CE',
     backgroundColor: '#10191A',
+    successColor: '#66D49B',
+    dangerColor: '#FF7A7A',
     gradientStart: '#10191A',
     gradientEnd: '#202F30',
     preview: 'linear-gradient(135deg, #10191a, #202f30)',
@@ -55,6 +104,8 @@ export const themeOptions: Array<{
     primaryColor: '#F0A678',
     accentColor: '#F6C37C',
     backgroundColor: '#1B1418',
+    successColor: '#66D49B',
+    dangerColor: '#FF7A7A',
     gradientStart: '#1B1418',
     gradientEnd: '#30232A',
     preview: 'linear-gradient(135deg, #1b1418, #30232a)',
@@ -65,6 +116,8 @@ export const themeOptions: Array<{
     primaryColor: '#D0D4DD',
     accentColor: '#BFC5D0',
     backgroundColor: '#111214',
+    successColor: '#66D49B',
+    dangerColor: '#FF7A7A',
     gradientStart: '#111214',
     gradientEnd: '#26292E',
     preview: 'linear-gradient(135deg, #111214, #26292e)',
@@ -75,6 +128,8 @@ export const themeOptions: Array<{
     primaryColor: '#6248C5',
     accentColor: '#674BD1',
     backgroundColor: '#F5F6FA',
+    successColor: '#167347',
+    dangerColor: '#B42332',
     gradientStart: '#F5F6FA',
     gradientEnd: '#EDF0F6',
     preview: 'linear-gradient(135deg, #f5f6fa, #edf0f6)',
@@ -84,7 +139,13 @@ export const themeOptions: Array<{
 const isHexColor = (value: string | undefined): value is string =>
   typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
 
-export function createHtrThemeConfig(themeId: ThemeId, background: ThemeBackground): HtrThemeConfig {
+export function createHtrThemeConfig(
+  themeId: ThemeId,
+  background: ThemeBackground,
+  glassIntensity: 'low' | 'medium' | 'high' = 'medium',
+  solidMode = false,
+  reduceMotion = false,
+): HtrThemeConfig {
   const selectedTheme = themeOptions.find((theme) => theme.id === themeId) ?? themeOptions[0];
   let gradientStart = selectedTheme.gradientStart;
   let gradientEnd = selectedTheme.gradientEnd;
@@ -97,16 +158,44 @@ export function createHtrThemeConfig(themeId: ThemeId, background: ThemeBackgrou
     gradientEnd = isHexColor(background.endColor) ? background.endColor : gradientEnd;
   }
 
+  const glassTokens = glassIntensity === 'low'
+    ? { surfaceOpacity: 72, strongSurfaceOpacity: 88, subtleSurfaceOpacity: 52, blurRadius: 12 }
+    : glassIntensity === 'high'
+      ? { surfaceOpacity: 92, strongSurfaceOpacity: 97, subtleSurfaceOpacity: 78, blurRadius: 24 }
+      : {
+          surfaceOpacity: DESIGN_TOKENS.glass.surfaceOpacity,
+          strongSurfaceOpacity: DESIGN_TOKENS.glass.strongSurfaceOpacity,
+          subtleSurfaceOpacity: DESIGN_TOKENS.glass.subtleSurfaceOpacity,
+          blurRadius: DESIGN_TOKENS.glass.blurRadius,
+        };
+  const designTokens: HtrDesignTokens = {
+    ...DESIGN_TOKENS,
+    glass: {
+      ...DESIGN_TOKENS.glass,
+      ...glassTokens,
+      ...(solidMode ? {
+        surfaceOpacity: 100,
+        strongSurfaceOpacity: 100,
+        subtleSurfaceOpacity: 100,
+        blurRadius: 0,
+      } : {}),
+    },
+  };
+
   return {
     theme: selectedTheme.id,
     primaryColor: selectedTheme.primaryColor,
     accentColor: selectedTheme.accentColor,
     backgroundColor: selectedTheme.backgroundColor,
+    successColor: selectedTheme.successColor,
+    dangerColor: selectedTheme.dangerColor,
     gradientStart,
     gradientEnd,
-    cornerRadius: 12,
-    fontFamily: 'minecraft:default',
-    blurEnabled: true,
+    cornerRadius: DESIGN_TOKENS.radii.lg,
+    fontFamily: 'tansclient:inter',
+    blurEnabled: !solidMode,
+    reduceMotion,
+    designTokens,
   };
 }
 

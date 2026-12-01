@@ -1,154 +1,190 @@
 package com.tanlauncher.tansclient.ui;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+
+import java.util.Map;
 
 public final class IconTexture {
-    private static final int WHITE = 0xFFE6EAF0;
+    private static final int COLUMNS = 8;
+    private static final int ROWS = 6;
+    private static final int FALLBACK_INDEX = 42;
+    private static final int OUTLINE_STAR_INDEX = 43;
+    private static final int FILLED_STAR_INDEX = 44;
+    private static final Identifier ICONS_24 = Identifier.fromNamespaceAndPath(
+            "tansclient", "textures/gui/module-icons-24.png");
+    private static final Identifier ICONS_48 = Identifier.fromNamespaceAndPath(
+            "tansclient", "textures/gui/module-icons-48.png");
+    private static final Map<String, Integer> MODULE_ICONS = Map.ofEntries(
+            Map.entry("fps", 0),
+            Map.entry("clock", 1),
+            Map.entry("memory", 2),
+            Map.entry("armor-status", 3),
+            Map.entry("cps", 4),
+            Map.entry("key-strokes", 5),
+            Map.entry("coordinates", 6),
+            Map.entry("day-counter", 7),
+            Map.entry("direction-hud", 8),
+            Map.entry("waypoints", 9),
+            Map.entry("potion-effects", 10),
+            Map.entry("potion-counter", 11),
+            Map.entry("item-counter", 12),
+            Map.entry("ping", 13),
+            Map.entry("media-player", 14),
+            Map.entry("server-address", 15),
+            Map.entry("reach-display", 16),
+            Map.entry("combo-counter", 17),
+            Map.entry("cooldowns", 18),
+            Map.entry("scoreboard", 19),
+            Map.entry("titles", 20),
+            Map.entry("attack-indicator", 21),
+            Map.entry("view-angles", 22),
+            Map.entry("saturation", 23),
+            Map.entry("crosshair", 24),
+            Map.entry("hit-color", 25),
+            Map.entry("particle-changer", 26),
+            Map.entry("time-changer", 27),
+            Map.entry("toggle-sneak-sprint", 28),
+            Map.entry("zoom", 29),
+            Map.entry("tab-editor", 30),
+            Map.entry("chat", 31),
+            Map.entry("nick-hider", 32),
+            Map.entry("custom-skies", 33),
+            Map.entry("nametags", 34),
+            Map.entry("fullbright", 35),
+            Map.entry("low-fire", 36),
+            Map.entry("screenshot-helper", 37),
+            Map.entry("performance-preset", 38),
+            Map.entry("freelook", 39),
+            Map.entry("hit-animation", 40),
+            Map.entry("cursor-scroll", 41)
+    );
     private static final int[][] GEAR_DIRECTIONS = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
 
     private IconTexture() {}
 
-    public static void drawModule(GuiGraphics graphics, String id, int centerX, int centerY, int size) {
-        int left = centerX - size / 2;
-        int top = centerY - size / 2;
-        int unit = Math.max(2, size / 12);
-        String kind = switch (id) {
-            case "fps", "ping" -> "bars";
-            case "cps", "key-strokes", "tab-editor", "scoreboard" -> "grid";
-            case "coordinates", "view-angles", "direction-hud" -> "compass";
-            case "day-counter", "time-changer", "custom-skies" -> "sun";
-            case "waypoints" -> "pin";
-            case "crosshair", "attack-indicator" -> "target";
-            case "potion-effects", "potion-counter", "saturation" -> "flask";
-            case "cooldowns" -> "hourglass";
-            case "chat", "titles" -> "bubble";
-            case "item-counter", "pack-organizer", "shulker-preview" -> "box";
-            case "particle-changer", "color-saturation", "hit-color" -> "spark";
-            case "toggle-sneak-sprint", "motion-blur", "reach-display" -> "motion";
-            case "nametags", "nick-hider", "replay-mod" -> "tag";
-            default -> "diamond";
-        };
-        switch (kind) {
-            case "bars" -> {
-                bar(graphics, left + unit, top + size - 2 * unit, unit, 3 * unit);
-                bar(graphics, left + 4 * unit, top + size - 4 * unit, unit, 5 * unit);
-                bar(graphics, left + 7 * unit, top + size - 7 * unit, unit, 8 * unit);
-                bar(graphics, left + 10 * unit, top + size - 10 * unit, unit, 11 * unit);
-            }
-            case "grid", "box" -> {
-                for (int row = 0; row < 2; row++) {
-                    for (int column = 0; column < 2; column++) {
-                        graphics.fill(left + (2 + column * 5) * unit, top + (2 + row * 5) * unit,
-                                left + (5 + column * 5) * unit, top + (5 + row * 5) * unit, WHITE);
-                    }
-                }
-                if ("box".equals(kind)) {
-                    graphics.fill(left + 2 * unit, top + 8 * unit, left + 10 * unit, top + 9 * unit, WHITE);
-                }
-            }
-            case "compass" -> {
-                bar(graphics, centerX - unit / 2, top + 2 * unit, unit, size - 4 * unit);
-                bar(graphics, left + 2 * unit, centerY - unit / 2, size - 4 * unit, unit);
-                graphics.fill(centerX - unit, centerY - unit, centerX + unit, centerY + unit, WHITE);
-            }
-            case "sun" -> {
-                graphics.fill(centerX - 3 * unit, centerY - 3 * unit, centerX + 3 * unit, centerY + 3 * unit, WHITE);
-                bar(graphics, centerX - unit / 2, top + unit, unit, unit * 2);
-                bar(graphics, centerX - unit / 2, centerY + 3 * unit, unit, unit * 2);
-                bar(graphics, left + unit, centerY - unit / 2, unit * 2, unit);
-                bar(graphics, centerX + 3 * unit, centerY - unit / 2, unit * 2, unit);
-            }
-            case "pin" -> {
-                graphics.fill(centerX - 3 * unit, top + unit, centerX + 3 * unit, top + 7 * unit, WHITE);
-                graphics.fill(centerX - 2 * unit, top + 6 * unit, centerX + 2 * unit, top + 9 * unit, WHITE);
-                graphics.fill(centerX - unit, top + 9 * unit, centerX + unit, top + 11 * unit, WHITE);
-                graphics.fill(centerX - unit, top + 3 * unit, centerX + unit, top + 5 * unit, UiTheme.CARD);
-            }
-            case "target" -> {
-                bar(graphics, centerX - unit / 2, top + unit, unit, size - 2 * unit);
-                bar(graphics, left + unit, centerY - unit / 2, size - 2 * unit, unit);
-                graphics.fill(centerX - unit, centerY - unit, centerX + unit, centerY + unit, WHITE);
-            }
-            case "flask" -> {
-                bar(graphics, centerX - unit, top + unit, 2 * unit, 3 * unit);
-                graphics.fill(centerX - 2 * unit, top + 4 * unit, centerX + 2 * unit, top + 5 * unit, WHITE);
-                graphics.fill(centerX - 4 * unit, top + 5 * unit, centerX + 4 * unit, top + 10 * unit, WHITE);
-                graphics.fill(centerX - 3 * unit, top + 7 * unit, centerX + 3 * unit, top + 9 * unit, UiTheme.CARD);
-            }
-            case "hourglass" -> {
-                bar(graphics, left + 2 * unit, top + unit, size - 4 * unit, unit);
-                bar(graphics, left + 2 * unit, top + 10 * unit, size - 4 * unit, unit);
-                graphics.fill(left + 3 * unit, top + 2 * unit, left + 9 * unit, top + 3 * unit, WHITE);
-                graphics.fill(left + 4 * unit, top + 3 * unit, left + 8 * unit, top + 5 * unit, WHITE);
-                graphics.fill(left + 5 * unit, top + 5 * unit, left + 7 * unit, top + 7 * unit, WHITE);
-                graphics.fill(left + 4 * unit, top + 7 * unit, left + 8 * unit, top + 9 * unit, WHITE);
-            }
-            case "bubble" -> {
-                graphics.fill(left + unit, top + 2 * unit, left + 11 * unit, top + 8 * unit, WHITE);
-                graphics.fill(left + 3 * unit, top + 8 * unit, left + 5 * unit, top + 10 * unit, WHITE);
-                graphics.fill(left + 3 * unit, top + 3 * unit, left + 9 * unit, top + 4 * unit, UiTheme.CARD);
-                graphics.fill(left + 3 * unit, top + 5 * unit, left + 8 * unit, top + 6 * unit, UiTheme.CARD);
-            }
-            case "spark" -> {
-                bar(graphics, centerX - unit / 2, top + unit, unit, size - 2 * unit);
-                bar(graphics, left + unit, centerY - unit / 2, size - 2 * unit, unit);
-                graphics.fill(centerX - unit, centerY - unit, centerX + unit, centerY + unit, WHITE);
-                graphics.fill(left + 2 * unit, top + 2 * unit, left + 4 * unit, top + 4 * unit, WHITE);
-                graphics.fill(left + 8 * unit, top + 8 * unit, left + 10 * unit, top + 10 * unit, WHITE);
-            }
-            case "motion" -> {
-                bar(graphics, left + unit, top + 3 * unit, 4 * unit, unit);
-                bar(graphics, left, top + 6 * unit, 5 * unit, unit);
-                bar(graphics, left + unit, top + 9 * unit, 4 * unit, unit);
-                graphics.fill(left + 7 * unit, top + 2 * unit, left + 10 * unit, top + 5 * unit, WHITE);
-                graphics.fill(left + 6 * unit, top + 5 * unit, left + 9 * unit, top + 9 * unit, WHITE);
-                graphics.fill(left + 8 * unit, top + 9 * unit, left + 11 * unit, top + 11 * unit, WHITE);
-            }
-            case "tag" -> {
-                graphics.fill(left + unit, top + 3 * unit, left + 9 * unit, top + 9 * unit, WHITE);
-                graphics.fill(left + 9 * unit, top + 5 * unit, left + 11 * unit, top + 7 * unit, WHITE);
-                graphics.fill(left + 3 * unit, top + 5 * unit, left + 5 * unit, top + 7 * unit, UiTheme.CARD);
-            }
-            default -> {
-                graphics.fill(centerX - unit, top + unit, centerX + unit, top + 2 * unit, WHITE);
-                graphics.fill(centerX - 2 * unit, top + 2 * unit, centerX + 2 * unit, top + 3 * unit, WHITE);
-                graphics.fill(centerX - 3 * unit, top + 3 * unit, centerX + 3 * unit, top + 9 * unit, WHITE);
-                graphics.fill(centerX - 2 * unit, top + 9 * unit, centerX + 2 * unit, top + 10 * unit, WHITE);
-                graphics.fill(centerX - unit, top + 10 * unit, centerX + unit, top + 11 * unit, WHITE);
-            }
+    public enum Icon {
+        GEAR,
+        THEME,
+        SKINS,
+        MODULES
+    }
+
+    public static void drawIcon(GuiGraphics graphics, Icon icon, int centerX, int centerY, int size) {
+        switch (icon) {
+            case GEAR -> drawGear(graphics, centerX, centerY, size);
+            case THEME -> drawTheme(graphics, centerX, centerY, size);
+            case SKINS -> drawSkin(graphics, centerX, centerY, size);
+            case MODULES -> drawModules(graphics, centerX, centerY, size);
         }
+    }
+
+    public static void drawModule(GuiGraphics graphics, String id, int centerX, int centerY, int size) {
+        int iconSize = size > 32 ? 48 : 24;
+        int index = moduleIconIndex(id);
+        int x = centerX - iconSize / 2;
+        int y = centerY - iconSize / 2;
+        int u = (index % COLUMNS) * iconSize;
+        int v = (index / COLUMNS) * iconSize;
+        graphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                iconSize == 48 ? ICONS_48 : ICONS_24,
+                x,
+                y,
+                u,
+                v,
+                iconSize,
+                iconSize,
+                COLUMNS * iconSize,
+                ROWS * iconSize,
+                UiTheme.ACCENT
+        );
+    }
+
+    public static boolean hasModuleIcon(String id) {
+        return MODULE_ICONS.containsKey(id);
+    }
+
+    static int moduleIconIndex(String id) {
+        return MODULE_ICONS.getOrDefault(id, FALLBACK_INDEX);
     }
 
     public static void drawGear(GuiGraphics graphics, int centerX, int centerY, int size) {
         int unit = Math.max(1, size / 8);
-        graphics.fill(centerX - unit, centerY - unit, centerX + unit + 1, centerY + unit + 1, WHITE);
+        int color = UiTheme.TEXT;
+        graphics.fill(centerX - unit, centerY - unit, centerX + unit + 1, centerY + unit + 1, color);
         for (int[] direction : GEAR_DIRECTIONS) {
             int x = centerX + direction[0] * unit * 2;
             int y = centerY + direction[1] * unit * 2;
-            graphics.fill(x - unit / 2, y - unit / 2, x + unit, y + unit, WHITE);
+            graphics.fill(x - unit / 2, y - unit / 2, x + unit, y + unit, color);
         }
     }
 
     public static void drawBack(GuiGraphics graphics, int centerX, int centerY, int size) {
         int unit = Math.max(1, size / 6);
-        graphics.fill(centerX - unit, centerY - unit * 3, centerX, centerY - unit * 2, WHITE);
-        graphics.fill(centerX - unit * 2, centerY - unit * 2, centerX - unit, centerY - unit, WHITE);
-        graphics.fill(centerX - unit * 3, centerY - unit, centerX - unit * 2, centerY + unit, WHITE);
-        graphics.fill(centerX - unit * 2, centerY + unit, centerX - unit, centerY + unit * 2, WHITE);
-        graphics.fill(centerX - unit, centerY + unit * 2, centerX, centerY + unit * 3, WHITE);
-        graphics.fill(centerX, centerY - unit, centerX + unit * 3, centerY + unit, WHITE);
+        int color = UiTheme.TEXT;
+        graphics.fill(centerX - unit, centerY - unit * 3, centerX, centerY - unit * 2, color);
+        graphics.fill(centerX - unit * 2, centerY - unit * 2, centerX - unit, centerY - unit, color);
+        graphics.fill(centerX - unit * 3, centerY - unit, centerX - unit * 2, centerY + unit, color);
+        graphics.fill(centerX - unit * 2, centerY + unit, centerX - unit, centerY + unit * 2, color);
+        graphics.fill(centerX - unit, centerY + unit * 2, centerX, centerY + unit * 3, color);
+        graphics.fill(centerX, centerY - unit, centerX + unit * 3, centerY + unit, color);
     }
 
     public static void drawStar(GuiGraphics graphics, int centerX, int centerY, boolean filled) {
-        int color = filled ? 0xFFE6C875 : WHITE;
-        for (int offset = 0; offset < 5; offset++) {
-            int y = centerY - 5 + offset * 2;
-            int halfWidth = offset < 3 ? offset + 1 : 5 - offset;
-            graphics.fill(centerX - halfWidth, y, centerX + halfWidth + 1, y + 1, color);
-        }
+        int index = filled ? FILLED_STAR_INDEX : OUTLINE_STAR_INDEX;
+        int x = centerX - 12;
+        int y = centerY - 12;
+        int u = (index % COLUMNS) * 24;
+        int v = (index / COLUMNS) * 24;
+        graphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                ICONS_24,
+                x,
+                y,
+                u,
+                v,
+                24,
+                24,
+                COLUMNS * 24,
+                ROWS * 24,
+                filled ? UiTheme.ACCENT : UiTheme.TEXT
+        );
     }
 
-    private static void bar(GuiGraphics graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, WHITE);
+    private static void drawTheme(GuiGraphics graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(2, size / 5);
+        graphics.fill(centerX - unit * 2, centerY - unit * 2, centerX + unit * 2, centerY + unit * 2,
+                UiTheme.ACCENT);
+        graphics.fill(centerX - unit, centerY - unit, centerX + unit, centerY + unit, UiTheme.PANEL);
+        graphics.fill(centerX + unit, centerY - unit * 2, centerX + unit * 2, centerY - unit, UiTheme.TEXT);
+        graphics.fill(centerX + unit, centerY - unit / 2, centerX + unit * 2, centerY + unit / 2,
+                UiTheme.TEXT_SECONDARY);
+        graphics.fill(centerX + unit, centerY + unit, centerX + unit * 2, centerY + unit * 2,
+                UiTheme.TEXT_MUTED);
+    }
+
+    private static void drawSkin(GuiGraphics graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(2, size / 5);
+        graphics.fill(centerX - unit, centerY - unit * 2, centerX + unit, centerY, UiTheme.TEXT);
+        graphics.fill(centerX - unit * 2, centerY + unit, centerX + unit * 2, centerY + unit * 2,
+                UiTheme.TEXT);
+        graphics.fill(centerX - unit * 2, centerY, centerX - unit, centerY + unit, UiTheme.TEXT);
+        graphics.fill(centerX + unit, centerY, centerX + unit * 2, centerY + unit, UiTheme.TEXT);
+    }
+
+    private static void drawModules(GuiGraphics graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(2, size / 5);
+        int gap = Math.max(1, unit / 2);
+        int left = centerX - unit - gap / 2;
+        int top = centerY - unit - gap / 2;
+        for (int row = 0; row < 2; row++) {
+            for (int column = 0; column < 2; column++) {
+                int x = left + column * (unit + gap);
+                int y = top + row * (unit + gap);
+                graphics.fill(x, y, x + unit, y + unit, UiTheme.ACCENT);
+            }
+        }
     }
 }

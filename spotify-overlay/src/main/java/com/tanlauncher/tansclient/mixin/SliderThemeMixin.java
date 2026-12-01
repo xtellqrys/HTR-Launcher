@@ -1,6 +1,7 @@
 package com.tanlauncher.tansclient.mixin;
 
 import com.tanlauncher.tansclient.TansClient;
+import com.tanlauncher.tansclient.ui.UiButtonRenderer;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -31,27 +32,36 @@ public abstract class SliderThemeMixin {
         AbstractSliderButton slider = (AbstractSliderButton) (Object) this;
         int left = slider.getX();
         int top = slider.getY();
-        int right = left + slider.getWidth();
         int bottom = top + slider.getHeight();
-        boolean hovered = slider.isHoveredOrFocused();
-        graphics.fill(left, top, right, bottom,
-                slider.active ? hovered ? UiTheme.CARD_HOVER : UiTheme.CARD : 0xC0181B22);
+        boolean pressed = slider.isHovered()
+                && Minecraft.getInstance().mouseHandler.isLeftPressed();
+        int fill = UiButtonRenderer.stateColor(
+                UiTheme.CARD,
+                slider.active,
+                slider.isHoveredOrFocused(),
+                pressed
+        );
+        UiButtonRenderer.draw(
+                graphics,
+                left,
+                top,
+                slider.getWidth(),
+                slider.getHeight(),
+                fill,
+                UiTheme.RADIUS_SMALL
+        );
 
         int trackLeft = left + 6;
-        int trackRight = right - 6;
+        int trackRight = left + slider.getWidth() - 6;
         int trackY = bottom - 2;
         int thumbX = trackLeft + (int) Math.round((trackRight - trackLeft) * value);
-        graphics.fill(trackLeft, trackY, trackRight, bottom - 1, UiTheme.BORDER);
-        graphics.fill(trackLeft, trackY, thumbX, bottom - 1, UiTheme.ACCENT);
+        graphics.fill(trackLeft, trackY, trackRight, bottom - 1, UiTheme.SIDEBAR);
+        graphics.fill(trackLeft, trackY, thumbX, bottom - 1,
+                slider.active ? UiTheme.ACCENT : UiTheme.TEXT_MUTED);
         graphics.fill(thumbX - 2, bottom - 6, thumbX + 3, bottom - 1,
                 slider.active ? UiTheme.ACCENT : UiTheme.TEXT_MUTED);
 
-        int border = hovered ? UiTheme.ACCENT : UiTheme.BORDER;
-        graphics.fill(left, top, right, top + 1, border);
-        graphics.fill(left, bottom - 1, right, bottom, border);
-        graphics.fill(left, top + 1, left + 1, bottom - 1, border);
-        graphics.fill(right - 1, top + 1, right, bottom - 1, border);
-        graphics.drawCenteredString(Minecraft.getInstance().font, slider.getMessage(),
+        graphics.drawCenteredString(Minecraft.getInstance().font, UiTheme.text(slider.getMessage()),
                 left + slider.getWidth() / 2, top + 4,
                 slider.active ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
         callbackInfo.cancel();

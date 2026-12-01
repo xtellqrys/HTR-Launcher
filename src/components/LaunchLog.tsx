@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { ChevronUp, ChevronDown, Trash2, Copy, AlertCircle, Info, MessageSquare, Bug } from 'lucide-react';
 import { showMessage } from '../tauri-commands';
+import { AnchoredSelect } from './AnchoredSelect';
 
 const levelIcons = {
   info: Info,
@@ -92,18 +93,20 @@ export function LaunchLog() {
         </div>
 
         {isExpanded && <div className="drag-region no-drag flex items-center gap-1">
-          <select
+          <AnchoredSelect
+            id="launch-log-filter"
+            label="Filter logs"
             value={filter}
-            onChange={(e) => setFilter(e.target.value as typeof filter)}
-            className="input py-1.5 px-2.5 text-small w-auto"
-            aria-label="Filter logs"
-          >
-            <option value="all">All</option>
-            <option value="info">Info</option>
-            <option value="warn">Warnings</option>
-            <option value="error">Errors</option>
-            <option value="debug">Debug</option>
-          </select>
+            onChange={(value) => setFilter(value as typeof filter)}
+            className="py-1.5 px-2.5 text-small w-auto"
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'info', label: 'Info' },
+              { value: 'warn', label: 'Warnings' },
+              { value: 'error', label: 'Errors' },
+              { value: 'debug', label: 'Debug' },
+            ]}
+          />
 
           <label className="btn-icon p-1" htmlFor="auto-scroll" title="Auto-scroll logs">
             <input

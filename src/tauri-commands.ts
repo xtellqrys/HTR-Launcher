@@ -7,10 +7,7 @@ import type {
   Account,
   GameVersion,
   MediaBridgeConfig,
-  SpotifyAccount,
-  SpotifyBridgeConfig,
-  SpotifyPlayback,
-  SpotifyTrack,
+  SystemMediaState,
 } from './types/index';
 import type { HtrThemeConfig } from './lib/themes';
 
@@ -35,6 +32,14 @@ export async function refreshAccount(account: Account): Promise<Account> {
   return invokeNative('refresh_account', { account });
 }
 
+export async function uploadMinecraftSkin(
+  accessToken: string,
+  filePath: string,
+  variant: 'classic' | 'slim',
+): Promise<void> {
+  return invokeNative('upload_minecraft_skin', { accessToken, filePath, variant });
+}
+
 export async function launchGame(options: {
   account: Account;
   versionId: string;
@@ -45,10 +50,12 @@ export async function launchGame(options: {
   memory: { min: number; max: number };
   resourcePacks: string[];
   htrTheme: HtrThemeConfig;
-  serverAddress: string | null;
-  serverPort: number | null;
 }): Promise<{ success: boolean; pid?: number; error?: string }> {
   return invokeNative('launch_game', options);
+}
+
+export async function isMinecraftRunning(): Promise<boolean> {
+  return invokeNative('is_game_running');
 }
 
 export async function cancelGameLaunch(): Promise<void> {
@@ -63,50 +70,26 @@ export async function listLocalVersions(gameDir: string): Promise<string[]> {
   return invokeNative('list_local_versions', { gameDir });
 }
 
-export async function connectSpotify(clientId: string): Promise<SpotifyAccount> {
-  return invokeNative('spotify_connect', { clientId });
-}
-
-export async function getSpotifyAccount(clientId: string): Promise<SpotifyAccount | null> {
-  return invokeNative('spotify_get_account', { clientId });
-}
-
-export async function disconnectSpotify(): Promise<void> {
-  return invokeNative('spotify_disconnect');
-}
-
-export async function searchSpotifyTracks(clientId: string, query: string): Promise<SpotifyTrack[]> {
-  return invokeNative('spotify_search_tracks', { clientId, query });
-}
-
-export async function getSpotifyPlayback(clientId: string): Promise<SpotifyPlayback | null> {
-  return invokeNative('spotify_get_playback', { clientId });
-}
-
-export async function playSpotifyTrack(clientId: string, uri: string): Promise<void> {
-  return invokeNative('spotify_play_track', { clientId, uri });
-}
-
-export async function spotifyPlayerCommand(
-  clientId: string,
-  action: 'play' | 'pause' | 'toggle' | 'next' | 'previous',
-): Promise<void> {
-  return invokeNative('spotify_player_command', { clientId, action });
-}
-
-export async function getSpotifyGameBridge(
-  clientId: string,
-  gameDir: string,
-  versionId: string,
-): Promise<SpotifyBridgeConfig> {
-  return invokeNative('spotify_get_game_bridge', { clientId, gameDir, versionId });
-}
-
 export async function getMediaGameBridge(
   gameDir: string,
   versionId: string,
 ): Promise<MediaBridgeConfig> {
   return invokeNative('media_get_game_bridge', { gameDir, versionId });
+}
+
+export async function getSystemMediaState(artworkKey = ''): Promise<SystemMediaState> {
+  return invokeNative('media_get_state', { artworkKey });
+}
+
+export async function selectSystemMediaSource(sourceId: string): Promise<SystemMediaState> {
+  return invokeNative('media_select_source', { sourceId });
+}
+
+export async function sendSystemMediaCommand(
+  action: 'play' | 'pause' | 'toggle' | 'next' | 'previous' | 'seek',
+  positionMs?: number,
+): Promise<void> {
+  return invokeNative('media_send_command', { action, positionMs: positionMs ?? null });
 }
 
 // [ADDED] Prepare Mojang metadata, client, libraries, natives, and assets before selecting a version.
@@ -155,8 +138,20 @@ export async function downloadTexturePackFromUrl(gameDir: string, url: string): 
 }
 
 // [ADDED] Modrinth downloads and Fabric installation stay in the native layer.
-export async function installModFromUrl(gameDir: string, url: string, filename: string, expectedSha1?: string): Promise<string> {
-  return invokeNative('install_mod_from_url', { gameDir, url, filename, expectedSha1: expectedSha1 ?? null });
+export async function installModFromUrl(
+  gameDir: string,
+  url: string,
+  filename: string,
+  expectedSha1?: string,
+  expectedSha512?: string,
+): Promise<string> {
+  return invokeNative('install_mod_from_url', {
+    gameDir,
+    url,
+    filename,
+    expectedSha1: expectedSha1 ?? null,
+    expectedSha512: expectedSha512 ?? null,
+  });
 }
 
 export async function installLocalMods(gameDir: string, sourcePaths: string[]): Promise<string[]> {
@@ -166,6 +161,10 @@ export async function installLocalMods(gameDir: string, sourcePaths: string[]): 
 export interface InstalledMod {
   fileName: string;
   enabled: boolean;
+  sha1?: string;
+  modName?: string;
+  description?: string;
+  iconBase64?: string;
 }
 
 // [FIX] List enabled and disabled JARs from their native instance directories.
@@ -193,12 +192,57 @@ export interface CurseForgeMod {
   id: number;
   name: string;
   summary: string;
+  slug?: string;
+  iconUrl?: string;
+  downloadCount: number;
   downloadUrl?: string;
   fileName?: string;
 }
 
-export async function searchCurseForge(query: string, mcVersion: string, modLoader: string): Promise<CurseForgeMod[]> {
-  return invokeNative('search_curseforge', { query, mcVersion, modLoader });
+export interface CurseForgeModDetails {
+  name: string;
+  gameVersions: string[];
+  loaders: string[];
+}
+
+export interface CurseForgeDependency {
+  modId: number;
+  relationType: number;
+}
+
+export interface CurseForgeFile {
+  id: number;
+  displayName: string;
+  fileName: string;
+  releaseType: number;
+  fileDate: string;
+  downloadCount: number;
+  fileLength: number;
+  downloadUrl?: string;
+  sha1?: string;
+  gameVersions: string[];
+  dependencies: CurseForgeDependency[];
+}
+
+export async function searchCurseForge(
+  query: string,
+  mcVersion: string,
+  modLoader: string,
+  sortByDownloads = false,
+): Promise<CurseForgeMod[]> {
+  return invokeNative('search_curseforge', { query, mcVersion, modLoader, sortByDownloads });
+}
+
+export async function getCurseForgeModDetails(modId: number): Promise<CurseForgeModDetails> {
+  return invokeNative('curseforge_get_mod_details', { modId });
+}
+
+export async function getCurseForgeModFiles(
+  modId: number,
+  mcVersion: string,
+  modLoader: string,
+): Promise<CurseForgeFile[]> {
+  return invokeNative('curseforge_get_mod_files', { modId, mcVersion, modLoader });
 }
 
 export async function getMinecraftDirectory(): Promise<string> {

@@ -1,6 +1,8 @@
 import { ExternalLink, Play, Copy } from 'lucide-react';
 import { useAppStore } from '../stores/appStore';
 import { openExternal, showMessage } from '../tauri-commands';
+import packageJson from '../../package.json';
+import { themeOptions } from '../lib/themes';
 
 export function AboutScreen() {
   const { settings, addLog } = useAppStore();
@@ -51,7 +53,7 @@ export function AboutScreen() {
           </div>
           <div>
             <h2 className="text-title font-semibold">HTR Launcher</h2>
-            <p className="text-caption text-text-muted">Version 1.0.0</p>
+            <p className="text-caption text-text-muted">Version {packageJson.version}</p>
           </div>
         </div>
 
@@ -92,7 +94,7 @@ export function AboutScreen() {
                 <li>Custom texture pack support</li>
                 <li>Modrinth mod search and Fabric loader setup</li>
                 <li>Background music with audio player</li>
-                <li>Theme customization (default, neon, cosmic)</li>
+                <li>Theme customization ({themeOptions.map((theme) => theme.label).join(', ')})</li>
                 <li>Profile management</li>
                 <li>Live launch logging</li>
                 <li>Diagnostics export</li>
@@ -113,7 +115,9 @@ export function AboutScreen() {
             </button>
           </div>
           <div className="flex gap-2">
-            <span className="font-mono text-xs bg-surface/50 px-2 py-1 rounded">{Object.keys(settings).join(', ').substring(0, 50)}...</span>
+            <span className="break-all rounded bg-surface/50 px-2 py-1 font-mono text-xs" title={Object.keys(settings).join(', ')}>
+              {Object.keys(settings).join(', ')}
+            </span>
           </div>
         </div>
 

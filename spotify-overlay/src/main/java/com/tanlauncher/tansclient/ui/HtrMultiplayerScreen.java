@@ -49,21 +49,22 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
         panelLeft = (this.width - panelWidth) / 2;
         listTop = 108;
         searchBox = new EditBox(this.font, panelLeft + 18, 74, panelWidth - 36, 20,
-                Component.literal("Search servers"));
-        searchBox.setHint(Component.literal("Search name, address, or MOTD"));
+                UiTheme.text("Search servers"));
+        searchBox.setHint(UiTheme.text("Search name, address, or MOTD"));
         searchBox.setValue(searchText);
         searchBox.setResponder(value -> {
             searchText = value;
             applyFilter();
         });
         addRenderableWidget(searchBox);
-        favoriteButton = Button.builder(Component.literal("Pin selected"), button -> toggleFavorite())
+        favoriteButton = Button.builder(UiTheme.text("Pin selected"), button -> toggleFavorite())
                 .bounds(0, 0, 100, 22)
                 .build();
         favoriteButton.active = false;
         addRenderableWidget(favoriteButton);
         allEntries.clear();
         allEntries.addAll(serverSelectionList.children());
+        buttons().forEach(button -> button.setMessage(UiTheme.text(button.getMessage())));
         applyFilter();
         positionListAndActions();
     }
@@ -173,9 +174,9 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
         favoriteButton.active = selectedServer;
         if (selected instanceof ServerSelectionList.OnlineServerEntry online
                 && favoriteAddresses.contains(normalizeAddress(online.getServerData().ip))) {
-            favoriteButton.setMessage(Component.literal("Unpin selected"));
+            favoriteButton.setMessage(UiTheme.text("Unpin selected"));
         } else {
-            favoriteButton.setMessage(Component.literal("Pin selected"));
+            favoriteButton.setMessage(UiTheme.text("Pin selected"));
         }
     }
 
@@ -243,10 +244,11 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
             String message = searchText.isBlank()
                     ? "No servers saved yet. Add one or use Direct Connection."
                     : "No servers match your search.";
-            graphics.drawCenteredString(font, message, this.width / 2, listTop + 40, UiTheme.TEXT_SECONDARY);
+            graphics.drawCenteredString(font, UiTheme.text(message), this.width / 2, listTop + 40,
+                    UiTheme.TEXT_SECONDARY);
         }
         if (!statusMessage.isBlank()) {
-            graphics.drawCenteredString(font, statusMessage, this.width / 2,
+            graphics.drawCenteredString(font, UiTheme.text(statusMessage), this.width / 2,
                     this.height - 12, UiTheme.TEXT_SECONDARY);
         }
     }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Download, FolderOpen, Image, Loader2, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Download, ExternalLink, FolderOpen, Image, Loader2, RefreshCw } from 'lucide-react';
 import { useAppStore, useProfileStore } from '../stores/appStore';
 import {
   copyTexturePackToGameDir,
@@ -9,6 +9,7 @@ import {
   selectDirectory,
   selectFile,
   setResourcePackEnabled,
+  openExternal,
   showMessage,
   validateTexturePack,
   type InstalledResourcePack,
@@ -22,6 +23,10 @@ export function TexturesScreen() {
   const [packs, setPacks] = useState<InstalledResourcePack[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [url, setUrl] = useState('');
+  const orderedPacks = useMemo(
+    () => [...packs].sort((left, right) => Number(right.enabled) - Number(left.enabled) || left.name.localeCompare(right.name)),
+    [packs],
+  );
 
   const refreshPacks = useCallback(async (directory: string) => {
     setIsLoading(true);
@@ -106,6 +111,16 @@ export function TexturesScreen() {
     }
   };
 
+  const browsePacks = async () => {
+    try {
+      await openExternal('https://packsmc.com');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addLog({ level: 'error', message: 'Could not open PacksMC', context: { error: message } });
+      showMessage({ title: 'Could Not Open PacksMC', message, kind: 'error' });
+    }
+  };
+
   const togglePack = async (pack: InstalledResourcePack) => {
     try {
       await setResourcePackEnabled(gameDir, pack.name, !pack.enabled);
@@ -135,9 +150,14 @@ export function TexturesScreen() {
             <h2 className="text-title font-semibold">Game Directory</h2>
             <p className="truncate text-caption text-text-muted">{gameDir || 'Locating Minecraft directory…'}</p>
           </div>
-          <button onClick={() => void chooseGameDirectory()} className="btn-secondary shrink-0">
-            <FolderOpen className="mr-2 h-4 w-4" /> Browse
-          </button>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button type="button" onClick={() => void chooseGameDirectory()} className="btn-secondary">
+              <FolderOpen className="mr-2 h-4 w-4" /> Change
+            </button>
+            <button type="button" onClick={() => void browsePacks()} className="btn-secondary">
+              <ExternalLink className="mr-2 h-4 w-4" /> Browse packs
+            </button>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => void installLocalPack(false)} disabled={!gameDir} className="btn-primary">
@@ -168,7 +188,7 @@ export function TexturesScreen() {
           <p className="text-body text-text-muted">{isLoading ? 'Loading packs…' : 'No packs installed in this game directory.'}</p>
         ) : (
           <ul className="space-y-2">
-            {packs.map((pack) => (
+            {orderedPacks.map((pack) => (
               <li key={pack.name} className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
                 <span className="min-w-0 truncate font-medium">{pack.name}</span>
                 <label className="flex shrink-0 items-center gap-2 text-small text-text-muted">

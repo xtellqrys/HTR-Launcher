@@ -2,6 +2,7 @@ package com.tanlauncher.tansclient.ui;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -15,26 +16,28 @@ public final class UiText {
         int cursor = x;
         for (int index = 0; index < text.length(); index++) {
             String character = text.substring(index, index + 1);
-            graphics.drawString(font, character, cursor, y, color, false);
-            cursor += font.width(character) + tracking;
+            Component glyph = UiTheme.text(character);
+            graphics.drawString(font, glyph, cursor, y, color, false);
+            cursor += font.width(glyph) + tracking;
         }
     }
 
     public static void drawTrackedCentered(GuiGraphics graphics, Font font, String text, int centerX, int y,
                                            int color, int tracking) {
-        graphics.drawString(font, text, centerX - trackedWidth(font, text, tracking) / 2, y, color, false);
+        graphics.drawString(font, UiTheme.text(text),
+                centerX - trackedWidth(font, text, tracking) / 2, y, color, false);
     }
 
     public static int trackedWidth(Font font, String text, int tracking) {
-        return text.isEmpty() ? 0 : font.width(text) + tracking * (text.length() - 1);
+        return text.isEmpty() ? 0 : font.width(UiTheme.text(text)) + tracking * (text.length() - 1);
     }
 
     public static String clamp(Font font, String text, int maxWidth) {
-        if (font.width(text) <= maxWidth) {
+        if (font.width(UiTheme.text(text)) <= maxWidth) {
             return text;
         }
         String shortened = text;
-        while (!shortened.isEmpty() && font.width(shortened + "...") > maxWidth) {
+        while (!shortened.isEmpty() && font.width(UiTheme.text(shortened + "...")) > maxWidth) {
             shortened = shortened.substring(0, shortened.length() - 1);
         }
         return shortened + "...";
@@ -45,7 +48,7 @@ public final class UiText {
     }
 
     public static void drawShadow(GuiGraphics graphics, Font font, String text, int x, int y, int color) {
-        graphics.drawString(font, text, x, y, color, true);
+        graphics.drawString(font, UiTheme.text(text), x, y, color, true);
     }
 
     public static List<String> wrap(Font font, String text, int maxWidth, int maxLines) {
@@ -62,7 +65,7 @@ public final class UiText {
         while (!words.isEmpty()) {
             String word = words.removeFirst();
             String candidate = line.isEmpty() ? word : line + " " + word;
-            if (font.width(candidate) <= maxWidth) {
+            if (font.width(UiTheme.text(candidate)) <= maxWidth) {
                 line.setLength(0);
                 line.append(candidate);
                 continue;
@@ -100,7 +103,7 @@ public final class UiText {
         }
         if (truncated && !lines.isEmpty()) {
             String last = lines.get(lines.size() - 1);
-            while (!last.isEmpty() && font.width(last + "...") > maxWidth) {
+            while (!last.isEmpty() && font.width(UiTheme.text(last + "...")) > maxWidth) {
                 last = last.substring(0, last.length() - 1);
             }
             lines.set(lines.size() - 1, last + "...");

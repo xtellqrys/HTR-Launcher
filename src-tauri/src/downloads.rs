@@ -1,7 +1,9 @@
 // [ADDED] Validate HTTPS downloads and install mods/resource packs into the selected game directory.
 use crate::{paths, texture};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 use sha1::{Digest, Sha1};
+use sha2::{Digest as Sha2Digest, Sha512};
 use std::{
     collections::HashSet,
     fs,
@@ -9,6 +11,7 @@ use std::{
     net::IpAddr,
     path::{Path, PathBuf},
 };
+use zip::ZipArchive;
 
 const MAX_FILE_SIZE: u64 = 512 * 1024 * 1024;
 const MAX_LOCAL_MODS: usize = 256;
@@ -24,6 +27,10 @@ const MOD_HOSTS: &[&str] = &[
 pub struct InstalledMod {
     pub file_name: String,
     pub enabled: bool,
+    pub sha1: Option<String>,
+    pub mod_name: Option<String>,
+    pub description: Option<String>,
+    pub icon_base64: Option<String>,
 }
 
 pub fn list_installed_mods(game_dir: &str) -> Result<Vec<InstalledMod>, String> {
@@ -58,14 +65,97 @@ pub fn list_installed_mods(game_dir: &str) -> Result<Vec<InstalledMod>, String> 
                 .file_name()
                 .and_then(|name| name.to_str())
                 .ok_or_else(|| format!("Mod filename is not valid Unicode: {}", path.display()))?;
+            let (sha1, mod_name, description, icon_base64) = read_mod_metadata(&path);
             mods.push(InstalledMod {
                 file_name: file_name.to_string(),
                 enabled,
+                sha1,
+                mod_name,
+                description,
+                icon_base64,
             });
         }
     }
     mods.sort_by_key(|item| item.file_name.to_ascii_lowercase());
     Ok(mods)
+}
+
+fn read_mod_metadata(
+    path: &Path,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+) {
+    let mut sha = Sha1::new();
+    let Ok(bytes) = fs::read(path) else {
+        return (None, None, None, None);
+    };
+    sha.update(&bytes);
+    let sha1 = format!("{:x}", sha.finalize());
+
+    let Ok(mut archive) = ZipArchive::new(Cursor::new(bytes.clone())) else {
+        return (Some(sha1), None, None, None);
+    };
+    let mut mod_name = None;
+    let mut description = None;
+    let mut icon_path = None;
+
+    let has_fabric_metadata = archive.by_name("fabric.mod.json").is_ok();
+    let has_forge_metadata = archive.by_name("META-INF/mods.toml").is_ok();
+    if has_fabric_metadata {
+        let mut entry = archive
+            .by_name("fabric.mod.json")
+            .expect("fabric.mod.json was checked above");
+        let mut text = String::new();
+        if entry.read_to_string(&mut text).is_ok() {
+            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
+                mod_name = json
+                    .get("name")
+                    .and_then(|value| value.as_str())
+                    .map(str::to_string);
+                description = json
+                    .get("description")
+                    .and_then(|value| value.as_str())
+                    .map(str::to_string);
+                icon_path = json
+                    .get("icon")
+                    .and_then(|value| value.as_str())
+                    .map(str::to_string);
+            }
+        }
+    } else if has_forge_metadata {
+        let mut entry = archive
+            .by_name("META-INF/mods.toml")
+            .expect("mods.toml was checked above");
+        let mut text = String::new();
+        if entry.read_to_string(&mut text).is_ok() {
+            mod_name = parse_toml_string(&text, "displayName");
+            description = parse_toml_string(&text, "description");
+            icon_path = parse_toml_string(&text, "logoFile");
+        }
+    }
+
+    let icon_base64 = icon_path.and_then(|icon| {
+        let mut entry = archive.by_name(&icon).ok()?;
+        let mut icon_bytes = Vec::new();
+        entry.read_to_end(&mut icon_bytes).ok()?;
+        (!icon_bytes.is_empty())
+            .then(|| format!("data:image/png;base64,{}", STANDARD.encode(icon_bytes)))
+    });
+
+    (Some(sha1), mod_name, description, icon_base64)
+}
+
+fn parse_toml_string(text: &str, key: &str) -> Option<String> {
+    let prefix = format!("{key}=");
+    text.lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix(&prefix))
+        .map(str::trim)
+        .map(|value| value.trim_matches('"').replace("\\n", " "))
+        .filter(|value| !value.is_empty())
 }
 
 pub fn ensure_mod_directory(game_dir: &str) -> Result<String, String> {
@@ -207,6 +297,7 @@ pub fn install_mod(
     url: &str,
     filename: &str,
     expected_sha1: Option<&str>,
+    expected_sha512: Option<&str>,
 ) -> Result<String, String> {
     if !valid_mod_filename(filename) {
         return Err("Mod filename must be a plain .jar filename with no path separators.".into());
@@ -229,6 +320,10 @@ pub fn install_mod(
         verify_mod_sha1(&response.bytes, expected_sha1)
             .map_err(|error| format!("{error} ({filename})."))?;
     }
+    if let Some(expected_sha512) = expected_sha512 {
+        verify_mod_sha512(&response.bytes, expected_sha512)
+            .map_err(|error| format!("{error} ({filename})."))?;
+    }
     zip::ZipArchive::new(Cursor::new(&response.bytes))
         .map_err(|_| "The downloaded mod file is not a valid JAR/ZIP archive.".to_string())?;
     validate_mod_directory(&destination_dir, true)?;
@@ -248,6 +343,25 @@ fn verify_mod_sha1(bytes: &[u8], expected: &str) -> Result<(), String> {
     let actual = format!("{:x}", Sha1::digest(bytes));
     if !actual.eq_ignore_ascii_case(expected) {
         return Err("Downloaded mod failed SHA-1 validation".into());
+    }
+    Ok(())
+}
+
+fn verify_mod_sha512(bytes: &[u8], expected: &str) -> Result<(), String> {
+    if expected.len() != 128
+        || !expected
+            .chars()
+            .all(|character| character.is_ascii_hexdigit())
+    {
+        return Err("The mod provider returned an invalid SHA-512 checksum".into());
+    }
+    let digest = <Sha512 as Sha2Digest>::digest(bytes);
+    let actual = digest
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    if !actual.eq_ignore_ascii_case(expected) {
+        return Err("Downloaded mod failed SHA-512 validation".into());
     }
     Ok(())
 }
@@ -598,9 +712,10 @@ fn write_download(destination: &Path, download: &Downloaded) -> Result<(), Strin
 mod tests {
     use super::{
         ensure_mod_directory, install_local_mods, list_installed_mods, set_mod_enabled,
-        uninstall_mod, verify_mod_sha1, InstalledMod, Sha1,
+        uninstall_mod, verify_mod_sha1, verify_mod_sha512, Sha1, Sha512,
     };
     use sha1::Digest;
+    use sha2::Digest as Sha2Digest;
     use std::{fs, io::Write, time::SystemTime};
 
     #[test]
@@ -609,6 +724,18 @@ mod tests {
         let expected = format!("{:x}", Sha1::digest(bytes));
         assert!(verify_mod_sha1(bytes, &expected).is_ok());
         assert!(verify_mod_sha1(bytes, &"0".repeat(40)).is_err());
+    }
+
+    #[test]
+    fn verifies_modrinth_sha512_and_rejects_mismatches() {
+        let bytes = b"example mod bytes";
+        let digest = <Sha512 as Sha2Digest>::digest(bytes);
+        let expected = digest
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        assert!(verify_mod_sha512(bytes, &expected).is_ok());
+        assert!(verify_mod_sha512(bytes, &"0".repeat(128)).is_err());
     }
 
     #[test]
@@ -677,20 +804,22 @@ mod tests {
             .contains("was not overwritten"));
         disabled.expect("disable installed mod");
         assert_eq!(
-            disabled_listing.expect("list disabled mod"),
-            vec![InstalledMod {
-                file_name: "example.jar".into(),
-                enabled: false,
-            }]
+            disabled_listing
+                .expect("list disabled mod")
+                .iter()
+                .map(|item| (item.file_name.as_str(), item.enabled))
+                .collect::<Vec<_>>(),
+            vec![("example.jar", false)]
         );
         assert!(!active_copy_after_disable);
         enabled.expect("re-enable installed mod");
         assert_eq!(
-            enabled_listing.expect("list enabled mod"),
-            vec![InstalledMod {
-                file_name: "example.jar".into(),
-                enabled: true,
-            }]
+            enabled_listing
+                .expect("list enabled mod")
+                .iter()
+                .map(|item| (item.file_name.as_str(), item.enabled))
+                .collect::<Vec<_>>(),
+            vec![("example.jar", true)]
         );
     }
 

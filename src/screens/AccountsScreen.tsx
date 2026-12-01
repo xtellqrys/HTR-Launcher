@@ -133,7 +133,7 @@ export function AccountsScreen({ embedded = false }: { embedded?: boolean }) {
           <p className="text-body text-text-muted mb-6">Add an account to start playing Minecraft</p>
           <div className="flex justify-center gap-3">
             <button onClick={openAddAccount} className="btn-primary flex items-center gap-2">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-1.2-1.079-2.641-1.882-4.321-2.16-.361.599-.961.96-1.561.96-.839 0-1.501-.398-1.861-1.02l-.72-1.199c2.699-.72 4.801-2.639 5.641-5.339.06-.179-.06-.359-.24-.419-.181-.059-.36-.06-.541.06-1.32 2.159-3.841 3.779-6.721 3.779-4.08 0-7.2-2.939-7.2-7.201 0-.599.06-1.199.18-1.739.659-2.519 2.639-4.56 5.221-5.159.42-.06.72-.42.72-.9.001-1.321 1.321-3.12 4.021-3.12 1.02 0 1.92.119 2.701.359.061 4.68-3.419 8.58-7.621 9.659-.42.119-.72.479-.72.9 0 3.241 2.52 6.18 6.9 6.18 2.459 0 4.56-1.079 5.94-2.879.18.06.36.06.541-.06.179-.06.3-.24.359-.42zm-5.521-7.2c-2.16 0-4.14-1.379-4.74-3.299.72-2.579 3.06-4.56 5.64-4.56 1.799 0 3.36.78 4.501 2.1l-.72 1.2c-1.2-1.32-2.879-2.1-4.74-2.1-3.36 0-6.06 2.34-6.06 6.06 0 1.799.78 3.36 2.1 4.5zm0 0" /></svg>
+              <MicrosoftMark className="h-5 w-5" />
               Microsoft
             </button>
             <button onClick={() => { setAddType('offline'); setShowAddModal(true); }} className="btn-secondary flex items-center gap-2">
@@ -154,7 +154,7 @@ export function AccountsScreen({ embedded = false }: { embedded?: boolean }) {
               <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-elevated text-text-muted">
                   {account.type === 'microsoft' ? (
-                    <svg className="h-6 w-6" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-1.2-1.079-2.641-1.882-4.321-2.16-.361.599-.961.96-1.561.96-.839 0-1.501-.398-1.861-1.02l-.72-1.199c2.699-.72 4.801-2.639 5.641-5.339.06-.179-.06-.359-.24-.419-.181-.059-.36-.06-.541.06-1.32 2.159-3.841 3.779-6.721 3.779-4.08 0-7.2-2.939-7.2-7.201 0-.599.06-1.199.18-1.739.659-2.519 2.639-4.56 5.221-5.159.42-.06.72-.42.72-.9.001-1.321 1.321-3.12 4.021-3.12 1.02 0 1.92.119 2.701.359.061 4.68-3.419 8.58-7.621 9.659-.42.119-.72.479-.72.9 0 3.241 2.52 6.18 6.9 6.18 2.459 0 4.56-1.079 5.94-2.879.18.06.36.06.541-.06.179-.06.3-.24.359-.42zm-5.521-7.2c-2.16 0-4.14-1.379-4.74-3.299.72-2.579 3.06-4.56 5.64-4.56 1.799 0 3.36.78 4.501 2.1l-.72 1.2c-1.2-1.32-2.879-2.1-4.74-2.1-3.36 0-6.06 2.34-6.06 6.06 0 1.799.78 3.36 2.1 4.5zm0 0" /></svg>
+                    <MicrosoftMark className="h-6 w-6" />
                   ) : account.type === 'mojang' ? (
                     <Mail className="h-6 w-6" />
                   ) : (
@@ -165,9 +165,13 @@ export function AccountsScreen({ embedded = false }: { embedded?: boolean }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <h3 className="truncate font-semibold" title={account.username}>{account.username}</h3>
-                    <span className={`badge ${account.type === 'microsoft' ? 'badge-primary' : account.type === 'mojang' ? 'badge' : 'badge-warning'}`}>
-                      {account.type}
-                    </span>
+                    {account.type === 'microsoft' ? (
+                      <MicrosoftMark className="h-4 w-4" />
+                    ) : (
+                      <span className={`badge ${account.type === 'mojang' ? 'badge' : 'badge-warning'}`}>
+                        {account.type}
+                      </span>
+                    )}
                     {account.id === activeAccountId && <CheckCircle className="h-5 w-5 text-primary" />}
                   </div>
                   {account.uuid && <p className="truncate font-mono text-caption text-text-subtle" title={account.uuid}>{account.uuid}</p>}
@@ -237,7 +241,7 @@ export function AccountsScreen({ embedded = false }: { embedded?: boolean }) {
       {/* Microsoft sign-in opens the native PKCE browser flow. */}
       {showAddModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-overlay p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !microsoftLoading && !offlineLoading) {
               setShowAddModal(false);

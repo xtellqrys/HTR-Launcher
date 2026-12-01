@@ -1,4 +1,4 @@
-import type { ThemeId } from '../lib/themes';
+import type { ThemeBackground, ThemeId } from '../lib/themes';
 
 export interface Account {
   id: string;
@@ -79,13 +79,6 @@ export interface GameProfile {
   updatedAt: number;
 }
 
-export interface MinecraftServer {
-  id: string;
-  name: string;
-  address: string;
-  port: number;
-}
-
 export interface TexturePack {
   id: string;
   name: string;
@@ -106,48 +99,52 @@ export interface MusicTrack {
   duration?: number;
 }
 
-export interface SpotifyAccount {
-  id: string;
-  displayName: string;
-}
-
-export interface SpotifyTrack {
-  uri: string;
-  name: string;
-  artists: string[];
-  album: string;
-  durationMs: number;
-}
-
-export interface SpotifyPlayback {
-  isPlaying: boolean;
-  progressMs: number | null;
-  deviceName: string | null;
-  track: SpotifyTrack | null;
-}
-
-export interface SpotifyBridgeConfig {
-  port: number;
-  token: string;
-}
-
 export interface MediaBridgeConfig {
   port: number;
   token: string;
 }
 
+export interface MediaSource {
+  id: string;
+  name: string;
+}
+
+export interface SystemMediaState {
+  supported: boolean;
+  active: boolean;
+  title: string;
+  artist: string;
+  album: string;
+  sourceId: string;
+  sourceName: string;
+  sources: MediaSource[];
+  durationMs: number;
+  positionMs: number;
+  isPlaying: boolean;
+  canPlayPause: boolean;
+  canSkipNext: boolean;
+  canSkipPrevious: boolean;
+  canSeek: boolean;
+  artworkKey: string;
+  artworkBase64: string | null;
+}
+
 export interface AppSettings {
   theme: ThemeId;
   reduceMotion: boolean;
+  glassIntensity: 'low' | 'medium' | 'high';
+  solidMode: boolean;
+  uiScale: number;
+  density: 'comfortable' | 'compact';
+  animatedBackground: boolean;
+  backgroundIntensity: number;
+  backgroundSpeed: number;
+  lowPowerMode: boolean;
   newsFeedUrl?: string;
-  background: {
-    type: 'theme' | 'image' | 'black' | 'custom';
-    value: string;
-    startColor?: string;
-    endColor?: string;
-  };
+  background: ThemeBackground;
   music: {
     enabled: boolean;
+    showPlayer: boolean;
     volume: number;
     trackId: string;
     autoPauseOnLaunch: boolean;
@@ -198,9 +195,9 @@ export interface DiagnosticData {
 }
 
 // [ADDED] Mods is a first-class navigation destination.
-export type TabId = 'play' | 'profiles' | 'accounts' | 'mods' | 'textures' | 'skins' | 'servers' | 'news' | 'settings' | 'about';
+export type TabId = 'play' | 'profiles' | 'accounts' | 'mods' | 'find-mods' | 'textures' | 'skins' | 'news' | 'settings' | 'about';
 
 export interface OnboardingState {
-  step: 'welcome' | 'account' | 'version' | 'texturePack' | 'music' | 'complete';
+  step: 'welcome' | 'account' | 'version' | 'texturePack' | 'music' | 'theme' | 'finish' | 'complete';
   completedSteps: string[];
 }

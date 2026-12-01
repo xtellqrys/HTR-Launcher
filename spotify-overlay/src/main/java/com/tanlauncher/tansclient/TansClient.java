@@ -1,6 +1,5 @@
 package com.tanlauncher.tansclient;
 
-import com.tanlauncher.spotify.TansSpotifyClient;
 import com.tanlauncher.tansclient.config.LauncherConfig;
 import com.tanlauncher.tansclient.config.ModuleConfig;
 import com.tanlauncher.tansclient.config.ClientPreferences;
@@ -22,6 +21,7 @@ import com.tanlauncher.tansclient.modules.utility.WaypointModule;
 import com.tanlauncher.tansclient.ui.ModuleMenuScreen;
 import com.tanlauncher.tansclient.ui.PerformanceBenchmarkScreen;
 import com.tanlauncher.tansclient.ui.UiTheme;
+import com.tanlauncher.tansclient.util.LoadingTracker;
 import com.tanlauncher.tansclient.util.ClientInputState;
 import com.tanlauncher.tansclient.util.FrameBenchmark;
 import com.tanlauncher.tansclient.util.PerformanceHistoryStore;
@@ -75,6 +75,7 @@ public final class TansClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        LoadingTracker.mark("Loading modules", "Initializing HTR Client");
         Path configDirectory = Minecraft.getInstance().gameDirectory.toPath()
                 .resolve("config")
                 .resolve("tansclient");
@@ -88,12 +89,14 @@ public final class TansClient implements ClientModInitializer {
         UiTheme.apply(Files.isRegularFile(themeOverridePath)
                 ? ThemeConfig.load(themeOverridePath, LOGGER)
                 : launcherTheme);
+        LoadingTracker.mark("Loading modules", "Registering HTR modules");
         ClientModules.register(MODULES, INPUT);
         moduleConfigPath = configDirectory.resolve("modules.json");
         waypointConfigPath = configDirectory.resolve("waypoints.json");
         performanceHistoryPath = configDirectory.resolve("performance-history.json");
         waypoints = WaypointStore.load(waypointConfigPath, LOGGER);
         performanceHistory = PerformanceHistoryStore.load(performanceHistoryPath, LOGGER);
+        LoadingTracker.mark("Loading modules", "Loading HTR configuration");
         try {
             ModuleConfig.load(moduleConfigPath, MODULES, PREFERENCES, LOGGER);
         } catch (IOException error) {
@@ -106,56 +109,59 @@ public final class TansClient implements ClientModInitializer {
             LOGGER.error("Could not load HTR HUD profiles; using in-memory defaults.", error);
             hudProfiles = HudProfileStore.inMemory(hudProfilesPath, MODULES, LOGGER);
         }
+        LoadingTracker.mark("Loading assets", "Waiting for Minecraft resource reload");
 
+        KeyMapping.Category htrCategory = KeyMapping.Category.register(
+                Identifier.fromNamespaceAndPath("tansclient", "general")
+        );
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.tansclient.open_menu",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+                htrCategory
         ));
         hudEditorKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.tansclient.edit_hud",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_ALT,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+                htrCategory
         ));
         zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.tansclient.zoom",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_C,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+                htrCategory
         ));
         screenshotKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.tansclient.screenshot",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_F9,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+                htrCategory
         ));
         freelookKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.tansclient.freelook",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_V,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+                htrCategory
         ));
         mediaPreviousKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.tansclient.media_previous",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_F6,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+                htrCategory
         ));
         mediaNextKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.tansclient.media_next",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_F7,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+                htrCategory
         ));
         mediaPlayPauseKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.tansclient.media_play_pause",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_F8,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("tansclient", "general"))
+                htrCategory
         ));
-        ClientTickEvents.END_CLIENT_TICK.register(TansSpotifyClient::onClientTick);
         ClientTickEvents.END_CLIENT_TICK.register(INPUT::tick);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             MediaPlayerModule media = mediaPlayer();

@@ -14,6 +14,7 @@ use tiny_http::{Request, Response as BridgeResponse, Server, StatusCode};
 
 const BODY_LIMIT: u64 = 4 * 1024;
 const ARTWORK_LIMIT: u64 = 1024 * 1024;
+static SELECTED_SOURCE: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,22 +61,39 @@ impl Drop for MediaBridgeSession {
 
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct MediaState {
-    active: bool,
-    title: String,
-    artist: String,
-    album: String,
-    duration_ms: u64,
-    position_ms: u64,
-    is_playing: bool,
-    artwork_key: String,
-    artwork_base64: Option<String>,
+pub struct MediaState {
+    pub supported: bool,
+    pub active: bool,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub source_id: String,
+    pub source_name: String,
+    pub sources: Vec<MediaSource>,
+    pub duration_ms: u64,
+    pub position_ms: u64,
+    pub is_playing: bool,
+    pub can_play_pause: bool,
+    pub can_skip_next: bool,
+    pub can_skip_previous: bool,
+    pub can_seek: bool,
+    pub artwork_key: String,
+    pub artwork_base64: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaSource {
+    pub id: String,
+    pub name: String,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MediaCommand {
     action: String,
+    #[serde(default)]
+    position_ms: Option<u64>,
 }
 
 struct CachedArtwork {
@@ -90,7 +108,7 @@ pub fn get_or_start_bridge(
     game_dir: &str,
     version_id: &str,
 ) -> Result<MediaBridgeConfig, String> {
-    crate::spotify::install_overlay(game_dir, version_id)?;
+    crate::htr_client::install_overlay(game_dir, version_id)?;
     let mut slot = slot
         .lock()
         .map_err(|_| "HTR media controls are unavailable.".to_string())?;
@@ -189,7 +207,8 @@ fn handle_request(mut request: Request, expected_token: &str) -> Result<(), Stri
             let body = read_body(&mut request)?;
             let command: MediaCommand = serde_json::from_str(&body)
                 .map_err(|_| "HTR media command is invalid.".to_string())?;
-            send_media_command(&command.action).map(|()| serde_json::json!({ "ok": true }))
+            send_media_command(&command.action, command.position_ms)
+                .map(|()| serde_json::json!({ "ok": true }))
         })(),
         _ => Err("Unknown HTR media bridge endpoint.".to_string()),
     };
@@ -197,6 +216,29 @@ fn handle_request(mut request: Request, expected_token: &str) -> Result<(), Stri
         Ok(value) => respond_json(request, 200, value),
         Err(error) => respond_json(request, 400, serde_json::json!({ "error": error })),
     }
+}
+
+pub fn get_state(known_artwork: &str) -> Result<MediaState, String> {
+    read_media_state(known_artwork)
+}
+
+pub fn select_source(source_id: &str) -> Result<MediaState, String> {
+    if source_id.is_empty()
+        || !read_media_state("")
+            .map(|state| state.sources.iter().any(|source| source.id == source_id))?
+    {
+        return Err("That media session is no longer available.".into());
+    }
+    let selected = SELECTED_SOURCE.get_or_init(|| Mutex::new(None));
+    *selected
+        .lock()
+        .map_err(|_| "The selected media session is unavailable.".to_string())? =
+        Some(source_id.to_string());
+    read_media_state("")
+}
+
+pub fn command(action: &str, position_ms: Option<u64>) -> Result<(), String> {
+    send_media_command(action, position_ms)
 }
 
 fn read_body(request: &mut Request) -> Result<String, String> {
@@ -225,6 +267,7 @@ fn read_media_state(known_artwork: &str) -> Result<MediaState, String> {
     use windows::{
         Foundation::TimeSpan,
         Media::Control::{
+            GlobalSystemMediaTransportControlsSession,
             GlobalSystemMediaTransportControlsSessionManager,
             GlobalSystemMediaTransportControlsSessionPlaybackStatus,
         },
@@ -235,8 +278,59 @@ fn read_media_state(known_artwork: &str) -> Result<MediaState, String> {
     let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
         .and_then(|operation| operation.join())
         .map_err(|error| format!("Could not query Windows media sessions: {error}"))?;
-    let Ok(session) = manager.GetCurrentSession() else {
-        return Ok(MediaState::default());
+    let session_view = manager
+        .GetSessions()
+        .map_err(|error| format!("Could not enumerate Windows media sessions: {error}"))?;
+    let mut sessions: Vec<(String, String, GlobalSystemMediaTransportControlsSession)> = Vec::new();
+    let mut sources = Vec::new();
+    for index in 0..session_view.Size().unwrap_or_default() {
+        let session = match session_view.GetAt(index) {
+            Ok(session) => session,
+            Err(error) => {
+                eprintln!("Could not read a Windows media session: {error}");
+                continue;
+            }
+        };
+        let source_id = session
+            .SourceAppUserModelId()
+            .map(|value| value.to_string())
+            .unwrap_or_default();
+        if source_id.is_empty() {
+            continue;
+        }
+        let source_name = source_display_name(&source_id);
+        if !sources
+            .iter()
+            .any(|source: &MediaSource| source.id == source_id)
+        {
+            sources.push(MediaSource {
+                id: source_id.clone(),
+                name: source_name.clone(),
+            });
+        }
+        sessions.push((source_id, source_name, session));
+    }
+
+    let requested_source = SELECTED_SOURCE
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .map_err(|_| "The selected media session is unavailable.".to_string())?
+        .clone();
+    let current_source = manager
+        .GetCurrentSession()
+        .ok()
+        .and_then(|session| session.SourceAppUserModelId().ok())
+        .map(|value| value.to_string());
+    let source_preference = requested_source.as_deref().or(current_source.as_deref());
+    let selected = source_preference
+        .and_then(|source_id| sessions.iter().find(|(id, _, _)| id == source_id))
+        .or_else(|| sessions.first());
+    let Some((source_id, source_name, session)) = selected else {
+        return Ok(MediaState {
+            supported: true,
+            sources,
+            ..MediaState::default()
+        });
     };
     let properties = session
         .TryGetMediaPropertiesAsync()
@@ -317,18 +411,78 @@ fn read_media_state(known_artwork: &str) -> Result<MediaState, String> {
     let is_playing = playback.PlaybackStatus().is_ok_and(|status| {
         status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
     });
+    let controls = playback.Controls().ok();
+    let can_play_pause = controls
+        .as_ref()
+        .and_then(|controls| controls.IsPlayPauseToggleEnabled().ok())
+        .unwrap_or(false)
+        || controls
+            .as_ref()
+            .and_then(|controls| controls.IsPlayEnabled().ok())
+            .unwrap_or(false)
+        || controls
+            .as_ref()
+            .and_then(|controls| controls.IsPauseEnabled().ok())
+            .unwrap_or(false);
+    let can_skip_next = controls
+        .as_ref()
+        .and_then(|controls| controls.IsNextEnabled().ok())
+        .unwrap_or(false);
+    let can_skip_previous = controls
+        .as_ref()
+        .and_then(|controls| controls.IsPreviousEnabled().ok())
+        .unwrap_or(false);
+    let can_seek = controls
+        .as_ref()
+        .and_then(|controls| controls.IsPlaybackPositionEnabled().ok())
+        .unwrap_or(false);
 
     Ok(MediaState {
+        supported: true,
         active: true,
         title,
         artist,
         album,
+        source_id: source_id.clone(),
+        source_name: source_name.clone(),
+        sources,
         duration_ms: duration / 10_000,
         position_ms: position / 10_000,
         is_playing,
+        can_play_pause,
+        can_skip_next,
+        can_skip_previous,
+        can_seek,
         artwork_key,
         artwork_base64,
     })
+}
+
+#[cfg(windows)]
+fn source_display_name(source_id: &str) -> String {
+    let source = source_id.to_ascii_lowercase();
+    if source.contains("spotify") {
+        "Spotify".into()
+    } else if source.contains("microsoftedge") || source.contains("edge") {
+        "Microsoft Edge".into()
+    } else if source.contains("chrome") {
+        "Google Chrome".into()
+    } else if source.contains("firefox") {
+        "Mozilla Firefox".into()
+    } else if source.contains("vlc") {
+        "VLC".into()
+    } else if source.contains("zunemusic") || source.contains("groove") {
+        "Media Player".into()
+    } else {
+        source_id
+            .rsplit(['.', '!'])
+            .next()
+            .unwrap_or(source_id)
+            .split('_')
+            .next()
+            .unwrap_or(source_id)
+            .replace(['_', '-'], " ")
+    }
 }
 
 fn metadata_text(value: String) -> String {
@@ -347,7 +501,10 @@ fn metadata_text(value: String) -> String {
 
 #[cfg(not(windows))]
 fn read_media_state(_known_artwork: &str) -> Result<MediaState, String> {
-    Err("System media sessions are available through this bridge on Windows only.".into())
+    Ok(MediaState {
+        source_name: "System media detection is supported on Windows".into(),
+        ..MediaState::default()
+    })
 }
 
 fn read_cached_artwork(
@@ -372,22 +529,55 @@ fn read_cached_artwork(
 }
 
 #[cfg(windows)]
-fn send_media_command(action: &str) -> Result<(), String> {
+fn send_media_command(action: &str, position_ms: Option<u64>) -> Result<(), String> {
     use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
 
     let _apartment = WinRtApartment::initialize()?;
     let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
         .and_then(|operation| operation.join())
         .map_err(|error| format!("Could not connect to Windows media controls: {error}"))?;
-    let session = manager
-        .GetCurrentSession()
-        .map_err(|_| "Nothing is currently playing.".to_string())?;
+    let sessions = manager
+        .GetSessions()
+        .map_err(|error| format!("Could not read Windows media sessions: {error}"))?;
+    let selected_source = SELECTED_SOURCE
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .map_err(|_| "The selected media session is unavailable.".to_string())?
+        .clone();
+    let selected_session = if let Some(selected_source) = selected_source {
+        let mut matching_session = None;
+        for index in 0..sessions.Size().unwrap_or_default() {
+            let session = sessions
+                .GetAt(index)
+                .map_err(|error| format!("Could not read a Windows media session: {error}"))?;
+            if session
+                .SourceAppUserModelId()
+                .is_ok_and(|source| source.to_string() == selected_source)
+            {
+                matching_session = Some(session);
+                break;
+            }
+        }
+        matching_session
+    } else {
+        None
+    };
+    let session = selected_session
+        .or_else(|| manager.GetCurrentSession().ok())
+        .ok_or_else(|| "Nothing is currently playing.".to_string())?;
     let operation = match action {
         "play" => session.TryPlayAsync(),
         "pause" => session.TryPauseAsync(),
         "toggle" => session.TryTogglePlayPauseAsync(),
         "next" => session.TrySkipNextAsync(),
         "previous" => session.TrySkipPreviousAsync(),
+        "seek" => {
+            let requested_position =
+                position_ms.ok_or_else(|| "Choose a position before seeking.".to_string())?;
+            session.TryChangePlaybackPositionAsync(
+                requested_position.min(u64::MAX / 10_000) as i64 * 10_000,
+            )
+        }
         _ => return Err("Unsupported media command.".into()),
     };
     let accepted = operation
@@ -400,7 +590,7 @@ fn send_media_command(action: &str) -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-fn send_media_command(_action: &str) -> Result<(), String> {
+fn send_media_command(_action: &str, _position_ms: Option<u64>) -> Result<(), String> {
     Err("System media controls are available through this bridge on Windows only.".into())
 }
 

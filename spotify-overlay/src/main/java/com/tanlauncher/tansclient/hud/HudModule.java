@@ -21,6 +21,7 @@ public abstract class HudModule extends Module {
     private static final int TEXT_CACHE_SIZE = 64;
     private static final Identifier DEFAULT_FONT = Identifier.fromNamespaceAndPath("minecraft", "default");
     private static final Identifier UNIFORM_FONT = Identifier.fromNamespaceAndPath("minecraft", "uniform");
+    private static final Identifier HTR_FONT = Identifier.fromNamespaceAndPath("tansclient", "inter");
 
     private int x = 8;
     private int y = 8;
@@ -47,13 +48,14 @@ public abstract class HudModule extends Module {
             )
     );
     private final EnumSetting<FontStyle> fontStyle = addSetting(
-            new EnumSetting<>("hud-font", "HUD font", "", FontStyle.class, FontStyle.DEFAULT)
+            new EnumSetting<>("hud-font", "HUD font", "", FontStyle.class, FontStyle.INTER)
     );
     private final EnumSetting<Anchor> anchor = addSetting(
             new EnumSetting<>("hud-anchor", "HUD anchor", "", Anchor.class, Anchor.TOP_LEFT)
     );
     private final Map<String, FormattedCharSequence> defaultTextCache = createTextCache();
     private final Map<String, FormattedCharSequence> uniformTextCache = createTextCache();
+    private final Map<String, FormattedCharSequence> interTextCache = createTextCache();
 
     protected HudModule(String id, String name, String description, boolean isNew) {
         this(id, name, description, ModuleCategory.HUD, isNew);
@@ -215,9 +217,11 @@ public abstract class HudModule extends Module {
     }
 
     public final FormattedCharSequence formattedText(String text) {
-        Map<String, FormattedCharSequence> cache = fontStyle.value() == FontStyle.UNIFORM
-                ? uniformTextCache
-                : defaultTextCache;
+        Map<String, FormattedCharSequence> cache = switch (fontStyle.value()) {
+            case UNIFORM -> uniformTextCache;
+            case INTER -> interTextCache;
+            case DEFAULT -> defaultTextCache;
+        };
         Identifier font = fontIdentifier();
         return cache.computeIfAbsent(text, value -> Component.literal(value)
                 .withStyle(style -> style.withFont(new FontDescription.Resource(font)))
@@ -230,7 +234,11 @@ public abstract class HudModule extends Module {
     }
 
     private Identifier fontIdentifier() {
-        return fontStyle.value() == FontStyle.UNIFORM ? UNIFORM_FONT : DEFAULT_FONT;
+        return switch (fontStyle.value()) {
+            case UNIFORM -> UNIFORM_FONT;
+            case INTER -> HTR_FONT;
+            case DEFAULT -> DEFAULT_FONT;
+        };
     }
 
     private static Map<String, FormattedCharSequence> createTextCache() {
@@ -257,7 +265,8 @@ public abstract class HudModule extends Module {
 
     public enum FontStyle {
         DEFAULT,
-        UNIFORM
+        UNIFORM,
+        INTER
     }
 
     protected abstract int contentWidth(Minecraft client);

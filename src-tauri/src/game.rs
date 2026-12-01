@@ -11,7 +11,7 @@ use std::{
     sync::OnceLock,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Mutex,
+        Arc, Mutex,
     },
     thread,
     time::{Duration, Instant},
@@ -255,6 +255,26 @@ fn validate_version_id(version_id: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn preferred_java_executable(java_path: &str) -> String {
+    #[cfg(windows)]
+    {
+        let path = Path::new(java_path);
+        if path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case("java.exe"))
+        {
+            if let Some(parent) = path.parent() {
+                let javaw = parent.join("javaw.exe");
+                if javaw.is_file() {
+                    return javaw.to_string_lossy().into_owned();
+                }
+            }
+        }
+    }
+    java_path.to_string()
+}
+
 fn prepare_version_files(
     version_id: &str,
     game_dir: &Path,
@@ -465,8 +485,6 @@ pub fn launch(
     extra_jvm_args: &[String],
     memory: &Memory,
     _resource_packs: &[String],
-    server_address: Option<&str>,
-    server_port: Option<u16>,
     app: tauri::AppHandle,
     children: &Mutex<HashMap<u32, Child>>,
     cancelled: &AtomicBool,
@@ -479,8 +497,6 @@ pub fn launch(
         java_path,
         extra_jvm_args,
         memory,
-        server_address,
-        server_port,
         app,
         children,
         cancelled,
@@ -503,8 +519,6 @@ fn launch_inner(
     java_path: &str,
     extra_jvm_args: &[String],
     memory: &Memory,
-    server_address: Option<&str>,
-    server_port: Option<u16>,
     app: tauri::AppHandle,
     children: &Mutex<HashMap<u32, Child>>,
     cancelled: &AtomicBool,
@@ -516,7 +530,6 @@ fn launch_inner(
     if memory.min == 0 || memory.min > memory.max || memory.max > 65536 {
         return Err("Memory settings must satisfy 0 < minimum ≤ maximum ≤ 65536 MB.".into());
     }
-    let server_target = validate_server_target(server_address, server_port)?;
     if !Path::new(java_path).is_file() {
         return Err(
             "The selected Java executable does not exist. Detect or configure Java first.".into(),
@@ -643,15 +656,6 @@ fn launch_inner(
             },
         ]);
     }
-    if let Some((address, port)) = server_target {
-        game_args.extend([
-            "--server".into(),
-            address,
-            "--port".into(),
-            port.to_string(),
-        ]);
-    }
-
     let logs_dir = game_dir.join("logs");
     progress("Preparing Java launch", 91);
     paths::ensure_directory(&logs_dir)?;
@@ -680,7 +684,8 @@ fn launch_inner(
             )
         })?;
 
-    let mut command = Command::new(java_path);
+    let java_executable = preferred_java_executable(java_path);
+    let mut command = Command::new(&java_executable);
     command
         .args(&jvm_args)
         .arg(&meta.main_class)
@@ -706,26 +711,34 @@ fn launch_inner(
         let _ = child.wait();
         return Err("Could not capture Minecraft errors.".into());
     };
+    let startup_detected = Arc::new(AtomicBool::new(false));
     if let Err(error) = spawn_game_output_reader(
         stdout,
         stdout_log,
         "stdout",
         output_redactions.clone(),
         app.clone(),
+        Some(startup_detected.clone()),
     ) {
         let _ = child.kill();
         let _ = child.wait();
         return Err(error);
     }
-    if let Err(error) =
-        spawn_game_output_reader(stderr, stderr_log, "stderr", output_redactions, app)
-    {
+    if let Err(error) = spawn_game_output_reader(
+        stderr,
+        stderr_log,
+        "stderr",
+        output_redactions,
+        app,
+        Some(startup_detected.clone()),
+    ) {
         let _ = child.kill();
         let _ = child.wait();
         return Err(error);
     }
 
-    let startup_deadline = Instant::now() + Duration::from_secs(5);
+    let startup_deadline = Instant::now() + Duration::from_secs(60);
+    let mut startup_stable_since = None;
     loop {
         if cancelled.load(Ordering::SeqCst) {
             let _ = child.kill();
@@ -740,16 +753,27 @@ fn launch_inner(
                     stderr_log_path.display()
                 ));
             }
-            Ok(None) if Instant::now() < startup_deadline => {
-                thread::sleep(Duration::from_millis(100));
-            }
-            Ok(None) => break,
+            Ok(None) => {}
             Err(error) => {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(format!("Could not monitor Java startup: {error}"));
             }
         }
+        if startup_detected.load(Ordering::SeqCst) {
+            let stable_since = startup_stable_since.get_or_insert_with(Instant::now);
+            if stable_since.elapsed() >= Duration::from_secs(3) {
+                break;
+            }
+        }
+        if Instant::now() >= startup_deadline {
+            return Err(format!(
+                "Minecraft did not reach a stable startup state within 60 seconds. Check {} and {} for details.",
+                stdout_log_path.display(),
+                stderr_log_path.display()
+            ));
+        }
+        thread::sleep(Duration::from_millis(200));
     }
 
     let mut tracked = match children.lock() {
@@ -779,6 +803,7 @@ fn spawn_game_output_reader<R>(
     stream: &'static str,
     redactions: Vec<String>,
     app: tauri::AppHandle,
+    startup_detected: Option<Arc<AtomicBool>>,
 ) -> Result<(), String>
 where
     R: Read + Send + 'static,
@@ -817,6 +842,11 @@ where
                 }
 
                 if let Some(message) = display_output_line(&bytes) {
+                    if let Some(marker) = startup_detected.as_ref() {
+                        if looks_like_game_started(&message) {
+                            marker.store(true, Ordering::SeqCst);
+                        }
+                    }
                     emit_game_output(&app, stream, &message);
                 }
             }
@@ -841,6 +871,10 @@ fn display_output_line(bytes: &[u8]) -> Option<String> {
         return None;
     }
     Some(message.chars().take(16_384).collect())
+}
+
+fn looks_like_game_started(line: &str) -> bool {
+    line.starts_with('[') && line.contains("Setting user:")
 }
 
 fn sanitize_output_line(bytes: &[u8], redactions: &[String]) -> Vec<u8> {
@@ -870,65 +904,6 @@ fn ensure_launch_not_cancelled(cancelled: &AtomicBool) -> Result<(), String> {
         Err("Launch cancelled.".into())
     } else {
         Ok(())
-    }
-}
-
-fn validate_server_target(
-    address: Option<&str>,
-    port: Option<u16>,
-) -> Result<Option<(String, u16)>, String> {
-    match (address, port) {
-        (None, None) => Ok(None),
-        (Some(address), Some(port)) if port > 0 => {
-            let address = address.trim();
-            if address.is_empty()
-                || address.len() > 253
-                || address
-                    .chars()
-                    .any(|character| matches!(character, '/' | '\\' | ' '))
-            {
-                return Err("The server address is invalid.".into());
-            }
-            let ip_address = address
-                .strip_prefix('[')
-                .and_then(|value| value.strip_suffix(']'))
-                .unwrap_or(address);
-            if let Ok(ip) = ip_address.parse::<std::net::IpAddr>() {
-                let address = match ip {
-                    std::net::IpAddr::V4(ip) => ip.to_string(),
-                    std::net::IpAddr::V6(ip) => format!("[{ip}]"),
-                };
-                return Ok(Some((address, port)));
-            }
-            if address
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || byte == b'.')
-            {
-                return Err("Enter a valid server hostname or IP address.".into());
-            }
-
-            let valid_hostname = address.split('.').all(|label| {
-                !label.is_empty()
-                    && label.len() <= 63
-                    && label
-                        .as_bytes()
-                        .first()
-                        .is_some_and(u8::is_ascii_alphanumeric)
-                    && label
-                        .as_bytes()
-                        .last()
-                        .is_some_and(u8::is_ascii_alphanumeric)
-                    && label
-                        .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-            });
-            if !valid_hostname {
-                return Err("Enter a valid server hostname or IP address.".into());
-            }
-            Ok(Some((address.to_string(), port)))
-        }
-        (Some(_), Some(_)) => Err("The server port must be between 1 and 65535.".into()),
-        _ => Err("The server address and port must both be provided.".into()),
     }
 }
 
@@ -1088,7 +1063,7 @@ fn validate_enabled_mod_loader(version_id: &str, game_dir: &Path) -> Result<(), 
     let enabled_count = installed
         .iter()
         .filter(|mod_file| {
-            mod_file.enabled && mod_file.file_name != crate::spotify::TAN_CLIENT_FILE_NAME
+            mod_file.enabled && mod_file.file_name != crate::htr_client::TAN_CLIENT_FILE_NAME
         })
         .count();
     if enabled_count > 0 {
@@ -1478,8 +1453,8 @@ fn substitute_args(args: Vec<String>, replacements: &HashMap<String, String>) ->
 mod tests {
     use super::{
         display_output_line, ensure_launch_not_cancelled, library_artifact, list_local_versions,
-        parse_fabric_library_checksum, sanitize_output_line, validate_enabled_mod_loader,
-        validate_server_target, Library,
+        looks_like_game_started, parse_fabric_library_checksum, sanitize_output_line,
+        validate_enabled_mod_loader, Library,
     };
     use std::{
         fs,
@@ -1503,6 +1478,19 @@ mod tests {
     }
 
     #[test]
+    fn crash_report_metadata_does_not_count_as_game_startup() {
+        assert!(looks_like_game_started(
+            "[Render thread/INFO]: Setting user: Example"
+        ));
+        assert!(!looks_like_game_started(
+            "\tBackend library: LWJGL version 3.3.3-snapshot"
+        ));
+        assert!(!looks_like_game_started(
+            "#@!@# Game crashed! Crash report saved to: latest.txt"
+        ));
+    }
+
+    #[test]
     fn game_output_redacts_access_tokens_before_saving_or_emitting() {
         let line = b"auth token=secret-access-token";
         let sanitized = sanitize_output_line(line, &["secret-access-token".to_string()]);
@@ -1522,22 +1510,6 @@ mod tests {
 
         cancelled.store(false, Ordering::SeqCst);
         assert!(ensure_launch_not_cancelled(&cancelled).is_ok());
-    }
-
-    #[test]
-    fn validates_optional_server_launch_target() {
-        assert_eq!(
-            validate_server_target(Some("play.example.net"), Some(25565)).unwrap(),
-            Some(("play.example.net".into(), 25565))
-        );
-        assert_eq!(
-            validate_server_target(Some("::1"), Some(25565)).unwrap(),
-            Some(("[::1]".into(), 25565))
-        );
-        assert!(validate_server_target(None, Some(25565)).is_err());
-        assert!(validate_server_target(Some("example.net"), None).is_err());
-        assert!(validate_server_target(Some("999.999.999.999"), Some(25565)).is_err());
-        assert!(validate_server_target(Some("example.net"), Some(0)).is_err());
     }
 
     #[test]
@@ -1670,7 +1642,7 @@ mod tests {
         let mods_dir = game_dir.join("mods");
         fs::create_dir_all(&mods_dir).expect("create mods folder");
         fs::write(
-            mods_dir.join(crate::spotify::TAN_CLIENT_FILE_NAME),
+            mods_dir.join(crate::htr_client::TAN_CLIENT_FILE_NAME),
             b"managed client jar",
         )
         .expect("create Tan Client mod file");

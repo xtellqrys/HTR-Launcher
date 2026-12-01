@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { UserRound } from 'lucide-react';
 import type { Account } from '../types';
+import { getMinecraftTextureUrl } from '../lib/minecraftSkin';
 
 const PIXEL_SCALE = 8;
 
@@ -9,6 +10,8 @@ interface SkinPreviewProps {
   accountType?: Account['type'];
   skinUrl?: string;
   variant?: 'classic' | 'slim';
+  defaultVariant?: 'classic' | 'slim';
+  isLoadingSkin?: boolean;
   onAddAccount: () => void;
 }
 
@@ -21,14 +24,64 @@ interface SkinPieceProps {
   overlay?: [number, number];
 }
 
-function getSecureSkinUrl(value?: string): string | undefined {
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
+const defaultSkinCache = new Map<'classic' | 'slim', string>();
+
+function createDefaultSkin(variant: 'classic' | 'slim'): string {
+  const cached = defaultSkinCache.get(variant);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Could not create the default skin preview.');
+
+  const fill = (x: number, y: number, width: number, height: number, color: string) => {
+    context.fillStyle = color;
+    context.fillRect(x, y, width, height);
+  };
+  const skin = variant === 'slim' ? '#e7b894' : '#d9a47f';
+  const shirt = variant === 'slim' ? '#2e8a68' : '#287e65';
+  const pants = '#344b91';
+  fill(8, 8, 8, 8, skin);
+  fill(8, 8, 8, 2, '#4b3022');
+  fill(8, 10, 1, 3, '#4b3022');
+  fill(15, 10, 1, 3, '#4b3022');
+  fill(10, 12, 1, 1, '#ffffff');
+  fill(13, 12, 1, 1, '#ffffff');
+  fill(10, 12, 1, 1, '#395a76');
+  fill(13, 12, 1, 1, '#395a76');
+  fill(11, 14, 2, 1, '#865c48');
+  fill(40, 8, 8, 8, '#4b3022');
+  fill(20, 20, 8, 12, shirt);
+  fill(20, 20, 8, 2, '#285a52');
+  fill(20, 32, 8, 4, '#244c43');
+  fill(44, 20, variant === 'slim' ? 3 : 4, 12, skin);
+  fill(44, 20, variant === 'slim' ? 3 : 4, 2, '#4b3022');
+  fill(36, 52, variant === 'slim' ? 3 : 4, 12, skin);
+  fill(36, 52, variant === 'slim' ? 3 : 4, 2, '#4b3022');
+  fill(4, 20, 4, 12, pants);
+  fill(4, 20, 4, 2, '#273a71');
+  fill(20, 52, 4, 12, pants);
+  fill(20, 52, 4, 2, '#273a71');
+  fill(24, 8, 8, 8, skin);
+  fill(24, 8, 8, 2, '#4b3022');
+  fill(56, 8, 8, 8, '#4b3022');
+  fill(32, 20, 8, 12, shirt);
+  fill(32, 20, 8, 2, '#285a52');
+  fill(32, 32, 8, 4, '#244c43');
+  fill(52, 20, variant === 'slim' ? 3 : 4, 12, skin);
+  fill(52, 20, variant === 'slim' ? 3 : 4, 2, '#4b3022');
+  fill(44, 52, variant === 'slim' ? 3 : 4, 12, skin);
+  fill(44, 52, variant === 'slim' ? 3 : 4, 2, '#4b3022');
+  fill(12, 20, 4, 12, pants);
+  fill(12, 20, 4, 2, '#273a71');
+  fill(28, 52, 4, 12, pants);
+  fill(28, 52, 4, 2, '#273a71');
+
+  const dataUrl = canvas.toDataURL('image/png');
+  defaultSkinCache.set(variant, dataUrl);
+  return dataUrl;
 }
 
 function SkinPiece({ skinUrl, textureHeight, width, height, base, overlay }: SkinPieceProps) {
@@ -54,9 +107,81 @@ function SkinPiece({ skinUrl, textureHeight, width, height, base, overlay }: Ski
   );
 }
 
+function SkinFigure({
+  skinUrl,
+  variant,
+  textureHeight,
+  side,
+}: {
+  skinUrl: string;
+  variant: 'classic' | 'slim';
+  textureHeight: number;
+  side: 'front' | 'back';
+}) {
+  const armWidth = variant === 'slim' ? 3 : 4;
+  const isBack = side === 'back';
+
+  return (
+    <div className="flex flex-col items-center" aria-hidden="true">
+      <SkinPiece
+        skinUrl={skinUrl}
+        textureHeight={textureHeight}
+        width={8}
+        height={8}
+        base={isBack ? [24, 8] : [8, 8]}
+        overlay={isBack ? [56, 8] : [40, 8]}
+      />
+      <div className="flex items-start">
+        <SkinPiece
+          skinUrl={skinUrl}
+          textureHeight={textureHeight}
+          width={armWidth}
+          height={12}
+          base={isBack ? [52, 20] : [44, 20]}
+          overlay={isBack ? [52, 36] : [44, 36]}
+        />
+        <SkinPiece
+          skinUrl={skinUrl}
+          textureHeight={textureHeight}
+          width={8}
+          height={12}
+          base={isBack ? [32, 20] : [20, 20]}
+          overlay={isBack ? [32, 36] : [20, 36]}
+        />
+        <SkinPiece
+          skinUrl={skinUrl}
+          textureHeight={textureHeight}
+          width={armWidth}
+          height={12}
+          base={isBack ? [44, 52] : [36, 52]}
+          overlay={isBack ? [60, 52] : [52, 52]}
+        />
+      </div>
+      <div className="flex">
+        <SkinPiece
+          skinUrl={skinUrl}
+          textureHeight={textureHeight}
+          width={4}
+          height={12}
+          base={isBack ? [12, 20] : [4, 20]}
+          overlay={isBack ? [12, 36] : [4, 36]}
+        />
+        <SkinPiece
+          skinUrl={skinUrl}
+          textureHeight={textureHeight}
+          width={4}
+          height={12}
+          base={isBack ? [28, 52] : [20, 52]}
+          overlay={isBack ? [12, 52] : [4, 52]}
+        />
+      </div>
+      <span className="mt-2 text-caption capitalize text-text-subtle">{side}</span>
+    </div>
+  );
+}
+
 function SkinAvatar({ skinUrl, variant }: { skinUrl: string; variant: 'classic' | 'slim' }) {
   const [textureHeight, setTextureHeight] = useState(64);
-  const armWidth = variant === 'slim' ? 3 : 4;
 
   return (
     <>
@@ -69,83 +194,43 @@ function SkinAvatar({ skinUrl, variant }: { skinUrl: string; variant: 'classic' 
           setTextureHeight(event.currentTarget.naturalHeight === 32 ? 32 : 64);
         }}
       />
-      <div className="flex flex-col items-center" aria-hidden="true">
-        <SkinPiece
-          skinUrl={skinUrl}
-          textureHeight={textureHeight}
-          width={8}
-          height={8}
-          base={[8, 8]}
-          overlay={[40, 8]}
-        />
-        <div className="flex items-start">
-          <SkinPiece
-            skinUrl={skinUrl}
-            textureHeight={textureHeight}
-            width={armWidth}
-            height={12}
-            base={[44, 20]}
-            overlay={[44, 36]}
-          />
-          <SkinPiece
-            skinUrl={skinUrl}
-            textureHeight={textureHeight}
-            width={8}
-            height={12}
-            base={[20, 20]}
-            overlay={[20, 36]}
-          />
-          <SkinPiece
-            skinUrl={skinUrl}
-            textureHeight={textureHeight}
-            width={armWidth}
-            height={12}
-            base={[36, 52]}
-            overlay={[52, 52]}
-          />
-        </div>
-        <div className="flex">
-          <SkinPiece
-            skinUrl={skinUrl}
-            textureHeight={textureHeight}
-            width={4}
-            height={12}
-            base={[4, 20]}
-            overlay={[4, 36]}
-          />
-          <SkinPiece
-            skinUrl={skinUrl}
-            textureHeight={textureHeight}
-            width={4}
-            height={12}
-            base={[20, 52]}
-            overlay={[4, 52]}
-          />
-        </div>
+      <div className="flex items-start gap-5" role="img" aria-label={`${variant} Minecraft skin, front and back`}>
+        <SkinFigure skinUrl={skinUrl} variant={variant} textureHeight={textureHeight} side="front" />
+        <SkinFigure skinUrl={skinUrl} variant={variant} textureHeight={textureHeight} side="back" />
       </div>
     </>
   );
 }
 
-export function SkinPreview({ playerName, accountType, skinUrl, variant = 'classic', onAddAccount }: SkinPreviewProps) {
-  const secureSkinUrl = getSecureSkinUrl(skinUrl);
+export function SkinPreview({
+  playerName,
+  skinUrl,
+  variant = 'classic',
+  defaultVariant = 'classic',
+  isLoadingSkin = false,
+  onAddAccount,
+}: SkinPreviewProps) {
+  const secureSkinUrl = getMinecraftTextureUrl(skinUrl);
   const [loadedSkinUrl, setLoadedSkinUrl] = useState<string>();
   const [failedSkinUrl, setFailedSkinUrl] = useState<string>();
+  const [fallbackSkinUrl, setFallbackSkinUrl] = useState('');
 
   useEffect(() => {
     setLoadedSkinUrl(undefined);
     setFailedSkinUrl(undefined);
   }, [secureSkinUrl]);
 
+  useEffect(() => {
+    setFallbackSkinUrl(createDefaultSkin(defaultVariant));
+  }, [defaultVariant]);
+
   const skinLoaded = secureSkinUrl !== undefined && loadedSkinUrl === secureSkinUrl;
   const skinFailed = secureSkinUrl !== undefined && failedSkinUrl === secureSkinUrl;
-  const emptyStateMessage = !playerName
-    ? 'Select or add an account to see a skin preview.'
-    : accountType === 'offline'
-      ? 'Offline accounts do not provide a Minecraft skin.'
-      : skinFailed
-        ? 'This skin preview could not be loaded.'
-        : 'No skin is available for this account.';
+  const showingDefault = !skinLoaded;
+  const displayedSkinUrl = playerName
+    ? skinLoaded && secureSkinUrl ? secureSkinUrl : fallbackSkinUrl
+    : '';
+  const displayedVariant = showingDefault ? defaultVariant : variant;
 
   return (
     <section className="rounded-lg border border-border bg-surface p-4">
@@ -156,20 +241,16 @@ export function SkinPreview({ playerName, accountType, skinUrl, variant = 'class
             {playerName || 'No account selected'}
           </p>
         </div>
-        {skinLoaded && <span className="badge shrink-0">{variant}</span>}
+        {fallbackSkinUrl && <span className="badge shrink-0">{displayedVariant}</span>}
       </div>
 
       <div className="flex min-h-[190px] items-center justify-center overflow-hidden rounded-md border border-border bg-surface-elevated px-4 py-5">
-        {skinLoaded && secureSkinUrl ? (
-          <SkinAvatar skinUrl={secureSkinUrl} variant={variant} />
+        {displayedSkinUrl ? (
+          <SkinAvatar skinUrl={displayedSkinUrl} variant={displayedVariant} />
         ) : (
-          <div className="flex max-w-[220px] flex-col items-center gap-3 text-center" role="status">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border-strong bg-surface text-text-muted">
-              <UserRound className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <p className="text-caption text-text-muted">
-              {secureSkinUrl && !skinFailed ? 'Loading skin preview…' : emptyStateMessage}
-            </p>
+          <div className="flex flex-col items-center gap-3 text-center" role="status">
+            <UserRound className="h-8 w-8 text-text-muted" aria-hidden="true" />
+            <p className="text-caption text-text-muted">Select or add an account to see a skin preview.</p>
           </div>
         )}
         {secureSkinUrl && (
@@ -188,7 +269,15 @@ export function SkinPreview({ playerName, accountType, skinUrl, variant = 'class
         <div className="flex min-w-0 items-center gap-2 text-caption text-text-muted">
           <UserRound className="h-4 w-4 shrink-0 text-primary" />
           <span className="truncate">
-            {skinLoaded ? 'Current account skin' : accountType === 'offline' ? 'Offline account' : 'Character preview'}
+            {showingDefault
+              ? !playerName
+                ? 'No account selected'
+                : isLoadingSkin
+                  ? 'Checking account · showing default skin'
+                  : skinFailed
+                    ? 'Skin unavailable · showing default skin'
+                    : 'Showing default skin'
+              : 'Current account skin'}
           </span>
         </div>
         {!playerName && (

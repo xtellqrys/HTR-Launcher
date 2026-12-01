@@ -7,11 +7,41 @@
 | Launcher ESLint (`npm run lint`) | PASS |
 | Launcher TypeScript and production build (`npm run build`) | PASS |
 | Rust formatting (`cargo fmt -- --check`) | PASS |
-| Launcher native tests (`cargo test`) | PASS — 32 tests |
-| Fabric tests and remapped build (`gradlew.bat test build --rerun-tasks`) | PASS |
+| Launcher native tests (`cargo test`) | PASS — 28 tests |
+| Fabric tests and remapped build (`gradlew.bat test build`) | PASS — 36 tests |
+| Module icon map, atlas dimensions, and bundled favorite star sprites | PASS |
+| Shared opaque flat-fill rendering for button states | PASS — focused test and build |
+| Vanilla-neutral single-fill buttons and single-shape HTR settings panel | PASS — focused state-color test and Fabric build |
+| Blur-once-per-frame guard | PASS — focused test and build; crash-report root cause confirmed |
 | Embedded client-mod JAR | PASS — SHA-256 matches the Fabric build; media classes and mixin are packaged |
+| Updated unsigned x64 review MSI (`HTR Launcher_1.0.15_x64_en-US.msi`) | PASS — generated locally with updater artifacts disabled; not installed or runtime-tested |
+| Frame-time/GC profiling | SKIPPED — per user direction; client performance was reported as acceptable |
 
 These are build, serialization, configuration, and packaging checks. They do **not** prove in-game rendering or runtime behavior.
+
+## Screen and button verification
+
+| Screen and controls | Build | Runtime |
+|---|---|---|
+| Title: Singleplayer, Multiplayer, installed Mods, Options, Quit Game, Theme, Skins, HTR Client icon, dynamically sized account chip, controls fit scaled windows | PASS | NOT RUN |
+| Installed Mods: vanilla layout/font, filtered count/search, Mod Menu library/child metadata filters, metadata details and links, optional Mod Menu config screen, normalized 64×64 local icons with fallback and full-description tooltip, clipped smooth scrolling | PASS | NOT RUN |
+| HTR Client module library: title-screen HTR icon and in-game keybind | PASS | NOT RUN |
+| Pause: Back to Game, Advancements, Statistics, Mods, Options, HTR Options, Open to LAN, Save and Quit; controls fit scaled windows | PASS | NOT RUN |
+| Save and Quit: uses vanilla `disconnectFromWorld` local-world save/disconnect flow instead of bypassing it | PASS — Fabric build | NOT RUN — fresh singleplayer retest needed |
+| HTR keybind editor: Esc clears to unbound, mouse buttons can be captured, changes save to `options.txt`, duplicate HTR bindings are identified | PASS — Fabric build | NOT RUN |
+| Pause and title Mods buttons: open Installed Mods; Done/Escape return to the correct parent | PASS | NOT RUN |
+| Native Options: FOV, Online, Skin Customization, Music & Sounds, Video Settings, Controls, Language, Chat Settings, Resource Packs, Accessibility Settings, Telemetry Data, Credits & Attribution, Done above hotbar, HTR settings shortcut | PASS | NOT RUN |
+| Startup: OptionsScreen mixin and inherited widget invoker | PASS | NOT RUN — fixed after the reported startup crash; game was not relaunched |
+| Blur preference: screen background, guarded once per render frame | PASS | NOT RUN — local crash report confirmed the duplicate-blur exception; retest is still needed |
+| Loading overlay: persisted On/Off setting, real resource reload progress, reduced-motion handling, vanilla fallback | PASS — Fabric build and mapped method check | NOT RUN |
+| World-leave/resource-reload diagnostics: timestamped disconnect/save/stop/clear/title markers and one-shot 10-second all-thread dump behind `-Dhtr.debug.worldleave=true` | PASS — Fabric build | NOT RUN |
+| Options sub-screens: Video, Controls, Sound, Language, Chat, Resource Packs, Accessibility | PASS | NOT RUN |
+| HUD editor: profile picker, New, Duplicate, Rename, Delete, Import, Export, Grid, Reset, Done, drag/resize, keyboard controls | PASS | NOT RUN |
+| HTR Client: wrapped/clipped tab content, frame-time-smoothed module-card scrolling, module description tooltip, NEW badge, bundled module/favorite icons, search, sort, filters, settings gear and Enabled/Disabled toggle, Import/Export, Edit HUD | PASS | NOT RUN |
+| Module options page: fixed tab bar, in-content back/header, visible search, non-overlapping scale and numeric controls, readable enum values, reset, navigation | PASS | NOT RUN |
+| Waypoints tab: description, add action, and list use separate vertical positions | PASS | NOT RUN |
+
+`PASS` here means the affected Java sources compile in the Fabric build; it does not mean the controls were clicked in Minecraft.
 
 ## Runtime checklist
 
@@ -70,8 +100,11 @@ All HUD modules also inherit the shared HUD controls: position/anchor, scale, op
 - [ ] Exercise each module toggle and every option listed above; verify disable/reset behavior and config/profile persistence.
 - [ ] Test HUD move/resize/snap/anchors at more than one GUI scale and after resizing the game window.
 - [ ] Test title, multiplayer, singleplayer, pause, Options, and mod-menu navigation while checking for crashes and unreadable text.
+- [ ] Check Installed Mods at GUI scales 1–4 and Auto, 1280×720 and 1920×1080; exercise search, filters, sorting, links, folder open, icon fallback, wheel/scrollbar, Done, and Escape.
+- [ ] Verify the loading overlay at startup and during resource reload, then toggle it off and enable Reduce Motion.
+- [ ] Repeat singleplayer world leave with and without bots/HUD edits, and multiplayer leave/kick/lost connection. If it stalls, run with `-Dhtr.debug.worldleave=true` and retain the generated `latest.log` thread dump.
 - [ ] With a Windows player publishing SMTC metadata, verify idle → playing → paused → closed states, album art, progress, and transport commands.
 - [ ] Confirm Media Player button clicks work in menus and HUD editor with the mouse free; verify F6/F7/F8 rebindings.
 - [ ] Repeat with the curated performance pack and common Sodium/Iris combinations.
 
-The manual pass requires a live Minecraft session and a user-selected Windows media player; it has not been performed in this build environment.
+The live thread dump showed the render thread inside HTR's Save and Quit callback and the vanilla disconnect wait loop; the integrated-server thread was still waiting for its next tick. The HTR callback had called `disconnectWithProgressScreen()` directly, bypassing Minecraft's normal `ClientLevel.disconnect` and local-world saving-screen sequence. Save and Quit now calls `disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE)`, matching vanilla's pause-screen flow. This has a successful Fabric build, but the still-running client was not interrupted and a fresh singleplayer retest remains NOT RUN. The opt-in `-Dhtr.debug.worldleave=true` watchdog remains available for follow-up if the fresh test still hangs. RRLS 5.1.15 remains a compatibility factor, not a confirmed cause.

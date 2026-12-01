@@ -125,6 +125,7 @@ public final class MediaBridgeClient {
                 stringValue(object, "title"),
                 stringValue(object, "artist"),
                 stringValue(object, "album"),
+                stringValue(object, "sourceName"),
                 longValue(object, "durationMs"),
                 longValue(object, "positionMs"),
                 booleanValue(object, "isPlaying"),
@@ -181,6 +182,7 @@ public final class MediaBridgeClient {
             String title,
             String artist,
             String album,
+            String sourceName,
             long durationMs,
             long positionMs,
             boolean isPlaying,
@@ -188,7 +190,7 @@ public final class MediaBridgeClient {
             String artworkBase64
     ) {
         public static MediaState empty() {
-            return new MediaState(false, "", "", "", 0, 0, false, "", null);
+            return new MediaState(false, "", "", "", "", 0, 0, false, "", null);
         }
     }
 }

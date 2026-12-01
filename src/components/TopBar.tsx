@@ -1,41 +1,93 @@
 import React from 'react';
 import { useAppStore } from '../stores/appStore';
 import { useAccountStore } from '../stores/appStore';
-import { ChevronLeft, ChevronRight, Minimize, Maximize, X, Monitor } from 'lucide-react';
+import { useProfileStore } from '../stores/appStore';
+import { AnchoredPopover } from './AnchoredPopover';
+import { QuickSearch } from './QuickSearch';
+import { MicrosoftMark } from './MicrosoftMark';
+import { Check, ChevronDown, Copy, Maximize, Minus, MoreHorizontal, User, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauri } from '@tauri-apps/api/core';
-import type { TabId } from '../types/index';
+import { getMinecraftTextureUrl } from '../lib/minecraftSkin';
 
-const tabLabels: Record<TabId, string> = {
-  play: 'Play',
-  profiles: 'Profiles',
-  mods: 'Mods',
-  textures: 'Textures',
-  skins: 'Skins',
-  servers: 'Servers',
-  news: 'News',
-  settings: 'Settings',
-  accounts: 'Profiles / Accounts',
-  about: 'About',
-};
+function AccountAvatar({ skinUrl, className = '' }: { skinUrl?: string; className?: string }) {
+  const trustedSkinUrl = getMinecraftTextureUrl(skinUrl);
+  return (
+    <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-muted text-primary ${className}`}>
+      <User className="h-4 w-4" aria-hidden="true" />
+      {trustedSkinUrl && (
+        <span
+          className="minecraft-skin-head absolute inset-0"
+          style={{ backgroundImage: `url("${trustedSkinUrl}")` }}
+          aria-hidden="true"
+        />
+      )}
+    </span>
+  );
+}
 
 export function TopBar() {
-  const { addLog, isLaunching, activeTab, navigationHistory, navigationIndex, goBack, goForward } = useAppStore();
-  const { accounts, activeAccountId } = useAccountStore();
+  const {
+    addLog,
+    isLaunching,
+    setActiveTab,
+    activePopoverId,
+    setActivePopover,
+    requestAddAccountDialog,
+  } = useAppStore();
+  const { accounts, activeAccountId, setActiveAccount, removeAccount } = useAccountStore();
+  const { profiles, activeProfileId, updateProfile } = useProfileStore();
   const [isOnline, setIsOnline] = React.useState(navigator.onLine);
   const [isMaximized, setIsMaximized] = React.useState(false);
+  const accountButtonRef = React.useRef<HTMLButtonElement>(null);
+  const accountMenuOpen = activePopoverId === 'top-account';
+  const [expandedAccountActionsId, setExpandedAccountActionsId] = React.useState<string | null>(null);
+  const [pendingRemoveAccountId, setPendingRemoveAccountId] = React.useState<string | null>(null);
   // [FIXED] Use Tauri's window API instead of unregistered invoke commands.
   const currentWindow = isTauri() ? getCurrentWindow() : null;
   const activeAccount = accounts.find((account) => account.id === activeAccountId);
   const statusLabel = !isOnline
     ? 'Offline'
     : !activeAccount
-      ? 'Online'
+      ? 'No account selected'
       : activeAccount.type === 'offline'
         ? 'Local profile'
         : activeAccount.accessToken && (!activeAccount.expiresAt || activeAccount.expiresAt > Date.now())
           ? 'Authenticated'
-          : 'Sign-in required';
+          : 'Sign in again';
+
+  const selectAccount = (accountId: string) => {
+    setActiveAccount(accountId);
+    const activeProfile = profiles.find((profile) => profile.id === activeProfileId);
+    if (activeProfile?.accountId) updateProfile(activeProfile.id, { accountId: null });
+    setActivePopover(null);
+    accountButtonRef.current?.focus();
+  };
+
+  const signInAgain = (accountId: string) => {
+    selectAccount(accountId);
+    requestAddAccountDialog();
+    setActiveTab('accounts');
+  };
+
+  const confirmRemoveAccount = (accountId: string) => {
+    const activeProfile = profiles.find((profile) => profile.id === activeProfileId);
+    if (activeProfile?.accountId === accountId) updateProfile(activeProfile.id, { accountId: null });
+    removeAccount(accountId);
+    setExpandedAccountActionsId(null);
+    setPendingRemoveAccountId(null);
+  };
+
+  const openAccounts = (addAccount = false) => {
+    setActivePopover(null);
+    if (addAccount) requestAddAccountDialog();
+    setActiveTab('accounts');
+  };
+
+  React.useEffect(() => {
+    document.documentElement.setAttribute('data-window-maximized', String(isMaximized));
+    return () => document.documentElement.removeAttribute('data-window-maximized');
+  }, [isMaximized]);
 
   React.useEffect(() => {
     if (!currentWindow) return;
@@ -94,50 +146,149 @@ export function TopBar() {
 
   return (
     <header
-      className="drag-region flex h-12 items-center justify-between gap-4 border-b border-border bg-surface px-4"
+      className="drag-region glass-surface sticky top-0 z-[var(--z-sticky)] flex h-12 items-center justify-between gap-4 px-4"
       role="banner"
     >
-      <div className="drag-region no-drag flex min-w-0 flex-1 items-center gap-1">
-        <button
-          type="button"
-          onClick={goBack}
-          disabled={navigationIndex <= 0}
-          className="btn-icon h-8 w-8 p-1"
-          aria-label="Go back"
-          title="Go back"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={goForward}
-          disabled={navigationIndex >= navigationHistory.length - 1}
-          className="btn-icon h-8 w-8 p-1"
-          aria-label="Go forward"
-          title="Go forward"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
-        <nav className="ml-2 flex min-w-0 items-center gap-2 text-caption" aria-label="Breadcrumb">
-          <span className="truncate text-text-subtle">HTR Launcher</span>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-subtle" aria-hidden="true" />
-          <span className="truncate font-medium text-text" aria-current="page">{tabLabels[activeTab]}</span>
-        </nav>
+      <div className="drag-region no-drag flex min-w-0 flex-1 items-center">
+        <div className="w-full max-w-[520px]">
+          <QuickSearch />
+        </div>
       </div>
 
-      <div className="drag-region no-drag flex items-center gap-2">
-        <div className="flex items-center gap-1.5">
-          <span
-            className={`flex h-2 w-2 rounded-full ${isOnline ? 'bg-success' : 'bg-danger'}`}
-            aria-hidden="true"
-          />
-          <span className="text-caption text-text-muted" title={statusLabel}>
-            {statusLabel}
+      <div className="drag-region no-drag flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          ref={accountButtonRef}
+          onClick={() => setActivePopover(accountMenuOpen ? null : 'top-account')}
+          className="topbar-account-chip glass-surface flex min-w-0 max-w-44 items-center gap-2 rounded-pill px-2.5 py-1 text-left transition-transform duration-fast hover:-translate-y-px active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label={`Choose account. ${activeAccount ? `Current account: ${activeAccount.username}` : 'No account selected'}`}
+          aria-expanded={accountMenuOpen}
+          aria-controls="top-account-popover"
+          title={statusLabel}
+        >
+          <AccountAvatar skinUrl={activeAccount?.profile?.skins[0]?.url} className="h-7 w-7" />
+          <span className="topbar-account-label min-w-0">
+            <span className="block truncate text-small font-medium text-text">
+              {activeAccount?.username || 'Add account'}
+            </span>
+            <span className="hidden truncate text-small text-text-subtle sm:block">{statusLabel}</span>
           </span>
-        </div>
+          <ChevronDown className={`topbar-account-chevron h-3.5 w-3.5 shrink-0 text-text-subtle transition-transform duration-fast ${accountMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+        <AnchoredPopover
+          id="top-account-popover"
+          label="Saved accounts"
+          anchor={accountButtonRef.current}
+          open={accountMenuOpen}
+          onClose={() => setActivePopover(null)}
+          width={300}
+          align="right"
+          className="p-2"
+        >
+          <div className="mb-2 px-2 py-1">
+            <p className="text-caption font-medium text-text-muted">Saved accounts</p>
+            <p className="truncate text-small text-text-subtle">{activeAccount?.username || 'Choose an account'}</p>
+          </div>
+          <div className="max-h-64 space-y-1 overflow-y-auto">
+            {accounts.map((account) => {
+              const selected = account.id === activeAccountId;
+              const expired = account.type !== 'offline'
+                && (!account.accessToken || Boolean(account.expiresAt && account.expiresAt <= Date.now()));
+              return (
+                <div key={account.id} className="space-y-1">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-popover-item="true"
+                      onClick={() => selectAccount(account.id)}
+                      className={`flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        selected ? 'bg-primary/10 text-text' : 'text-text hover:bg-surface-elevated'
+                      }`}
+                    >
+                      <AccountAvatar skinUrl={account.profile?.skins[0]?.url} className="h-9 w-9" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-body font-medium" title={account.username}>{account.username}</span>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {account.type === 'microsoft' ? (
+                            <span className="inline-flex h-6 items-center rounded-full border border-border px-1.5" aria-label="Microsoft account" title="Microsoft account">
+                              <MicrosoftMark className="h-4 w-4" />
+                            </span>
+                          ) : (
+                            <span className={`badge ${account.type === 'offline' ? 'badge-warning' : 'badge-primary'} capitalize`}>
+                              {account.type}
+                            </span>
+                          )}
+                          {expired && <span className="text-small text-warning">Sign in again</span>}
+                        </span>
+                      </span>
+                      {selected && <Check className="h-4 w-4 shrink-0 text-primary" aria-label="Active account" />}
+                    </button>
+                    {expired && (
+                      <button
+                        type="button"
+                        className="btn-ghost px-2 py-1 text-small"
+                        onClick={() => signInAgain(account.id)}
+                      >
+                        Sign in
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-icon h-8 w-8 shrink-0"
+                      aria-label={`More actions for ${account.username}`}
+                      aria-expanded={expandedAccountActionsId === account.id}
+                      onClick={() => {
+                        setPendingRemoveAccountId(null);
+                        setExpandedAccountActionsId(expandedAccountActionsId === account.id ? null : account.id);
+                      }}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {expandedAccountActionsId === account.id && (
+                    <div className="ml-12 rounded-md bg-surface-elevated p-3">
+                      {pendingRemoveAccountId === account.id ? (
+                        <>
+                          <p className="text-caption text-text-muted">Remove {account.username} from this launcher?</p>
+                          <div className="mt-2 flex justify-end gap-2">
+                            <button type="button" className="btn-ghost px-2 py-1 text-small" onClick={() => setPendingRemoveAccountId(null)}>
+                              Cancel
+                            </button>
+                            <button type="button" className="btn-danger px-2 py-1 text-small" onClick={() => confirmRemoveAccount(account.id)}>
+                              Remove account
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-ghost justify-start px-2 py-1 text-small text-danger hover:bg-danger-muted"
+                          onClick={() => setPendingRemoveAccountId(account.id)}
+                        >
+                          Remove account
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {accounts.length === 0 && (
+              <p className="px-3 py-4 text-center text-caption text-text-muted">No saved accounts yet.</p>
+            )}
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-2">
+            <button type="button" className="btn-secondary justify-center text-caption" onClick={() => openAccounts(true)}>
+              Add account
+            </button>
+            <button type="button" className="btn-ghost justify-center text-caption" onClick={() => openAccounts()}>
+              Manage accounts
+            </button>
+          </div>
+        </AnchoredPopover>
 
         {isLaunching && (
-          <div className="flex items-center gap-1.5 rounded-md bg-primary-muted px-2 py-1 text-primary" role="status" aria-live="polite">
+          <div className="flex items-center gap-1.5 rounded-pill bg-primary-muted px-3 py-1 text-primary" role="status" aria-live="polite">
             <div className="h-3.5 w-3.5 animate-spin-slow border-2 border-primary border-t-transparent rounded-full" />
             <span className="text-caption">Launching…</span>
           </div>
@@ -148,24 +299,27 @@ export function TopBar() {
         <button
           type="button"
           onClick={handleMinimize}
-          className="btn-icon drag-region no-drag"
+          className="btn-icon drag-region no-drag h-8 w-8 p-1"
           aria-label="Minimize"
+          title="Minimize"
         >
-          <Minimize className="h-4 w-4" />
+          <Minus className="h-4 w-4" />
         </button>
         <button
           type="button"
           onClick={handleMaximize}
-          className="btn-icon drag-region no-drag"
+          className="btn-icon drag-region no-drag h-8 w-8 p-1"
           aria-label={isMaximized ? 'Restore' : 'Maximize'}
+          title={isMaximized ? 'Restore' : 'Maximize'}
         >
-          {isMaximized ? <Monitor className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+          {isMaximized ? <Copy className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
         </button>
         <button
           type="button"
           onClick={handleClose}
-          className="btn-icon drag-region no-drag hover:text-danger"
+          className="btn-icon drag-region no-drag h-8 w-8 p-1 hover:text-danger"
           aria-label="Close"
+          title="Close"
         >
           <X className="h-4 w-4" />
         </button>

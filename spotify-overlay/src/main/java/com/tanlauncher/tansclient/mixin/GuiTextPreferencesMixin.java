@@ -1,6 +1,7 @@
 package com.tanlauncher.tansclient.mixin;
 
 import com.tanlauncher.tansclient.TansClient;
+import com.tanlauncher.tansclient.ui.InstalledModsScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Font;
@@ -26,7 +27,8 @@ public abstract class GuiTextPreferencesMixin {
             boolean shadow,
             CallbackInfo callbackInfo
     ) {
-        if (Minecraft.getInstance().screen == null) {
+        if (Minecraft.getInstance().screen == null
+                || Minecraft.getInstance().screen instanceof InstalledModsScreen) {
             return;
         }
         GuiGraphics graphics = (GuiGraphics) (Object) this;
@@ -50,7 +52,8 @@ public abstract class GuiTextPreferencesMixin {
             boolean shadow,
             CallbackInfo callbackInfo
     ) {
-        if (Minecraft.getInstance().screen != null) {
+        if (Minecraft.getInstance().screen != null
+                && !(Minecraft.getInstance().screen instanceof InstalledModsScreen)) {
             ((GuiGraphics) (Object) this).pose().popMatrix();
         }
     }
@@ -62,7 +65,8 @@ public abstract class GuiTextPreferencesMixin {
             ordinal = 0
     )
     private boolean htr$applyScreenTextShadow(boolean shadow) {
-        if (Minecraft.getInstance().screen == null) {
+        if (Minecraft.getInstance().screen == null
+                || Minecraft.getInstance().screen instanceof InstalledModsScreen) {
             return shadow;
         }
         return TansClient.preferences().vanillaUiTextShadow().value();

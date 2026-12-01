@@ -1,5 +1,7 @@
 package com.tanlauncher.tansclient.config;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.tanlauncher.tansclient.core.ModuleManager;
 import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -75,14 +78,18 @@ class ModuleConfigTest {
         preferences.themeColor().setValue(0xFF123456);
         preferences.hudEditMode().setValue(true);
         preferences.vanillaUiEnabled().setValue(false);
-        preferences.vanillaOptionsLayout().setValue(true);
-        preferences.vanillaPauseLayout().setValue(true);
         preferences.vanillaUiBlurEnabled().setValue(true);
         preferences.vanillaUiTextShadow().setValue(true);
+        preferences.htrLoadingScreen().setValue(false);
         preferences.vanillaUiOpacity().setValue(0.55);
         preferences.vanillaUiTextScale().setValue(1.15);
 
         ModuleConfig.save(path, manager, preferences);
+        JsonObject savedConfig = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        JsonObject savedPreferences = savedConfig.getAsJsonObject("preferences");
+        savedPreferences.addProperty("vanillaOptionsLayout", false);
+        savedPreferences.addProperty("vanillaPauseLayout", false);
+        Files.writeString(path, savedConfig.toString());
         preferences.reset();
         assertTrue(ModuleConfig.load(path, manager, preferences, LoggerFactory.getLogger("module-config-test")));
 
@@ -94,10 +101,9 @@ class ModuleConfigTest {
         assertEquals(0xFF123456, preferences.themeColor().value());
         assertTrue(preferences.hudEditMode().value());
         assertFalse(preferences.vanillaUiEnabled().value());
-        assertTrue(preferences.vanillaOptionsLayout().value());
-        assertTrue(preferences.vanillaPauseLayout().value());
         assertTrue(preferences.vanillaUiBlurEnabled().value());
         assertTrue(preferences.vanillaUiTextShadow().value());
+        assertFalse(preferences.htrLoadingScreen().value());
         assertEquals(0.55, preferences.vanillaUiOpacity().value());
         assertEquals(1.15, preferences.vanillaUiTextScale().value());
     }

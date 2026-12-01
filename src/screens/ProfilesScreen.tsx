@@ -7,6 +7,7 @@ import { useAppStore } from '../stores/appStore';
 import { AccountsScreen } from './AccountsScreen';
 import type { GameProfile } from '../types';
 import { trapTabFocus } from '../lib/focus';
+import { AnchoredSelect } from '../components/AnchoredSelect';
 
 export function ProfilesScreen() {
   const { activeTab, setActiveTab } = useAppStore();
@@ -201,7 +202,7 @@ export function ProfilesScreen() {
       </div>
 
       {profiles.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border-strong p-10 text-center">
+        <div className="glass-surface rounded-lg border-dashed border-border-strong p-10 text-center">
           <Cube className="mx-auto mb-4 h-10 w-10 text-text-subtle" />
           <h2 className="text-title font-semibold mb-2">No profiles yet</h2>
           <p className="text-body text-text-muted mb-6">Create your first profile to start playing</p>
@@ -215,12 +216,12 @@ export function ProfilesScreen() {
           </button>
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {profiles.map((profile) => (
             <article
               key={profile.id}
-              className={`rounded-lg border p-4 transition-colors ${
-                profile.id === activeProfileId ? 'border-primary/50 bg-primary/5' : 'border-border bg-surface'
+              className={`card p-4 ${
+                profile.id === activeProfileId ? 'border-primary/50 bg-primary/5' : ''
               }`}
             >
               <div className="space-y-4">
@@ -297,7 +298,7 @@ export function ProfilesScreen() {
 
       {!showingAccounts && showCreateModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
+          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-overlay p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               setShowCreateModal(false);
@@ -309,16 +310,16 @@ export function ProfilesScreen() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="profile-dialog-title"
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg border border-border bg-surface shadow-elevated animate-in"
+            className="glass-surface-strong w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg shadow-elevated animate-in"
             onKeyDown={trapTabFocus}
           >
-            <div className="border-b border-border p-4 flex items-center justify-between">
+            <div className="p-5 flex items-center justify-between">
               <h2 id="profile-dialog-title" className="text-title font-semibold">{editingProfile ? 'Edit profile' : 'New profile'}</h2>
               <button type="button" onClick={() => { setShowCreateModal(false); setEditingProfile(null); }} className="btn-icon" aria-label="Close dialog">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-4 space-y-4">
+            <form onSubmit={handleSubmit} className="p-5 space-y-4">
               <div className="space-y-2">
                 <label htmlFor="profile-name" className="label">Profile name</label>
                 <input
@@ -335,37 +336,35 @@ export function ProfilesScreen() {
 
               <div className="space-y-2">
                 <label htmlFor="profile-version" className="label">Version</label>
-                <select
+                <AnchoredSelect
                   id="profile-version"
+                  label="Profile version"
                   value={formData.versionId}
-                  onChange={(e) => setFormData({ ...formData, versionId: e.target.value })}
-                  className="input"
-                >
-                  {manifest && (
-                    <optgroup label="Latest">
-                      <option value={manifest.latest.release}>📦 Latest Release ({manifest.latest.release})</option>
-                      <option value={manifest.latest.snapshot}>🧪 Latest Snapshot ({manifest.latest.snapshot})</option>
-                    </optgroup>
-                  )}
-                  {versions.map((v) => (
-                    <option key={v.id} value={v.id}>{v.id} ({v.type})</option>
-                  ))}
-                </select>
+                  onChange={(versionId) => setFormData({ ...formData, versionId })}
+                  options={[
+                    ...(manifest ? [
+                      { value: manifest.latest.release, label: `Latest Release (${manifest.latest.release})` },
+                      { value: manifest.latest.snapshot, label: `Latest Snapshot (${manifest.latest.snapshot})` },
+                    ] : []),
+                    ...versions
+                      .filter((version) => !manifest || (version.id !== manifest.latest.release && version.id !== manifest.latest.snapshot))
+                      .map((version) => ({ value: version.id, label: `${version.id} (${version.type})` })),
+                  ]}
+                />
               </div>
 
               <div className="space-y-2">
                 <label htmlFor="profile-account" className="label">Account</label>
-                <select
+                <AnchoredSelect
                   id="profile-account"
+                  label="Profile account"
                   value={formData.accountId || ''}
-                  onChange={(e) => setFormData({ ...formData, accountId: e.target.value || null })}
-                  className="input"
-                >
-                  <option value="">Use active account</option>
-                  {accounts.map((account) => (
-                    <option key={account.id} value={account.id}>{account.username} ({account.type})</option>
-                  ))}
-                </select>
+                  onChange={(accountId) => setFormData({ ...formData, accountId: accountId || null })}
+                  options={[
+                    { value: '', label: 'Use active account' },
+                    ...accounts.map((account) => ({ value: account.id, label: `${account.username} (${account.type})` })),
+                  ]}
+                />
               </div>
 
               <div className="space-y-2">

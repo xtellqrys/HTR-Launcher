@@ -21,11 +21,21 @@ class ThemeConfigTest {
                   "primaryColor": "#76D8BA",
                   "accentColor": "#92E7CE",
                   "backgroundColor": "#10191A",
+                  "successColor": "#167347",
+                  "dangerColor": "#B42332",
                   "cornerRadius": 14,
                   "gradientStart": "#10191A",
                   "gradientEnd": "#202F30",
                   "fontFamily": "minecraft:uniform",
-                  "blurEnabled": false
+                  "blurEnabled": false,
+                  "reduceMotion": true,
+                  "designTokens": {
+                    "spacing": { "xs": 4 },
+                    "typography": { "sizes": { "body": 14 } },
+                    "radii": { "panel": 16 },
+                    "glass": { "surfaceOpacity": 88, "blurRadius": 12 },
+                    "motion": { "normal": 250 }
+                  }
                 }
                 """);
 
@@ -34,11 +44,20 @@ class ThemeConfigTest {
         assertEquals(0xFF76D8BA, theme.primaryColor());
         assertEquals(0xFF92E7CE, theme.accentColor());
         assertEquals(0xFF10191A, theme.backgroundColor());
+        assertEquals(0xFF167347, theme.successColor());
+        assertEquals(0xFFB42332, theme.dangerColor());
         assertEquals(14, theme.cornerRadius());
         assertEquals(0xFF10191A, theme.gradientStartColor());
         assertEquals(0xFF202F30, theme.gradientEndColor());
         assertEquals("minecraft:uniform", theme.fontFamily());
         assertEquals(false, theme.blurEnabled());
+        assertEquals(true, theme.reduceMotion());
+        assertEquals(4, theme.designTokens().spacing().xs());
+        assertEquals(14, theme.designTokens().typography().sizes().body());
+        assertEquals(16, theme.designTokens().radii().panel());
+        assertEquals(88, theme.designTokens().glass().surfaceOpacity());
+        assertEquals(12, theme.designTokens().glass().blurRadius());
+        assertEquals(250, theme.designTokens().motion().normal());
     }
 
     @Test
@@ -49,7 +68,8 @@ class ThemeConfigTest {
                   "primaryColor": "not-a-color",
                   "accentColor": "#92E7CE",
                   "backgroundColor": "#10191A",
-                  "cornerRadius": 50
+                  "cornerRadius": 50,
+                  "designTokens": { "glass": { "blurRadius": 100 } }
                 }
                 """);
 
@@ -57,6 +77,7 @@ class ThemeConfigTest {
 
         assertEquals(0xFFB69CFF, theme.primaryColor());
         assertEquals(12, theme.cornerRadius());
+        assertEquals(18, theme.designTokens().glass().blurRadius());
     }
 
     @Test
@@ -74,8 +95,10 @@ class ThemeConfigTest {
         ThemeConfig theme = ThemeConfig.load(themeFile, LoggerFactory.getLogger(ThemeConfigTest.class));
 
         assertEquals(0xFF10191A, theme.gradientStartColor());
-        assertEquals("minecraft:default", theme.fontFamily());
+        assertEquals("tansclient:inter", theme.fontFamily());
         assertEquals(true, theme.blurEnabled());
+        assertEquals(false, theme.reduceMotion());
+        assertEquals(18, theme.designTokens().glass().blurRadius());
     }
 
     @Test

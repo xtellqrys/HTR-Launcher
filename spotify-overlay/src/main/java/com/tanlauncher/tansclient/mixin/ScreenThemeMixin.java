@@ -7,6 +7,7 @@ import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule.CursorStyle;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import com.tanlauncher.tansclient.ui.UiScreenTheme;
+import com.tanlauncher.tansclient.ui.InstalledModsScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,15 +26,9 @@ public abstract class ScreenThemeMixin {
             float partialTick,
             CallbackInfo callbackInfo
     ) {
-        UiScreenTheme.applyBackground(graphics);
-    }
-
-    @Inject(method = "renderPanorama", at = @At("TAIL"))
-    private void htr$themePanorama(
-            GuiGraphics graphics,
-            float partialTick,
-            CallbackInfo callbackInfo
-    ) {
+        if (Minecraft.getInstance().screen instanceof InstalledModsScreen) {
+            return;
+        }
         UiScreenTheme.applyBackground(graphics);
     }
 

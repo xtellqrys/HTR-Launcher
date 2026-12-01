@@ -1,11 +1,16 @@
 package com.tanlauncher.tansclient.mixin;
 
 import com.tanlauncher.tansclient.TansClient;
-import com.tanlauncher.tansclient.ui.UiShape;
+import com.tanlauncher.tansclient.ui.ThemedButtonContent;
+import com.tanlauncher.tansclient.ui.InstalledModsScreen;
+import com.tanlauncher.tansclient.ui.HtrOptionsScreen;
+import com.tanlauncher.tansclient.ui.UiPreferencesScreen;
+import com.tanlauncher.tansclient.ui.UiButtonRenderer;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.LockIconButton;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,34 +26,51 @@ public abstract class ButtonThemeMixin {
             float partialTick,
             CallbackInfo callbackInfo
     ) {
-        if (!TansClient.preferences().vanillaUiEnabled().value()) {
+        AbstractButton button = (AbstractButton) (Object) this;
+        if (button instanceof LockIconButton) {
             return;
         }
-
-        AbstractButton button = (AbstractButton) (Object) this;
+        Minecraft client = Minecraft.getInstance();
+        boolean neutralBrowser = client.screen instanceof InstalledModsScreen;
+        boolean htrSettings = client.screen instanceof HtrOptionsScreen
+                || client.screen instanceof UiPreferencesScreen;
+        boolean themed = TansClient.preferences().vanillaUiEnabled().value() || htrSettings;
+        if (!neutralBrowser && !themed && !(button instanceof ThemedButtonContent)) {
+            return;
+        }
         int left = button.getX();
         int top = button.getY();
-        int right = left + button.getWidth();
-        int bottom = top + button.getHeight();
-        boolean hovered = button.isHoveredOrFocused();
-        int fill = !button.active
-                ? 0xC0181B22
-                : hovered ? UiTheme.CARD_HOVER : UiTheme.CARD;
-        int border = hovered ? UiTheme.ACCENT : UiTheme.BORDER;
-        UiShape.rounded(graphics, left, top, right, bottom, border, UiTheme.RADIUS_SMALL);
-        UiShape.rounded(
-                graphics,
-                left + 1,
-                top + 1,
-                right - 1,
-                bottom - 1,
-                fill,
-                Math.max(0, UiTheme.RADIUS_SMALL - 1)
-        );
-        int labelColor = button.active ? UiTheme.TEXT : UiTheme.TEXT_MUTED;
-        graphics.drawCenteredString(Minecraft.getInstance().font,
-                button.getMessage().copy().withStyle(style -> style.withFont(UiTheme.FONT)),
-                left + button.getWidth() / 2, top + (button.getHeight() - 8) / 2, labelColor);
+        if (themed || neutralBrowser) {
+            boolean pressed = button.isHovered()
+                    && client.mouseHandler.isLeftPressed();
+            int fill = neutralBrowser
+                    ? UiButtonRenderer.neutralStateColor(button.active, button.isHoveredOrFocused(), pressed)
+                    : UiButtonRenderer.stateColor(
+                            UiTheme.CARD,
+                            button.active,
+                            button.isHoveredOrFocused(),
+                            pressed
+                    );
+            UiButtonRenderer.draw(
+                    graphics,
+                    left,
+                    top,
+                    button.getWidth(),
+                    button.getHeight(),
+                    fill,
+                    neutralBrowser ? 4 : UiTheme.RADIUS_SMALL
+            );
+        }
+        if (button instanceof ThemedButtonContent content) {
+            content.renderThemedContent(graphics, mouseX, mouseY, partialTick);
+        } else {
+            int labelColor = neutralBrowser
+                    ? (button.active ? 0xFFFFFFFF : 0xFFAAAAAA)
+                    : (button.active ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+            graphics.drawCenteredString(client.font,
+                    neutralBrowser ? button.getMessage() : UiTheme.text(button.getMessage()),
+                    left + button.getWidth() / 2, top + (button.getHeight() - 8) / 2, labelColor);
+        }
         callbackInfo.cancel();
     }
 }

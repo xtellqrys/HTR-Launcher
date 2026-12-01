@@ -135,7 +135,7 @@ export function UpdatePrompt() {
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
       <section
         className="w-full max-w-lg rounded-xl border border-border-strong bg-surface p-6 shadow-elevated animate-in"
         role="dialog"
