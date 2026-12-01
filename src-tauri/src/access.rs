@@ -10,9 +10,9 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager};
 
-const ACCESS_API_BASE_URL: &str = "https://YOUR-WORKER.workers.dev";
+const ACCESS_API_BASE_URL: &str = "https://htr-launcher-access.htrlauncher.workers.dev";
 const MACHINE_ID_SALT: &str = "com.tan.launcher:friendly-access-v1";
-const ACCESS_PUBLIC_KEY_HEX: &str = "REPLACE_WITH_64_HEX_PUBLIC_KEY";
+const ACCESS_PUBLIC_KEY_HEX: &str = "dbeff9602290b621dfcdf7c196a02299300be1a223b20b985dbd2076fa64048c";
 const TOKEN_FILE_NAME: &str = "access-token.json";
 const TEN_DAYS_SECONDS: u64 = 10 * 24 * 60 * 60;
 
