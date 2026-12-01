@@ -1057,3 +1057,136 @@ html.dark {
   scroll-behavior: auto !important;
   transition-duration: 0.01ms !important;
 }
+
+.access-gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 58%),
+    var(--color-bg);
+}
+
+.access-card {
+  width: min(100%, 440px);
+  padding: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--color-surface-elevated) 94%, transparent);
+  box-shadow: var(--shadow-elevated);
+}
+
+.access-mark {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 52%, var(--color-border));
+  border-radius: var(--radius-md);
+  background: var(--color-primary-muted);
+  color: var(--color-primary);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.access-eyebrow {
+  margin: 24px 0 8px;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.access-card h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.65rem;
+  line-height: 1.25;
+}
+
+.access-description {
+  margin: 12px 0 0;
+  color: var(--color-text-muted);
+  line-height: 1.65;
+}
+
+.access-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.access-form label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+}
+
+.access-form input {
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.access-form input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.access-form button {
+  min-height: 44px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.access-form button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.access-error {
+  margin: 18px 0 0;
+  color: var(--color-danger);
+  overflow-wrap: anywhere;
+}
+
+.access-waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-caption);
+}
+
+.access-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: access-spin 0.8s linear infinite;
+}
+
+@keyframes access-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 520px) {
+  .access-gate { padding: 18px; }
+  .access-card { padding: 26px; }
+}

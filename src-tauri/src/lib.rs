@@ -1,3 +1,4 @@
+mod access;
 mod accounts;
 mod curseforge;
 mod downloads;
@@ -110,6 +111,10 @@ fn restore_main_window(app: &tauri::AppHandle) {
     }
 }
 
+fn require_access(app: &tauri::AppHandle) -> Result<(), String> {
+    access::require_access(app)
+}
+
 async fn run_blocking<T: Send + 'static>(
     task: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
@@ -119,27 +124,56 @@ async fn run_blocking<T: Send + 'static>(
 }
 
 #[tauri::command]
-async fn fetch_version_manifest() -> Result<manifest::VersionManifest, String> {
+fn get_machine_id() -> Result<String, String> {
+    access::machine_id()
+}
+
+#[tauri::command]
+async fn check_access(app: tauri::AppHandle) -> Result<access::AccessResponse, String> {
+    run_blocking(move || access::check_access(&app)).await?
+}
+
+#[tauri::command]
+async fn request_access(
+    name: String,
+    app: tauri::AppHandle,
+) -> Result<access::AccessResponse, String> {
+    run_blocking(move || access::request_access(&app, name)).await?
+}
+
+#[tauri::command]
+async fn fetch_version_manifest(
+    app: tauri::AppHandle,
+) -> Result<manifest::VersionManifest, String> {
+    require_access(&app)?;
     run_blocking(manifest::fetch_manifest).await?
 }
 
 #[tauri::command]
-async fn authenticate_microsoft() -> Result<Account, String> {
+async fn authenticate_microsoft(app: tauri::AppHandle) -> Result<Account, String> {
+    require_access(&app)?;
     run_blocking(accounts::authenticate_microsoft).await?
 }
 
 #[tauri::command]
-fn authenticate_mojang(_username: String, _password: String) -> Result<Account, String> {
+fn authenticate_mojang(
+    _username: String,
+    _password: String,
+    app: tauri::AppHandle,
+) -> Result<Account, String> {
+    require_access(&app)?;
     Err("Mojang password authentication is retired. Migrate your Mojang account to a Microsoft account, then sign in with Microsoft.".into())
 }
 
 #[tauri::command]
-fn authenticate_offline(username: String) -> Result<Account, String> {
+fn authenticate_offline(username: String, app: tauri::AppHandle) -> Result<Account, String> {
+    require_access(&app)?;
     accounts::offline_account(username)
 }
 
 #[tauri::command]
-async fn refresh_account(account: Account) -> Result<Account, String> {
+async fn refresh_account(account: Account, app: tauri::AppHandle) -> Result<Account, String> {
+    require_access(&app)?;
     run_blocking(move || accounts::refresh_account(account)).await?
 }
 
@@ -148,7 +182,9 @@ async fn upload_minecraft_skin(
     access_token: String,
     file_path: String,
     variant: String,
+    app: tauri::AppHandle,
 ) -> Result<(), String> {
+    require_access(&app)?;
     run_blocking(move || skins::upload_skin(access_token, file_path, variant)).await?
 }
 
@@ -166,6 +202,7 @@ async fn launch_game(
     app: tauri::AppHandle,
     state: tauri::State<'_, LauncherState>,
 ) -> Result<game::LaunchResult, String> {
+    require_access(&app)?;
     let children = Arc::clone(&state.children);
     let launch_cancelled = Arc::clone(&state.launch_cancelled);
     let shutting_down = Arc::clone(&state.shutting_down);
@@ -213,7 +250,11 @@ async fn launch_game(
 }
 
 #[tauri::command]
-fn is_game_running(state: tauri::State<'_, LauncherState>) -> Result<bool, String> {
+fn is_game_running(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, LauncherState>,
+) -> Result<bool, String> {
+    require_access(&app)?;
     let mut children = state
         .children
         .lock()
@@ -240,12 +281,18 @@ fn is_game_running(state: tauri::State<'_, LauncherState>) -> Result<bool, Strin
 }
 
 #[tauri::command]
-fn cancel_launch(state: tauri::State<'_, LauncherState>) {
+fn cancel_launch(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, LauncherState>,
+) -> Result<(), String> {
+    require_access(&app)?;
     state.launch_cancelled.store(true, Ordering::SeqCst);
+    Ok(())
 }
 
 #[tauri::command]
-async fn open_versions_folder(game_dir: String) -> Result<(), String> {
+async fn open_versions_folder(game_dir: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
     run_blocking(move || {
         let versions_dir = std::path::PathBuf::from(game_dir).join("versions");
         paths::ensure_directory(&versions_dir)?;
@@ -257,44 +304,67 @@ async fn open_versions_folder(game_dir: String) -> Result<(), String> {
 
 // [ADDED] Prepare a selected Minecraft version without spawning the game process.
 #[tauri::command]
-async fn prepare_minecraft_version(version_id: String, game_dir: String) -> Result<bool, String> {
+async fn prepare_minecraft_version(
+    version_id: String,
+    game_dir: String,
+    app: tauri::AppHandle,
+) -> Result<bool, String> {
+    require_access(&app)?;
     run_blocking(move || game::prepare(&version_id, &game_dir)).await?
 }
 
 #[tauri::command]
-async fn list_local_versions(game_dir: String) -> Result<Vec<String>, String> {
+async fn list_local_versions(
+    game_dir: String,
+    app: tauri::AppHandle,
+) -> Result<Vec<String>, String> {
+    require_access(&app)?;
     run_blocking(move || game::list_local_versions(&game_dir)).await?
 }
 
 #[tauri::command]
-async fn detect_java() -> Result<Vec<String>, String> {
+async fn detect_java(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    require_access(&app)?;
     run_blocking(java::detect_java).await?
 }
 
 #[tauri::command]
-async fn get_system_info() -> Result<system_info::SystemInfo, String> {
+async fn get_system_info(app: tauri::AppHandle) -> Result<system_info::SystemInfo, String> {
+    require_access(&app)?;
     run_blocking(system_info::detect).await?
 }
 
 #[tauri::command]
-async fn validate_texture_pack(path: String) -> Result<texture::TexturePackInfo, String> {
+async fn validate_texture_pack(
+    path: String,
+    app: tauri::AppHandle,
+) -> Result<texture::TexturePackInfo, String> {
+    require_access(&app)?;
     run_blocking(move || texture::validate(&path)).await?
 }
 
 #[tauri::command]
-async fn copy_texture_pack(source_path: String, game_dir: String) -> Result<String, String> {
+async fn copy_texture_pack(
+    source_path: String,
+    game_dir: String,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
+    require_access(&app)?;
     run_blocking(move || texture::copy_to_game(&source_path, &game_dir)).await?
 }
 
 #[tauri::command]
-async fn get_minecraft_directory() -> Result<String, String> {
+async fn get_minecraft_directory(app: tauri::AppHandle) -> Result<String, String> {
+    require_access(&app)?;
     run_blocking(|| paths::minecraft_directory().map(|p| p.to_string_lossy().into_owned())).await?
 }
 
 #[tauri::command]
 async fn list_resource_packs(
     game_dir: String,
+    app: tauri::AppHandle,
 ) -> Result<Vec<resource_packs::ResourcePackInfo>, String> {
+    require_access(&app)?;
     run_blocking(move || resource_packs::list(&game_dir)).await?
 }
 
@@ -303,7 +373,9 @@ async fn set_resource_pack_enabled(
     game_dir: String,
     filename: String,
     enabled: bool,
+    app: tauri::AppHandle,
 ) -> Result<(), String> {
+    require_access(&app)?;
     run_blocking(move || resource_packs::set_enabled(&game_dir, &filename, enabled)).await?
 }
 
@@ -314,7 +386,9 @@ async fn install_mod_from_url(
     filename: String,
     expected_sha1: Option<String>,
     expected_sha512: Option<String>,
+    app: tauri::AppHandle,
 ) -> Result<String, String> {
+    require_access(&app)?;
     run_blocking(move || {
         downloads::install_mod(
             &game_dir,
@@ -332,18 +406,25 @@ async fn install_mod_from_url(
 async fn install_local_mods(
     game_dir: String,
     source_paths: Vec<String>,
+    app: tauri::AppHandle,
 ) -> Result<Vec<String>, String> {
+    require_access(&app)?;
     run_blocking(move || downloads::install_local_mods(&game_dir, &source_paths)).await?
 }
 
 // [ADDED] Enumerate installed mods in the native layer so user-selected paths stay outside frontend FS access.
 #[tauri::command]
-async fn list_installed_mods(game_dir: String) -> Result<Vec<downloads::InstalledMod>, String> {
+async fn list_installed_mods(
+    game_dir: String,
+    app: tauri::AppHandle,
+) -> Result<Vec<downloads::InstalledMod>, String> {
+    require_access(&app)?;
     run_blocking(move || downloads::list_installed_mods(&game_dir)).await?
 }
 
 #[tauri::command]
-async fn open_mods_folder(game_dir: String) -> Result<(), String> {
+async fn open_mods_folder(game_dir: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
     run_blocking(move || {
         let mods_dir = downloads::ensure_mod_directory(&game_dir)?;
         open::that(&mods_dir).map_err(|error| format!("Could not open Mods folder: {error}"))
@@ -352,17 +433,33 @@ async fn open_mods_folder(game_dir: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn set_mod_enabled(game_dir: String, filename: String, enabled: bool) -> Result<(), String> {
+async fn set_mod_enabled(
+    game_dir: String,
+    filename: String,
+    enabled: bool,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    require_access(&app)?;
     run_blocking(move || downloads::set_mod_enabled(&game_dir, &filename, enabled)).await?
 }
 
 #[tauri::command]
-async fn uninstall_mod(game_dir: String, filename: String) -> Result<(), String> {
+async fn uninstall_mod(
+    game_dir: String,
+    filename: String,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    require_access(&app)?;
     run_blocking(move || downloads::uninstall_mod(&game_dir, &filename)).await?
 }
 
 #[tauri::command]
-async fn download_texture_pack_from_url(game_dir: String, url: String) -> Result<String, String> {
+async fn download_texture_pack_from_url(
+    game_dir: String,
+    url: String,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
+    require_access(&app)?;
     run_blocking(move || downloads::download_texture_pack(&game_dir, &url)).await?
 }
 
@@ -371,7 +468,9 @@ async fn install_fabric_loader(
     game_dir: String,
     mc_version: String,
     loader_version: String,
+    app: tauri::AppHandle,
 ) -> Result<String, String> {
+    require_access(&app)?;
     run_blocking(move || fabric::install(&game_dir, &mc_version, &loader_version)).await?
 }
 
@@ -381,7 +480,9 @@ async fn search_curseforge(
     mc_version: String,
     mod_loader: String,
     sort_by_downloads: bool,
+    app: tauri::AppHandle,
 ) -> Result<Vec<curseforge::CurseForgeMod>, String> {
+    require_access(&app)?;
     run_blocking(move || curseforge::search(&query, &mc_version, &mod_loader, sort_by_downloads))
         .await?
 }
@@ -389,7 +490,9 @@ async fn search_curseforge(
 #[tauri::command]
 async fn curseforge_get_mod_details(
     mod_id: u64,
+    app: tauri::AppHandle,
 ) -> Result<curseforge::CurseForgeModDetails, String> {
+    require_access(&app)?;
     run_blocking(move || curseforge::get_mod_details(mod_id)).await?
 }
 
@@ -398,7 +501,9 @@ async fn curseforge_get_mod_files(
     mod_id: u64,
     mc_version: String,
     mod_loader: String,
+    app: tauri::AppHandle,
 ) -> Result<Vec<curseforge::CurseForgeFile>, String> {
+    require_access(&app)?;
     run_blocking(move || curseforge::get_mod_files(mod_id, &mc_version, &mod_loader)).await?
 }
 
@@ -406,24 +511,39 @@ async fn curseforge_get_mod_files(
 async fn media_get_game_bridge(
     game_dir: String,
     version_id: String,
+    app: tauri::AppHandle,
     state: tauri::State<'_, LauncherState>,
 ) -> Result<media::MediaBridgeConfig, String> {
+    require_access(&app)?;
     let bridge = Arc::clone(&state.media_bridge);
     run_blocking(move || media::get_or_start_bridge(&bridge, &game_dir, &version_id)).await?
 }
 
 #[tauri::command]
-async fn media_get_state(artwork_key: String) -> Result<media::MediaState, String> {
+async fn media_get_state(
+    artwork_key: String,
+    app: tauri::AppHandle,
+) -> Result<media::MediaState, String> {
+    require_access(&app)?;
     run_blocking(move || media::get_state(&artwork_key)).await?
 }
 
 #[tauri::command]
-async fn media_select_source(source_id: String) -> Result<media::MediaState, String> {
+async fn media_select_source(
+    source_id: String,
+    app: tauri::AppHandle,
+) -> Result<media::MediaState, String> {
+    require_access(&app)?;
     run_blocking(move || media::select_source(&source_id)).await?
 }
 
 #[tauri::command]
-async fn media_send_command(action: String, position_ms: Option<u64>) -> Result<(), String> {
+async fn media_send_command(
+    action: String,
+    position_ms: Option<u64>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    require_access(&app)?;
     run_blocking(move || media::command(&action, position_ms)).await?
 }
 
@@ -472,6 +592,9 @@ pub fn run() {
         })
         .manage(LauncherState::default())
         .invoke_handler(tauri::generate_handler![
+            get_machine_id,
+            request_access,
+            check_access,
             fetch_version_manifest,
             authenticate_microsoft,
             authenticate_mojang,

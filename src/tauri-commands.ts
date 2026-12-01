@@ -11,6 +11,23 @@ import type {
 } from './types/index';
 import type { HtrThemeConfig } from './lib/themes';
 
+export interface AccessResponse {
+  status: string;
+  authorized: boolean;
+}
+
+export async function getMachineId(): Promise<string> {
+  return invokeNative('get_machine_id');
+}
+
+export async function requestAccess(name: string): Promise<AccessResponse> {
+  return invokeNative('request_access', { name });
+}
+
+export async function checkAccess(): Promise<AccessResponse> {
+  return invokeNative('check_access');
+}
+
 export async function fetchVersionManifest(): Promise<{ latest: { release: string; snapshot: string }; versions: GameVersion[] }> {
   return invokeNative('fetch_version_manifest');
 }

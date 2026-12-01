@@ -14,6 +14,12 @@ dist-ssr
 .env
 .env.*
 !.env.example
+.dev.vars
+*.pem
+*.pk8
+*.private
+access-server/private-key*
+access-server/.wrangler/
 
 # Build output
 **/target/

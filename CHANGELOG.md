@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.17
+
+### Friends-only access
+- Added a Cloudflare Workers and D1 approval service with a password-protected device admin page.
+- Added Windows MachineGuid-based device IDs and Ed25519-signed 10-day access tokens, verified and stored by the Rust backend.
+- Added a first-launch access request screen, approval polling, offline token use, and background revocation checks.
+- Protected all launcher Tauri commands until the device has a valid approved token.
+
 ## 1.0.16
 
 ### Minecraft UI
