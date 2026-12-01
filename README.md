@@ -76,8 +76,8 @@ After setting the database ID, public key, and Worker URL above, run these from 
 
 ```powershell
 npm install
-npm run tauri build -- --bundles msi --config '{"bundle":{"createUpdaterArtifacts":false}}'
-npm run tauri build -- --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+npm run tauri build -- --bundles msi --config src-tauri/tauri.installer.conf.json
+npm run tauri build -- --bundles nsis --config src-tauri/tauri.installer.conf.json
 ```
 
 The installers are created under:
@@ -85,7 +85,7 @@ The installers are created under:
 - `src-tauri/target/release/bundle/msi/HTR Launcher_1.0.17_x64_en-US.msi`
 - `src-tauri/target/release/bundle/nsis/HTR Launcher_1.0.17_x64-setup.exe`
 
-These commands override only updater-artifact generation so installer builds do not need the separate Tauri updater private key. If you also want signed updater artifacts, remove the `--config` override and set `TAURI_SIGNING_PRIVATE_KEY` (and its password if applicable) in your local PowerShell session. Never commit that signing key.
+The installer override disables only updater-artifact generation, so these commands do not need the separate Tauri updater private key. If you also want signed updater artifacts, omit `--config src-tauri/tauri.installer.conf.json` and set `TAURI_SIGNING_PRIVATE_KEY` (and its password if applicable) in your local PowerShell session. Never commit that signing key.
 
 ## Architecture Overview
 
