@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.26
+
+### Minecraft UI
+- Improved menu scaling across GUI scales and screen resolutions.
+- Added Unicode font fallbacks to reduce missing glyphs and tightened module-menu text to card widths.
+- Increased visibility of the animated theme gradient on Options screens.
+
+### Launcher
+- Restrict game-version choices to supported Fabric releases for Minecraft 1.21.11 and 26.2.
+- Added the animated `.gg/htrdx` sidebar wordmark.
+
 ## 1.0.18
 
 ### Friends-only access

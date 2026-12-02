@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.config.ClientPreferencesTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-02T17:16:22.678Z" hostname="TRISTAN" time="0.006">
+<testsuite name="com.tanlauncher.tansclient.config.ClientPreferencesTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:09.574Z" hostname="TRISTAN" time="0.007">
   <properties/>
-  <testcase name="enablesLauncherThemeAndAnimatedMenuBackgroundByDefault()" classname="com.tanlauncher.tansclient.config.ClientPreferencesTest" time="0.005"/>
+  <testcase name="enablesLauncherThemeAndAnimatedMenuBackgroundByDefault()" classname="com.tanlauncher.tansclient.config.ClientPreferencesTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

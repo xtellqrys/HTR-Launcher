@@ -10,10 +10,6 @@
     {
       "type": "reference",
       "id": "minecraft:default"
-    },
-    {
-      "type": "reference",
-      "id": "minecraft:uniform"
     }
   ]
 }

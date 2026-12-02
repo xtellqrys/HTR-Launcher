@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.ui.UiFontResourceTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-02T17:16:23.328Z" hostname="TRISTAN" time="0.038">
+<testsuite name="com.tanlauncher.tansclient.ui.UiFontResourceTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:10.452Z" hostname="TRISTAN" time="0.077">
   <properties/>
-  <testcase name="buttonFontUsesPackagedRobotoMediumAtTheConfiguredSize()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.025"/>
-  <testcase name="frakturLogoFontUsesPackagedUnifrakturAndFallback()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.005"/>
+  <testcase name="buttonFontUsesPackagedRobotoMediumAtTheConfiguredSize()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.064"/>
+  <testcase name="frakturLogoFontUsesPackagedUnifrakturAndFallback()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.004"/>
+  <testcase name="interDefinitionUsesPackagedFontAndVanillaFallback()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.002"/>
   <testcase name="displayFontUsesHighResolutionPackagedInter()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.001"/>
-  <testcase name="packagedInterContainsCommonLauncherGlyphs()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.004"/>
-  <testcase name="interDefinitionUsesPackagedFontAndUnicodeFallbacks()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.001"/>
+  <testcase name="packagedInterContainsCommonLauncherGlyphs()" classname="com.tanlauncher.tansclient.ui.UiFontResourceTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
