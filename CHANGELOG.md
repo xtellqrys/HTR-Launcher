@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.27
+
+### Minecraft font packaging
+- Rebuilt the embedded Minecraft clients with bundled Unicode font fallbacks so supported text no longer depends on custom font coverage alone.
+- Added checks that the packaged client JARs include the Unicode fallback providers.
+
 ## 1.0.26
 
 ### Minecraft UI

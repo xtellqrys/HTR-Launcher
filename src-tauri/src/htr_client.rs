@@ -9,10 +9,10 @@ use std::{
 
 pub const TAN_CLIENT_FILE_NAME: &str = "tansclient-0.1.0+mc1.21.11.jar";
 pub const TAN_CLIENT_26_2_FILE_NAME: &str = "tansclient-0.1.0+mc26.2.jar";
-const TAN_CLIENT_SHA1: &str = "7c44850dceee8836d48fdea1220c42fec0ddf461";
-const TAN_CLIENT_26_2_SHA1: &str = "99c7c62bc80d6da8d5116fb1d338ff80c118804d";
-const TAN_CLIENT_SIZE: u64 = 1_380_479;
-const TAN_CLIENT_26_2_SIZE: u64 = 1_382_746;
+const TAN_CLIENT_SHA1: &str = "ce6864dd9925018f526296a54da1b8c458564a57";
+const TAN_CLIENT_26_2_SHA1: &str = "c320cc373c2fc6fbda7733904bddd499941bc7d5";
+const TAN_CLIENT_SIZE: u64 = 1_912_832;
+const TAN_CLIENT_26_2_SIZE: u64 = 1_915_137;
 const LEGACY_OVERLAY_FILE_NAME: &str = "tans-spotify-overlay-1.0.0.jar";
 const TAN_CLIENT_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc1.21.11.jar");
 const TAN_CLIENT_26_2_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc26.2.jar");
@@ -403,7 +403,7 @@ mod tests {
     use sha1::{Digest, Sha1};
     use std::{
         fs,
-        io::Write,
+        io::{Read, Write},
         path::PathBuf,
         time::{SystemTime, UNIX_EPOCH},
     };
@@ -421,6 +421,29 @@ mod tests {
             TAN_CLIENT_26_2_SHA1
         );
     }
+
+    #[test]
+    fn embedded_client_fonts_include_unicode_fallbacks() {
+        for jar in [TAN_CLIENT_JAR, TAN_CLIENT_26_2_JAR] {
+            let mut archive =
+                zip::ZipArchive::new(std::io::Cursor::new(jar)).expect("open embedded client jar");
+            for path in [
+                "assets/tansclient/font/inter.json",
+                "assets/tansclient/font/inter-display.json",
+                "assets/tansclient/font/button.json",
+            ] {
+                let mut font = archive.by_name(path).expect("find embedded font");
+                let mut definition = String::new();
+                font.read_to_string(&mut definition)
+                    .expect("read embedded font");
+                assert!(
+                    definition.contains("\"id\": \"minecraft:uniform\""),
+                    "{path} must include Minecraft's Unicode font fallback"
+                );
+            }
+        }
+    }
+
     use zip::{write::SimpleFileOptions, ZipWriter};
 
     fn test_theme() -> HtrThemeConfig {
