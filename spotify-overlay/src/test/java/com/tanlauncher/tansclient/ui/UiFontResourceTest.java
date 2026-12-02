@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UiFontResourceTest {
     @Test
-    void interDefinitionUsesPackagedFontAndVanillaFallback() throws Exception {
+    void interDefinitionUsesPackagedFontAndUnicodeFallbacks() throws Exception {
         try (InputStream stream = UiFontResourceTest.class.getResourceAsStream(
                 "/assets/tansclient/font/inter.json")) {
             JsonObject definition = JsonParser.parseReader(
@@ -26,6 +26,8 @@ class UiFontResourceTest {
                     providers.get(0).getAsJsonObject().get("file").getAsString());
             assertEquals("minecraft:default",
                     providers.get(1).getAsJsonObject().get("id").getAsString());
+            assertEquals("minecraft:uniform",
+                    providers.get(2).getAsJsonObject().get("id").getAsString());
         }
     }
 
@@ -42,6 +44,8 @@ class UiFontResourceTest {
             assertEquals(40.0, providers.get(0).getAsJsonObject().get("size").getAsDouble());
             assertEquals("minecraft:default",
                     providers.get(1).getAsJsonObject().get("id").getAsString());
+            assertEquals("minecraft:uniform",
+                    providers.get(2).getAsJsonObject().get("id").getAsString());
         }
     }
 
@@ -63,6 +67,8 @@ class UiFontResourceTest {
             assertEquals("reference", providers.get(1).getAsJsonObject().get("type").getAsString());
             assertEquals("minecraft:default",
                     providers.get(1).getAsJsonObject().get("id").getAsString());
+            assertEquals("minecraft:uniform",
+                    providers.get(2).getAsJsonObject().get("id").getAsString());
         }
         try (InputStream stream = UiFontResourceTest.class.getResourceAsStream(
                 "/assets/tansclient/font/roboto-medium.ttf")) {

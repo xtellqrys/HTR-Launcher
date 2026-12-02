@@ -3,6 +3,15 @@ export const HTR_CLIENT_VERSIONS = [
   { minecraftVersion: '26.2', loaderVersion: '0.20.1', javaVersion: 25 },
 ] as const;
 
+export function getHtrFabricProfileId(minecraftVersion: string): string | undefined {
+  const supportedVersion = HTR_CLIENT_VERSIONS.find(
+    (version) => version.minecraftVersion === minecraftVersion,
+  );
+  return supportedVersion
+    ? `fabric-loader-${supportedVersion.loaderVersion}-${supportedVersion.minecraftVersion}`
+    : undefined;
+}
+
 export function getMinecraftVersion(versionId: string): string {
   const prefix = 'fabric-loader-';
   if (!versionId.startsWith(prefix)) return versionId;

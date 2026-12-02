@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { Play, SquareUser, Settings, Image, Info, ChevronLeft, ChevronRight, Puzzle, Shirt, Newspaper, Compass } from 'lucide-react';
+import { TypingWordmark } from './TypingWordmark';
 import appPackage from '../../package.json';
 import type { TabId } from '../types';
 
@@ -23,8 +24,11 @@ const utilityTabs: Array<{ id: TabId; label: string; icon: typeof Play }> = [
 const COLLAPSE_BREAKPOINT = 900;
 
 export function Sidebar() {
-  const { activeTab, setActiveTab, isSidebarCollapsed, toggleSidebar } = useAppStore();
+  const { activeTab, setActiveTab, isSidebarCollapsed, toggleSidebar, settings } = useAppStore();
   const [isNarrow, setIsNarrow] = useState(() => window.innerWidth <= COLLAPSE_BREAKPOINT);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
 
   useEffect(() => {
     const onResize = () => {
@@ -34,6 +38,14 @@ export function Sidebar() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onPreferenceChange = (event: MediaQueryListEvent) => setPrefersReducedMotion(event.matches);
+    mediaQuery.addEventListener('change', onPreferenceChange);
+    return () => mediaQuery.removeEventListener('change', onPreferenceChange);
+  }, []);
+
   const collapsed = isSidebarCollapsed || isNarrow;
 
   const renderTab = ({ id, label, icon: Icon }: { id: TabId; label: string; icon: typeof Play }) => {
@@ -67,10 +79,13 @@ export function Sidebar() {
         collapsed ? 'justify-center gap-1 px-1' : 'justify-between px-4'
       }`}>
         {!collapsed && (
-          <span className="min-w-0">
-            <span className="sidebar-brand-wordmark block truncate">.gg/htrdx</span>
+        <div className="min-w-0">
+          <TypingWordmark
+            className="sidebar-brand-wordmark block truncate"
+            reducedMotion={settings.reduceMotion || prefersReducedMotion}
+          />
             <span className="sidebar-brand-subtitle block">MINECRAFT LAUNCHER</span>
-          </span>
+        </div>
         )}
         <button
           onClick={toggleSidebar}

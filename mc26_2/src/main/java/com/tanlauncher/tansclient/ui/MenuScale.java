@@ -6,23 +6,26 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
 final class MenuScale {
-    private static final float FIT_SCALE_X = 0.84f;
-    private static final float FIT_SCALE_Y = 0.88f;
     private static final float MAX_PANEL_WIDTH = 1180.0f;
     private static final float MAX_PANEL_HEIGHT = 820.0f;
 
     private MenuScale() {}
 
     static float valueX() {
-        return TansClient.preferences().menuScale().value().floatValue()
-                * Math.min(FIT_SCALE_X, MAX_PANEL_WIDTH
-                / Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledWidth()));
+        return value();
     }
 
     static float valueY() {
+        return value();
+    }
+
+    private static float value() {
+        int width = Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledWidth());
+        int height = Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledHeight());
+        float widthScale = Math.min(1.0f, MAX_PANEL_WIDTH / width);
+        float heightScale = Math.min(1.0f, MAX_PANEL_HEIGHT / height);
         return TansClient.preferences().menuScale().value().floatValue()
-                * Math.min(FIT_SCALE_Y, MAX_PANEL_HEIGHT
-                / Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledHeight()));
+                * Math.min(widthScale, heightScale);
     }
 
     static void push(GuiGraphicsExtractor graphics, int width, int height) {

@@ -734,14 +734,7 @@ public final class ModuleOptionsScreen extends Screen {
     }
 
     private String trimToWidth(String value, int maximumWidth) {
-        if (this.font.width(value) <= maximumWidth) {
-            return value;
-        }
-        String shortened = value;
-        while (!shortened.isEmpty() && this.font.width(shortened + "...") > maximumWidth) {
-            shortened = shortened.substring(0, shortened.length() - 1);
-        }
-        return shortened + "...";
+        return UiText.clamp(this.font, value, maximumWidth);
     }
 
     private static String trim(String value, int maxLength) {

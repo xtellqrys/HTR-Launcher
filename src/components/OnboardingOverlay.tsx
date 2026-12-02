@@ -4,18 +4,28 @@ import { MinecraftSkinHead } from './MinecraftSkinHead';
 import { useAppStore } from '../stores/appStore';
 import { useAccountStore } from '../stores/appStore';
 import { useVersionStore } from '../stores/appStore';
+import { useProfileStore } from '../stores/appStore';
 import { useTexturePackStore } from '../stores/appStore';
 import { useMusicStore } from '../stores/appStore';
 import { Play, UserPlus, ArrowRight, ArrowLeft, Check, Loader2, FolderOpen, Music, Image, Settings, CheckCircle, ChevronDown, Search } from 'lucide-react';
-import { authenticateMicrosoft, authenticateOffline, validateTexturePack, selectDirectory, selectFile } from '../tauri-commands';
+import {
+  authenticateMicrosoft,
+  authenticateOffline,
+  validateTexturePack,
+  selectDirectory,
+  selectFile,
+  getMinecraftDirectory,
+} from '../tauri-commands';
 import { themeOptions } from '../lib/themes';
+import { getSupportedHtrVersion, HTR_CLIENT_VERSIONS } from '../lib/htrVersions';
+import { ensureHtrFabricProfile } from '../lib/htrClientSetup';
 import { AnchoredPopover } from './AnchoredPopover';
 
 const steps = [
   { id: 'welcome', title: 'Welcome', description: 'Let\'s set up .gg/htrdx for the best experience', icon: Play },
   // [CHANGED] Mojang's legacy password login is retired; Microsoft is the supported online sign-in.
   { id: 'account', title: 'Account', description: 'Sign in with Microsoft or create a local offline profile', icon: UserPlus },
-  { id: 'version', title: 'Version', description: 'Choose your Minecraft version to play', icon: Settings },
+  { id: 'version', title: 'Version', description: 'Choose a supported Fabric profile', icon: Settings },
   { id: 'texturePack', title: 'Texture Pack', description: 'Add your custom texture pack (optional)', icon: Image },
   { id: 'music', title: 'Background Music', description: 'Set up background music for the launcher', icon: Music },
   { id: 'theme', title: 'Theme', description: 'Choose the launcher appearance', icon: Settings },
@@ -25,7 +35,8 @@ const steps = [
 export function OnboardingOverlay() {
   const { onboarding, settings, updateSettings, setOnboardingStep, completeOnboarding, addLog } = useAppStore();
   const { addAccount, accounts, activeAccountId, setActiveAccount } = useAccountStore();
-  const { fetchVersions, versions, manifest, selectedVersionId, setSelectedVersion, isLoading: versionsLoading, error: versionsError } = useVersionStore();
+  const { selectedVersionId, setSelectedVersion } = useVersionStore();
+  const { profiles, activeProfileId, updateProfile } = useProfileStore();
   const { addPack, packs } = useTexturePackStore();
   const { addTrack, tracks, setCurrentTrack, resetCurrentTrack, currentTrackId } = useMusicStore();
 
@@ -39,6 +50,7 @@ export function OnboardingOverlay() {
   const [texturePackValid, setTexturePackValid] = useState(false);
   const [isVersionPickerOpen, setIsVersionPickerOpen] = useState(false);
   const [versionSearch, setVersionSearch] = useState('');
+  const [settingUpVersion, setSettingUpVersion] = useState<string | null>(null);
   const versionPickerRef = useRef<HTMLButtonElement>(null);
 
   const currentStep = steps[currentStepIndex];
@@ -46,19 +58,14 @@ export function OnboardingOverlay() {
   const currentMusicTrack = tracks.find((track) => track.id === currentTrackId);
   const selectedMusicPath = currentMusicTrack && !currentMusicTrack.isDefault ? currentMusicTrack.path : '';
   const hasActiveAccount = !!activeAccountId && accounts.some((account) => account.id === activeAccountId);
-  const filteredVersions = versions.filter((version) =>
-    version.type === 'release' && version.id.toLowerCase().includes(versionSearch.trim().toLowerCase())
+  const filteredVersions = HTR_CLIENT_VERSIONS.filter((version) =>
+    `fabric ${version.minecraftVersion}`.includes(versionSearch.trim().toLowerCase())
   );
   const canAdvance = currentStep.id === 'account'
     ? hasActiveAccount && !isAuthenticating
     : currentStep.id === 'version'
-      ? !!selectedVersionId && versions.some((version) => version.id === selectedVersionId)
+      ? settingUpVersion === null && !!selectedVersionId && !!getSupportedHtrVersion(selectedVersionId)
       : true;
-
-  // [FIXED] Load the Mojang version list before the onboarding version selector is opened.
-  useEffect(() => {
-    if (!versions.length && !versionsLoading && !versionsError) void fetchVersions();
-  }, [versions.length, versionsLoading, versionsError, fetchVersions]);
 
   useEffect(() => {
     const stepIndex = steps.findIndex(s => s.id === onboarding.step);
@@ -78,10 +85,6 @@ export function OnboardingOverlay() {
         setActiveAccount(accounts[0].id);
       }
 
-      if (!selectedVersionId && manifest) {
-        setSelectedVersion(manifest.latest.release);
-      }
-
       addLog({ level: 'info', message: 'Onboarding completed successfully' });
       completeOnboarding();
     } catch (error) {
@@ -89,7 +92,36 @@ export function OnboardingOverlay() {
     } finally {
       setIsProcessing(false);
     }
-  }, [accounts, addLog, completeOnboarding, manifest, selectedVersionId, setActiveAccount, setSelectedVersion]);
+  }, [accounts, addLog, completeOnboarding, setActiveAccount]);
+
+  const handleSelectFabricVersion = async (minecraftVersion: string) => {
+    if (settingUpVersion !== null) return;
+    setSettingUpVersion(minecraftVersion);
+    setErrors((current) => ({ ...current, version: '' }));
+    try {
+      const activeProfile = profiles.find((profile) => profile.id === activeProfileId);
+      const baseDirectory = activeProfile?.gameDir
+        || settings.game.gameDirectory
+        || await getMinecraftDirectory();
+      const fabricProfile = await ensureHtrFabricProfile(baseDirectory, minecraftVersion);
+      setSelectedVersion(fabricProfile.versionId);
+      if (activeProfile) {
+        updateProfile(activeProfile.id, { versionId: fabricProfile.versionId });
+      }
+      setIsVersionPickerOpen(false);
+      setVersionSearch('');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setErrors((current) => ({ ...current, version: message }));
+      addLog({
+        level: 'error',
+        message: `Could not prepare Fabric for onboarding Minecraft ${minecraftVersion}`,
+        context: { error: message },
+      });
+    } finally {
+      setSettingUpVersion(null);
+    }
+  };
 
   const handleNext = useCallback(async () => {
     if (!canAdvance || isProcessing) return;
@@ -323,26 +355,30 @@ export function OnboardingOverlay() {
       case 'version':
         return (
           <div className="space-y-6">
-            {/* [FIX] Step 3 uses an interactive searchable release picker with retryable manifest errors. */}
             <div className="space-y-3">
-              <label className="label">Minecraft Version</label>
+              <label className="label">Fabric Loader Version</label>
               <div className="relative">
                 <button
                   type="button"
                   ref={versionPickerRef}
                   onClick={() => setIsVersionPickerOpen((open) => !open)}
+                  disabled={settingUpVersion !== null}
                   aria-haspopup="listbox"
                   aria-expanded={isVersionPickerOpen}
                   aria-controls="onboarding-version-popover"
                   className="input flex w-full items-center justify-between text-left"
                 >
-                  <span>{selectedVersionId || 'Select a version...'}</span>
+                  <span>
+                    {selectedVersionId && getSupportedHtrVersion(selectedVersionId)
+                      ? `Minecraft ${getSupportedHtrVersion(selectedVersionId)?.minecraftVersion} · Fabric Loader`
+                      : 'Select a Fabric profile...'}
+                  </span>
                   <ChevronDown className={`h-4 w-4 transition-transform ${isVersionPickerOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 <AnchoredPopover
                   id="onboarding-version-popover"
-                  label="Choose a Minecraft release"
+                  label="Choose a supported Fabric profile"
                   anchor={versionPickerRef.current}
                   open={isVersionPickerOpen}
                   onClose={() => setIsVersionPickerOpen(false)}
@@ -355,60 +391,56 @@ export function OnboardingOverlay() {
                         type="search"
                         value={versionSearch}
                         onChange={(event) => setVersionSearch(event.target.value)}
-                        placeholder="Search releases (e.g. 1.21.11)"
-                        aria-label="Search Minecraft releases"
+                        placeholder="Search 1.21.11 or 26.2"
+                        aria-label="Search supported Minecraft releases"
                         className="input pl-9"
                       />
                     </div>
-
-                    {versionsLoading && (
-                      <div className="flex items-center gap-2 py-4 text-small text-text-muted" role="status">
-                        <Loader2 className="h-4 w-4 animate-spin" /> Loading Mojang versions...
-                      </div>
+                    {errors.version && (
+                      <p className="mt-2 text-caption text-danger" role="alert">{errors.version}</p>
                     )}
-                    {versionsError && (
-                      <div className="mt-3 rounded-lg border border-danger/30 bg-danger/10 p-3" role="alert">
-                        <p className="text-caption text-danger">{versionsError}</p>
-                        <button type="button" onClick={() => void fetchVersions()} className="btn-secondary mt-2 text-small">
-                          Retry
-                        </button>
-                      </div>
-                    )}
-                    {!versionsLoading && !versionsError && (
-                      <div id="onboarding-version-list" role="listbox" aria-label="Minecraft releases" className="mt-2 max-h-60 overflow-y-auto">
-                        {filteredVersions.map((version) => (
+                    <div id="onboarding-version-list" role="listbox" aria-label="Supported Fabric profiles" className="mt-2 max-h-60 overflow-y-auto">
+                      {filteredVersions.map((version) => {
+                        const selectedProfile = selectedVersionId
+                          ? getSupportedHtrVersion(selectedVersionId)
+                          : undefined;
+                        const isSelected = selectedProfile?.minecraftVersion === version.minecraftVersion;
+                        return (
                           <button
-                            key={version.id}
+                            key={version.minecraftVersion}
                             type="button"
                             data-popover-item="true"
                             role="option"
-                            aria-selected={selectedVersionId === version.id}
-                            onClick={() => {
-                              setSelectedVersion(version.id);
-                              setIsVersionPickerOpen(false);
-                              setVersionSearch('');
-                            }}
-                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-small transition-colors ${
-                              selectedVersionId === version.id ? 'bg-primary/15 text-primary' : 'hover:bg-surface-elevated'
+                            aria-selected={isSelected}
+                            disabled={settingUpVersion !== null}
+                            onClick={() => void handleSelectFabricVersion(version.minecraftVersion)}
+                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-small transition-colors disabled:opacity-60 ${
+                              isSelected ? 'bg-primary/15 text-primary' : 'hover:bg-surface-elevated'
                             }`}
                           >
-                            <span className="font-mono">{version.id}</span>
-                            {selectedVersionId === version.id && <CheckCircle className="h-4 w-4" />}
+                            <span className="font-mono">
+                              Minecraft {version.minecraftVersion} · Fabric Loader {version.loaderVersion}
+                            </span>
+                            {settingUpVersion === version.minecraftVersion
+                              ? <Loader2 className="h-4 w-4 animate-spin" />
+                              : isSelected && <CheckCircle className="h-4 w-4" />}
                           </button>
-                        ))}
-                        {filteredVersions.length === 0 && (
-                          <p className="py-4 text-center text-caption text-text-muted">No releases match that search.</p>
-                        )}
-                      </div>
-                    )}
+                        );
+                      })}
+                      {filteredVersions.length === 0 && (
+                        <p className="py-4 text-center text-caption text-text-muted">No supported profiles match that search.</p>
+                      )}
+                    </div>
                 </AnchoredPopover>
               </div>
             </div>
 
-            {selectedVersionId && (
+            {selectedVersionId && getSupportedHtrVersion(selectedVersionId) && (
               <div className="card p-4">
-                <p className="font-medium">Selected: {selectedVersionId}</p>
-                <p className="text-caption text-text-muted">Game files are downloaded and verified when you first launch this version.</p>
+                <p className="font-medium">
+                  Selected: Minecraft {getSupportedHtrVersion(selectedVersionId)?.minecraftVersion} with Fabric Loader
+                </p>
+                <p className="text-caption text-text-muted">The compatible Fabric profile is prepared when selected.</p>
               </div>
             )}
           </div>

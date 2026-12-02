@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.modules.visual.CustomSkiesModuleTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:10.398Z" hostname="TRISTAN" time="0.012">
+<testsuite name="com.tanlauncher.tansclient.modules.visual.CustomSkiesModuleTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T17:16:23.277Z" hostname="TRISTAN" time="0.012">
   <properties/>
   <testcase name="parsesResourcePackDefinitionAndPreservesOmittedValues()" classname="com.tanlauncher.tansclient.modules.visual.CustomSkiesModuleTest" time="0.01"/>
   <testcase name="rejectsUnsupportedCelestialSize()" classname="com.tanlauncher.tansclient.modules.visual.CustomSkiesModuleTest" time="0.001"/>

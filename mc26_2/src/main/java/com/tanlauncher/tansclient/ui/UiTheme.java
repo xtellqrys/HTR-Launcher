@@ -220,6 +220,7 @@ public final class UiTheme {
             }
             boolean hasInter = false;
             boolean hasVanillaFallback = false;
+            boolean hasUnicodeFallback = false;
             for (JsonElement element : providers) {
                 JsonObject provider = element.getAsJsonObject();
                 JsonElement typeValue = provider.get("type");
@@ -237,9 +238,14 @@ public final class UiTheme {
                         && id != null
                         && id.isJsonPrimitive()
                         && id.getAsString().equals("minecraft:default");
+                hasUnicodeFallback |= type.equals("reference")
+                        && id != null
+                        && id.isJsonPrimitive()
+                        && id.getAsString().equals("minecraft:uniform");
             }
-            if (!hasInter || !hasVanillaFallback) {
-                throw new IllegalStateException("Inter font definition is missing its provider or vanilla fallback.");
+            if (!hasInter || !hasVanillaFallback || !hasUnicodeFallback) {
+                throw new IllegalStateException(
+                        "Inter font definition is missing its provider or a vanilla glyph fallback.");
             }
 
             Font font = Font.createFont(Font.TRUETYPE_FONT, fontStream);

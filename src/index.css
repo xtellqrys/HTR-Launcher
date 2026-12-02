@@ -1526,6 +1526,22 @@ html.dark {
   line-height: 1.15;
 }
 
+.launch-typing-wordmark.sidebar-brand-wordmark {
+  position: relative;
+  inset: auto;
+  display: inline-grid;
+  width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+  place-items: start;
+  font-family: inherit;
+}
+
+.sidebar-brand-wordmark .launch-typing-wordmark__letters {
+  justify-content: flex-start;
+  color: var(--text);
+}
+
 .sidebar-brand-subtitle {
   margin-top: 5px;
   color: var(--muted);

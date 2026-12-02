@@ -3,6 +3,7 @@ package com.tanlauncher.tansclient.ui;
 import com.tanlauncher.tansclient.TansClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,6 +34,7 @@ public final class UiScreenTheme {
             return;
         }
         boolean htrClientUi = UiButtonRenderer.isHtrClientUi(client.screen);
+        boolean optionsScreen = client.screen instanceof OptionsScreen;
         if (UiButtonRenderer.usesFlatMenuButtons(client.screen)) {
             blurBackgroundIfEnabled(graphics);
             int alpha = (int) Math.round(TansClient.preferences().menuOpacity().value() * 255);
@@ -43,7 +45,7 @@ public final class UiScreenTheme {
             return;
         }
         blurBackgroundIfEnabled(graphics);
-        double opacity = htrClientUi
+        double opacity = htrClientUi || optionsScreen
                 ? TansClient.preferences().menuOpacity().value()
                 : TansClient.preferences().vanillaUiOpacity().value();
         int alpha = (int) Math.round(opacity * 255);

@@ -9,12 +9,11 @@ import { useVersionStore } from '../stores/appStore';
 import { useProfileStore } from '../stores/appStore';
 import { useTexturePackStore } from '../stores/appStore';
 import { useMusicStore } from '../stores/appStore';
-import { Play, User, Box as Cube, Loader2, AlertCircle, CheckCircle, Plus, ChevronDown, Image, FolderOpen, RefreshCw, Search, Settings as SettingsIcon, X, Shirt, Upload, RotateCcw } from 'lucide-react';
+import { Play, User, Box as Cube, Loader2, AlertCircle, CheckCircle, Plus, ChevronDown, Image, FolderOpen, RefreshCw, Settings as SettingsIcon, X, Shirt, Upload, RotateCcw } from 'lucide-react';
 import { convertFileSrc, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { AnchoredPopover } from '../components/AnchoredPopover';
-import { AnchoredSelect } from '../components/AnchoredSelect';
 import { LauncherNews } from '../components/LauncherNews';
 import { getPerformanceJvmArgs } from '../lib/performance';
 import { createHtrThemeConfig } from '../lib/themes';
@@ -24,7 +23,6 @@ import {
   getMinecraftVersion,
   getSupportedHtrVersion,
   getVersionedGameDirectory,
-  isVersionAtLeast120,
   HTR_CLIENT_VERSIONS,
 } from '../lib/htrVersions';
 import { ensureHtrFabricProfile } from '../lib/htrClientSetup';
@@ -39,7 +37,6 @@ import {
   listLocalVersions,
   openVersionsFolder,
   detectJava,
-  prepareMinecraftVersion,
   refreshAccount,
   resetMinecraftSkin,
   saveAccountSkin,
@@ -69,30 +66,26 @@ export function PlayScreen() {
   } = useAppStore();
   const { accounts, activeAccountId, addAccount, setActiveAccount, updateAccount, refreshAccount: refreshAccountStore } = useAccountStore();
   const {
-    versions,
-    manifest,
     selectedVersionId: storedSelectedVersionId,
     setSelectedVersion,
     fetchVersions,
-    filter,
-    setFilter,
-    search,
-    setSearch,
-    isLoading: versionsLoading,
   } = useVersionStore();
   const { profiles, activeProfileId, createProfile, updateProfile, setActiveProfile } = useProfileStore();
   const { packs } = useTexturePackStore();
 
   const activeProfile = profiles.find(p => p.id === activeProfileId);
-  const selectedVersionId = getProfileVersionId(
+  const profileVersionId = getProfileVersionId(
     activeProfile?.versionId,
-    manifest?.latest.release,
+    undefined,
     storedSelectedVersionId,
   );
+  const selectedVersionId = profileVersionId && getSupportedHtrVersion(profileVersionId)
+    ? profileVersionId
+    : null;
   // A profile-level account selection takes precedence over the global selection.
   const activeAccount = accounts.find((account) => account.id === (activeProfile?.accountId || activeAccountId));
   const activeSkin = activeAccount?.profile?.skins[0];
-  const selectedVersion = versions.find(v => v.id === selectedVersionId);
+  const selectedMinecraftVersion = selectedVersionId ? getMinecraftVersion(selectedVersionId) : null;
   const enabledPacks = packs.filter(p => p.isEnabled && p.isValid);
   const playerName = activeAccount?.profile?.name || activeAccount?.username || 'there';
   const accountIsOnline = Boolean(
@@ -102,24 +95,18 @@ export function PlayScreen() {
     (!activeAccount.expiresAt || activeAccount.expiresAt > Date.now()) &&
     navigator.onLine
   );
-  const loaderMatch = selectedVersionId?.match(/^(fabric|forge|quilt|neoforge)-loader-[^-]+-(.+)$/);
-  const loaderName = loaderMatch
-    ? `${loaderMatch[1][0].toUpperCase()}${loaderMatch[1].slice(1)}`
-    : selectedVersionId ? 'Vanilla' : 'Not selected';
+  const loaderName = selectedVersionId ? 'Fabric' : 'Not selected';
   const memoryMax = activeProfile?.memory.max ?? settings.game.defaultMemory.max;
   const memoryLabel = memoryMax >= 1024
     ? `${(memoryMax / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} GB`
     : `${memoryMax} MB`;
   const versionSummary = selectedVersionId
-    ? loaderMatch
-      ? `${loaderMatch[2]} with ${loaderMatch[1][0].toUpperCase()}${loaderMatch[1].slice(1)}`
-      : `Minecraft ${selectedVersionId}`
+    ? `Minecraft ${selectedMinecraftVersion} with Fabric`
     : 'Select a version below';
 
   const showAccountMenu = activePopoverId === 'play-account';
   const showVersionMenu = activePopoverId === 'play-version';
   const showProfileMenu = activePopoverId === 'play-profile';
-  const [isPreparingVersion, setIsPreparingVersion] = useState(false);
   const [recommendedSetupVersion, setRecommendedSetupVersion] = useState<string | null>(null);
   const [isAuthenticatingMicrosoft, setIsAuthenticatingMicrosoft] = useState(false);
   const [isSkinBusy, setIsSkinBusy] = useState(false);
@@ -167,29 +154,28 @@ export function PlayScreen() {
     };
   }, [addLog, setLaunchProgress]);
 
-  const visibleLocalVersions = localVersions.filter(isVersionAtLeast120);
-  const filteredVersions = versions
-    .filter((version) => isVersionAtLeast120(version.id))
-    .filter(v => {
-      if (filter === 'release') return v.type === 'release';
-      if (filter === 'snapshot') return v.type === 'snapshot';
-      return true;
-    })
-    .filter(v => v.id.toLowerCase().includes(search.toLowerCase()));
+  const visibleLocalVersions = localVersions.filter((versionId) => getSupportedHtrVersion(versionId));
 
-  const canLaunch = !!activeAccount && !!selectedVersionId && !isPreparingVersion;
+  const canLaunch = !!activeAccount
+    && !!selectedVersionId
+    && !!getSupportedHtrVersion(selectedVersionId);
 
   const refreshLocalVersions = async () => {
     setIsLoadingLocalVersions(true);
     try {
       const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
-      const gameDir = getVersionedGameDirectory(
-        baseDirectory,
-        getMinecraftVersion(selectedVersionId || ''),
+      const discoveredVersions = await Promise.all(
+        HTR_CLIENT_VERSIONS.map(async ({ minecraftVersion }) => {
+          const versionGameDir = getVersionedGameDirectory(baseDirectory, minecraftVersion);
+          const versionIds = await listLocalVersions(versionGameDir);
+          return versionIds.filter((versionId) =>
+            getSupportedHtrVersion(versionId)?.minecraftVersion === minecraftVersion,
+          );
+        }),
       );
-      const discoveredVersions = await listLocalVersions(gameDir);
-      setLocalVersions(discoveredVersions);
-      return discoveredVersions;
+      const supportedProfiles = [...new Set(discoveredVersions.flat())];
+      setLocalVersions(supportedProfiles);
+      return supportedProfiles;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       addLog({ level: 'error', message: 'Could not load installed Minecraft versions', context: { error: message } });
@@ -205,11 +191,18 @@ export function PlayScreen() {
     setActivePopover(shouldOpen ? 'play-version' : null);
     if (shouldOpen) {
       void refreshLocalVersions();
-      if (versions.length === 0) void fetchVersions();
     }
   };
 
   const handleSelectVersion = (versionId: string) => {
+    if (!getSupportedHtrVersion(versionId)) {
+      showMessage({
+        title: 'Unsupported Fabric Profile',
+        message: 'Choose a Fabric Loader profile for Minecraft 1.21.11 or 26.2.',
+        kind: 'warning',
+      });
+      return;
+    }
     setSelectedVersion(versionId);
     if (activeProfile) updateProfile(activeProfile.id, { versionId });
     setLaunchError(null);
@@ -265,6 +258,14 @@ export function PlayScreen() {
     }
     if (!selectedVersionId) {
       showMessage({ title: 'Version Required', message: 'Select a Minecraft version before launching.', kind: 'warning' });
+      return;
+    }
+    if (!getSupportedHtrVersion(selectedVersionId)) {
+      showMessage({
+        title: 'Fabric Profile Required',
+        message: 'Select a Fabric Loader profile for Minecraft 1.21.11 or 26.2 before launching.',
+        kind: 'warning',
+      });
       return;
     }
 
@@ -595,45 +596,6 @@ export function PlayScreen() {
     closeSelectors(true);
   };
 
-  // [ADDED] Select the requested release only after Mojang metadata and game files validate.
-  const handlePrepareFeaturedVersion = async () => {
-    if (isPreparingVersion) return;
-    setIsPreparingVersion(true);
-    try {
-      await fetchVersions();
-      const versionState = useVersionStore.getState();
-      if (versionState.error) throw new Error(versionState.error);
-      if (!versionState.versions.some((version) => version.id === FEATURED_VERSION_ID)) {
-        throw new Error(`Minecraft ${FEATURED_VERSION_ID} was not found in Mojang's official version manifest.`);
-      }
-
-      const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
-      const gameDir = getVersionedGameDirectory(baseDirectory, FEATURED_VERSION_ID);
-      const clientJarDownloaded = await prepareMinecraftVersion(FEATURED_VERSION_ID, gameDir);
-      setSelectedVersion(FEATURED_VERSION_ID);
-      if (activeProfile) updateProfile(activeProfile.id, { versionId: FEATURED_VERSION_ID });
-      closeSelectors(true);
-      addLog({
-        level: 'info',
-        message: `Prepared Minecraft ${FEATURED_VERSION_ID}`,
-        context: { gameDir, clientJarDownloaded },
-      });
-      showMessage({
-        title: 'Version Ready',
-        message: clientJarDownloaded
-          ? `Minecraft ${FEATURED_VERSION_ID} and its required game files are prepared and selected.`
-          : `The Minecraft ${FEATURED_VERSION_ID} client JAR was already present; required files are verified and the version is selected.`,
-        kind: 'info',
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      addLog({ level: 'error', message: `Could not prepare Minecraft ${FEATURED_VERSION_ID}`, context: { error: message } });
-      showMessage({ title: 'Version Preparation Failed', message, kind: 'error' });
-    } finally {
-      setIsPreparingVersion(false);
-    }
-  };
-
   const handleRecommendedFabricSetup = async (minecraftVersion: string) => {
     if (recommendedSetupVersion !== null) return;
     setRecommendedSetupVersion(minecraftVersion);
@@ -669,29 +631,12 @@ export function PlayScreen() {
 
   React.useEffect(() => {
     if (!isTauri()) return;
-    if (versions.length === 0) {
-      void fetchVersions().then(() => {
-        const versionState = useVersionStore.getState();
-        const profileState = useProfileStore.getState();
-        const currentProfile = profileState.profiles.find((profile) => profile.id === profileState.activeProfileId);
-        const fallbackVersion = versionState.manifest?.latest.release;
-        const preferredVersion = currentProfile?.versionId && currentProfile.versionId !== 'latest-release'
-          ? currentProfile.versionId
-          : fallbackVersion;
-        if (!versionState.selectedVersionId && preferredVersion) {
-          versionState.setSelectedVersion(preferredVersion);
-        }
-      });
-    } else if (!selectedVersionId && manifest?.latest.release) {
-      setSelectedVersion(activeProfile?.versionId && activeProfile.versionId !== 'latest-release'
-        ? activeProfile.versionId
-        : manifest.latest.release);
-    }
+    if (useVersionStore.getState().versions.length === 0) void fetchVersions();
     // [FIXED] Re-read persisted state so React StrictMode's second effect pass cannot create a duplicate default profile.
     if (useProfileStore.getState().profiles.length === 0) {
       const profile = createProfile({
         name: 'Default',
-        versionId: manifest?.latest.release || 'latest-release',
+        versionId: 'latest-release',
         gameDir: '',
         javaArgs: '',
         memory: settings.game.defaultMemory,
@@ -700,7 +645,7 @@ export function PlayScreen() {
       });
       setActiveProfile(profile.id);
     }
-  }, []);
+  }, [createProfile, fetchVersions, setActiveProfile, settings.game.defaultMemory]);
 
   // [FIXED] Reflect profile changes made on the Profiles page when returning to Play.
   React.useEffect(() => {
@@ -994,32 +939,6 @@ export function PlayScreen() {
                     </button>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <div className="relative min-w-0 flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" aria-hidden="true" />
-                    <input
-                      aria-label="Search Minecraft versions"
-                      type="text"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search versions..."
-                      className="input w-full pl-10"
-                    />
-                  </div>
-                  <AnchoredSelect
-                    id="play-version-filter"
-                    label="Filter Minecraft versions"
-                    value={filter}
-                    onChange={(value) => setFilter(value as typeof filter)}
-                    className="w-auto"
-                    options={[
-                      { value: 'all', label: 'All' },
-                      { value: 'release', label: 'Releases' },
-                      { value: 'snapshot', label: 'Snapshots' },
-                    ]}
-                  />
-                </div>
-
                 <section className="space-y-2 rounded-lg border border-primary/20 p-3">
                   <div>
                     <p className="text-caption font-medium text-text-muted">Recommended for HTR Client</p>
@@ -1033,7 +952,7 @@ export function PlayScreen() {
                       type="button"
                       data-popover-item="true"
                       onClick={() => void handleRecommendedFabricSetup(minecraftVersion)}
-                      disabled={recommendedSetupVersion !== null || isPreparingVersion}
+                      disabled={recommendedSetupVersion !== null}
                       aria-busy={recommendedSetupVersion === minecraftVersion}
                       className="w-full rounded-lg border border-primary/20 bg-primary/5 p-3 text-left transition-colors hover:bg-primary/10 disabled:opacity-60"
                     >
@@ -1055,41 +974,9 @@ export function PlayScreen() {
                   ))}
                 </section>
 
-                <button
-                  type="button"
-                  data-popover-item="true"
-                  onClick={() => void handlePrepareFeaturedVersion()}
-                  disabled={isPreparingVersion}
-                  aria-busy={isPreparingVersion}
-                  className="w-full rounded-lg border border-primary/30 bg-primary/10 p-3 text-left transition-colors hover:bg-primary/15 disabled:opacity-60"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="badge-primary">Official release</span>
-                        <span className="font-mono text-body">Minecraft {FEATURED_VERSION_ID}</span>
-                      </div>
-                      <p className="mt-1 text-caption text-text-muted">
-                        {isPreparingVersion ? 'Fetching Mojang metadata and verifying the client file…' : 'Select and prepare this version before playing'}
-                      </p>
-                    </div>
-                    {isPreparingVersion
-                      ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
-                      : selectedVersionId === FEATURED_VERSION_ID
-                        ? <CheckCircle className="h-5 w-5 shrink-0 text-primary" />
-                        : <span className="text-small text-primary">Select</span>}
-                  </div>
-                </button>
-
-                {versionsLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                  </div>
-                ) : (
-                  <div className="max-h-64 overflow-y-auto space-y-1">
-                    {/* [FIXED] Loader profiles installed outside the Mojang manifest remain visible and selectable. */}
+                <div className="max-h-64 overflow-y-auto space-y-1">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-caption font-medium text-text-muted">Installed profiles</p>
+                      <p className="text-caption font-medium text-text-muted">Installed Fabric profiles</p>
                       <button
                         type="button"
                         onClick={() => void refreshLocalVersions()}
@@ -1132,70 +1019,10 @@ export function PlayScreen() {
                       </div>
                     ) : (
                       <p className="py-2 text-caption text-text-subtle">
-                        No installed profiles for Minecraft 1.20 or newer. Open the versions folder, add one, then refresh.
+                        No compatible Fabric profiles are installed. Use a recommended profile above to set up Minecraft 1.21.11 or 26.2.
                       </p>
                     )}
-                    {manifest && (
-                      <div className="space-y-1">
-                        {isVersionAtLeast120(manifest.latest.release) && <button
-                          data-popover-item="true"
-                          onClick={() => handleSelectVersion(manifest.latest.release)}
-                          className={`w-full text-left p-3 rounded-lg transition-colors ${
-                            selectedVersionId === manifest.latest.release ? 'bg-primary/10 border border-primary/30' : 'hover:bg-surface-elevated'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <span className="badge-success">Latest Release</span>
-                              <span className="font-mono text-body">{manifest.latest.release}</span>
-                            </div>
-                            {selectedVersionId === manifest.latest.release && <CheckCircle className="h-5 w-5 text-primary" />}
-                          </div>
-                        </button>}
-                        {isVersionAtLeast120(manifest.latest.snapshot) && <button
-                          data-popover-item="true"
-                          onClick={() => handleSelectVersion(manifest.latest.snapshot)}
-                          className={`w-full text-left p-3 rounded-lg transition-colors ${
-                            selectedVersionId === manifest.latest.snapshot ? 'bg-primary/10 border border-primary/30' : 'hover:bg-surface-elevated'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <span className="badge-warning">Latest Snapshot</span>
-                              <span className="font-mono text-body">{manifest.latest.snapshot}</span>
-                            </div>
-                            {selectedVersionId === manifest.latest.snapshot && <CheckCircle className="h-5 w-5 text-primary" />}
-                          </div>
-                        </button>}
-                      </div>
-                    )}
-
-                    {filteredVersions.map((version) => (
-                      <button
-                        key={version.id}
-                        data-popover-item="true"
-                        onClick={() => handleSelectVersion(version.id)}
-                        className={`w-full text-left p-3 rounded-lg transition-colors ${
-                          selectedVersionId === version.id ? 'bg-primary/10 border border-primary/30' : 'hover:bg-surface-elevated'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className={`badge ${version.type === 'release' ? 'badge-primary' : version.type === 'snapshot' ? 'badge-warning' : 'badge'}`}>
-                              {version.type}
-                            </span>
-                            <span className="font-mono text-body">{version.id}</span>
-                          </div>
-                          {selectedVersionId === version.id && <CheckCircle className="h-5 w-5 text-primary" />}
-                        </div>
-                      </button>
-                    ))}
-
-                    {filteredVersions.length === 0 && !versionsLoading && (
-                      <div className="text-center py-8 text-text-subtle">No versions match your search</div>
-                    )}
-                  </div>
-                )}
+                </div>
               </>
             </AnchoredPopover>
 
@@ -1217,12 +1044,12 @@ export function PlayScreen() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">
-                    {selectedVersion?.id || selectedVersionId || 'No version selected'}
+                    {selectedMinecraftVersion
+                      ? `Minecraft ${selectedMinecraftVersion}`
+                      : 'No version selected'}
                   </p>
                   <p className="text-caption text-text-muted">
-                    {selectedVersion
-                      ? `${selectedVersion.type} • ${new Date(selectedVersion.releaseTime).toLocaleDateString()}`
-                      : selectedVersionId ? 'Installed loader profile' : 'Click to select version'}
+                    {selectedVersionId ? 'Fabric Loader profile' : 'Click to select a Fabric profile'}
                   </p>
                 </div>
                 <ChevronDown className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
@@ -1284,7 +1111,7 @@ export function PlayScreen() {
                     onClick={() => {
                       const profile = createProfile({
                         name: `Profile ${profiles.length + 1}`,
-                        versionId: manifest?.latest.release || 'latest-release',
+                        versionId: 'latest-release',
                         gameDir: '',
                         javaArgs: '',
                         memory: settings.game.defaultMemory,
@@ -1451,12 +1278,12 @@ export function PlayScreen() {
                 >
                   {launchProgress?.stage === 'Game started!' ? (
                     <CheckCircle className="h-5 w-5" />
-                  ) : isLaunching || isPreparingVersion ? (
+                  ) : isLaunching ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
                     <Play className="h-5 w-5" />
                   )}
-                  <span>{isPreparingVersion ? 'Preparing version...' : isLaunching ? 'Launching...' : 'Play'}</span>
+                  <span>{isLaunching ? 'Launching...' : 'Play'}</span>
                 </button>
                 <button
                   type="button"

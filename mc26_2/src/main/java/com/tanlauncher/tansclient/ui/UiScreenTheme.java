@@ -5,6 +5,7 @@ import com.tanlauncher.tansclient.util.MinecraftScreenAdapter;
 import com.tanlauncher.tansclient.TansClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +36,7 @@ public final class UiScreenTheme {
             return;
         }
         boolean htrClientUi = UiButtonRenderer.isHtrClientUi(MinecraftScreenAdapter.getScreen(client));
+        boolean optionsScreen = MinecraftScreenAdapter.getScreen(client) instanceof OptionsScreen;
         if (UiButtonRenderer.usesFlatMenuButtons(MinecraftScreenAdapter.getScreen(client))) {
             blurBackgroundIfEnabled(graphics);
             int alpha = (int) Math.round(TansClient.preferences().menuOpacity().value() * 255);
@@ -45,7 +47,7 @@ public final class UiScreenTheme {
             return;
         }
         blurBackgroundIfEnabled(graphics);
-        double opacity = htrClientUi
+        double opacity = htrClientUi || optionsScreen
                 ? TansClient.preferences().menuOpacity().value()
                 : TansClient.preferences().vanillaUiOpacity().value();
         int alpha = (int) Math.round(opacity * 255);

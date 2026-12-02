@@ -13,7 +13,12 @@ import type { GameProfile, IntegrityProgress, IntegrityReport } from '../types';
 import { trapTabFocus } from '../lib/focus';
 import { AnchoredSelect } from '../components/AnchoredSelect';
 import { getMinecraftDirectory, repairMinecraftFiles, verifyMinecraftFiles } from '../tauri-commands';
-import { getMinecraftVersion, getVersionedGameDirectory } from '../lib/htrVersions';
+import {
+  getHtrFabricProfileId,
+  getMinecraftVersion,
+  getVersionedGameDirectory,
+  HTR_CLIENT_VERSIONS,
+} from '../lib/htrVersions';
 
 type IntegrityCheckState = {
   versionId: string;
@@ -24,10 +29,21 @@ type IntegrityCheckState = {
   error?: string;
 };
 
+const HTR_FABRIC_VERSION_OPTIONS = HTR_CLIENT_VERSIONS.flatMap((version) => {
+  const versionId = getHtrFabricProfileId(version.minecraftVersion);
+  return versionId
+    ? [{
+        value: versionId,
+        label: `Minecraft ${version.minecraftVersion} · Fabric Loader ${version.loaderVersion}`,
+      }]
+    : [];
+});
+const DEFAULT_HTR_FABRIC_VERSION = getHtrFabricProfileId('1.21.11') || '';
+
 export function ProfilesScreen() {
   const { activeTab, setActiveTab, addLog, settings } = useAppStore();
   const { profiles, activeProfileId, createProfile, updateProfile, deleteProfile, setActiveProfile } = useProfileStore();
-  const { versions, manifest } = useVersionStore();
+  const { manifest } = useVersionStore();
   const { accounts } = useAccountStore();
   const showingAccounts = activeTab === 'accounts';
   const accountNames = new Map(accounts.map((account) => [account.id, account.username]));
@@ -40,7 +56,7 @@ export function ProfilesScreen() {
   const wasProfileDialogOpenRef = useRef(false);
   const [formData, setFormData] = useState({
     name: '',
-    versionId: manifest?.latest.release || '',
+    versionId: DEFAULT_HTR_FABRIC_VERSION,
     accountId: null as string | null,
     gameDir: '',
     javaArgs: '',
@@ -115,7 +131,7 @@ export function ProfilesScreen() {
   const resetForm = () => {
     setFormData({
       name: '',
-      versionId: manifest?.latest.release || '',
+      versionId: DEFAULT_HTR_FABRIC_VERSION,
       accountId: null,
       gameDir: '',
       javaArgs: '',
@@ -520,15 +536,7 @@ export function ProfilesScreen() {
                   label="Profile version"
                   value={formData.versionId}
                   onChange={(versionId) => setFormData({ ...formData, versionId })}
-                  options={[
-                    ...(manifest ? [
-                      { value: manifest.latest.release, label: `Latest Release (${manifest.latest.release})` },
-                      { value: manifest.latest.snapshot, label: `Latest Snapshot (${manifest.latest.snapshot})` },
-                    ] : []),
-                    ...versions
-                      .filter((version) => !manifest || (version.id !== manifest.latest.release && version.id !== manifest.latest.snapshot))
-                      .map((version) => ({ value: version.id, label: `${version.id} (${version.type})` })),
-                  ]}
+                  options={HTR_FABRIC_VERSION_OPTIONS}
                 />
               </div>
 

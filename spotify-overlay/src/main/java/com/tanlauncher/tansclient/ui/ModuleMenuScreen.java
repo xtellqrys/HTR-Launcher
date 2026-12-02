@@ -1503,14 +1503,7 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private String trimToWidth(String text, int width) {
-        if (this.font.width(text) <= width) {
-            return text;
-        }
-        String shortened = text;
-        while (!shortened.isEmpty() && this.font.width(shortened + "...") > width) {
-            shortened = shortened.substring(0, shortened.length() - 1);
-        }
-        return shortened + "...";
+        return UiText.clamp(this.font, text, width);
     }
 
     private static String trim(String value, int maxLength) {
