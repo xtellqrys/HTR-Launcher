@@ -21,55 +21,6 @@ npx tsc --noEmit
 npm run lint
 ```
 
-## Friends-only access setup
-
-The launcher is gated by a Cloudflare Worker and D1 database. Device IDs are SHA-256 hashes of the Windows MachineGuid plus a launcher-specific salt. Approved devices receive an Ed25519-signed token valid for 10 days; the app verifies it locally and can continue offline until it expires. While the app is running, it checks for revocation every five minutes.
-
-### One-time Cloudflare setup
-
-1. Create a free Cloudflare account and install Node.js. In PowerShell, open this repository's `access-server` folder and sign in:
-
-   ```powershell
-   cd access-server
-   npx wrangler@latest login
-   ```
-
-2. Create the D1 database:
-
-   ```powershell
-   npx wrangler@latest d1 create htr-launcher-access
-   ```
-
-   Copy the returned database UUID into `database_id` in `access-server/wrangler.toml`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
-
-3. Generate an Ed25519 keypair:
-
-   ```powershell
-   node scripts/generate-access-keypair.mjs
-   ```
-
-   Copy the **public key** (64 hex characters) into `ACCESS_PUBLIC_KEY_HEX` in `src-tauri/src/access.rs`. Keep the **private key** (base64) in a password manager; do not save it in this repository or send it to anyone.
-
-4. Set the Worker secrets. Wrangler prompts for each value; paste the private key for the first prompt and choose a long, unique admin password for the second:
-
-   ```powershell
-   npx wrangler@latest secret put TOKEN_PRIVATE_KEY
-   npx wrangler@latest secret put ADMIN_PASSWORD
-   ```
-
-5. Apply the database schema and deploy the Worker:
-
-   ```powershell
-   npx wrangler@latest d1 migrations apply htr-launcher-access --remote
-   npx wrangler@latest deploy
-   ```
-
-   Copy the deployed `https://...workers.dev` URL into `ACCESS_API_BASE_URL` in `src-tauri/src/access.rs` (without a trailing slash). Keep that URL and public key in sync with the deployed Worker.
-
-6. Deploy again if you changed the Worker configuration or code. Open `https://YOUR-WORKER.workers.dev/admin`; the browser asks for Basic Authentication. Use username `admin` and the `ADMIN_PASSWORD` secret. Pending devices appear there; approve, deny, revoke, or delete them. Revocation is picked up by open launchers within about five minutes.
-
-The admin password and signing private key belong only in Cloudflare Worker secrets. The key-generation script writes keys to the terminal only. Do not commit Worker credentials, `.dev.vars`, or private key files.
-
 ### Build Windows installers
 
 After setting the database ID, public key, and Worker URL above, run these from the repository root in PowerShell:
