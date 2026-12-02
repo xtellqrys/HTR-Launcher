@@ -1,6 +1,6 @@
 [package]
 name = "htr-launcher"
-version = "1.0.29"
+version = "1.0.30"
 description = ".gg-htrdx Minecraft Launcher"
 authors = ["Tan"]
 edition = "2021"

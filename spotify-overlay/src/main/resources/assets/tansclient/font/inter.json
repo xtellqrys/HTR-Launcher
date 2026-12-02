@@ -8,6 +8,13 @@
       "oversample": 2.0
     },
     {
+      "type": "ttf",
+      "file": "tansclient:roboto-medium.ttf",
+      "shift": [0.0, 0.0],
+      "size": 11.0,
+      "oversample": 2.0
+    },
+    {
       "type": "reference",
       "id": "minecraft:default"
     },

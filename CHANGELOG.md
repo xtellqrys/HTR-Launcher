@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.30
+
+### HTR Client fonts
+- Add a bundled static Roboto fallback to the Inter font providers for both supported Minecraft versions.
+- Verify the embedded client JARs contain the fallback font and provider definitions.
+
 ## 1.0.29
 
 ### Java setup

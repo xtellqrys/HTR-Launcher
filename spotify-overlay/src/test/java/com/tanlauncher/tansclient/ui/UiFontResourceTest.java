@@ -24,10 +24,12 @@ class UiFontResourceTest {
 
             assertEquals("tansclient:inter/InterVariable.ttf",
                     providers.get(0).getAsJsonObject().get("file").getAsString());
+            assertEquals("tansclient:roboto-medium.ttf",
+                    providers.get(1).getAsJsonObject().get("file").getAsString());
             assertEquals("minecraft:default",
-                    providers.get(1).getAsJsonObject().get("id").getAsString());
-            assertEquals("minecraft:uniform",
                     providers.get(2).getAsJsonObject().get("id").getAsString());
+            assertEquals("minecraft:uniform",
+                    providers.get(3).getAsJsonObject().get("id").getAsString());
         }
     }
 
@@ -42,10 +44,13 @@ class UiFontResourceTest {
             assertEquals("tansclient:inter/InterVariable.ttf",
                     providers.get(0).getAsJsonObject().get("file").getAsString());
             assertEquals(40.0, providers.get(0).getAsJsonObject().get("size").getAsDouble());
+            assertEquals("tansclient:roboto-medium.ttf",
+                    providers.get(1).getAsJsonObject().get("file").getAsString());
+            assertEquals(40.0, providers.get(1).getAsJsonObject().get("size").getAsDouble());
             assertEquals("minecraft:default",
-                    providers.get(1).getAsJsonObject().get("id").getAsString());
-            assertEquals("minecraft:uniform",
                     providers.get(2).getAsJsonObject().get("id").getAsString());
+            assertEquals("minecraft:uniform",
+                    providers.get(3).getAsJsonObject().get("id").getAsString());
         }
     }
 

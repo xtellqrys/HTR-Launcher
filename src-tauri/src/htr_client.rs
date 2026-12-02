@@ -9,10 +9,10 @@ use std::{
 
 pub const TAN_CLIENT_FILE_NAME: &str = "tansclient-0.1.0+mc1.21.11.jar";
 pub const TAN_CLIENT_26_2_FILE_NAME: &str = "tansclient-0.1.0+mc26.2.jar";
-const TAN_CLIENT_SHA1: &str = "ce6864dd9925018f526296a54da1b8c458564a57";
-const TAN_CLIENT_26_2_SHA1: &str = "c320cc373c2fc6fbda7733904bddd499941bc7d5";
-const TAN_CLIENT_SIZE: u64 = 1_912_832;
-const TAN_CLIENT_26_2_SIZE: u64 = 1_915_137;
+const TAN_CLIENT_SHA1: &str = "fa59273949cb944f44f719130044841eca995d38";
+const TAN_CLIENT_26_2_SHA1: &str = "e7f1d0e717eca9920ce8a897c555b86145c4cd8f";
+const TAN_CLIENT_SIZE: u64 = 1_912_856;
+const TAN_CLIENT_26_2_SIZE: u64 = 1_915_159;
 const LEGACY_OVERLAY_FILE_NAME: &str = "tans-spotify-overlay-1.0.0.jar";
 const TAN_CLIENT_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc1.21.11.jar");
 const TAN_CLIENT_26_2_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc26.2.jar");
@@ -423,10 +423,26 @@ mod tests {
     }
 
     #[test]
-    fn embedded_client_fonts_include_unicode_fallbacks() {
+    fn embedded_client_fonts_include_static_and_unicode_fallbacks() {
         for jar in [TAN_CLIENT_JAR, TAN_CLIENT_26_2_JAR] {
             let mut archive =
                 zip::ZipArchive::new(std::io::Cursor::new(jar)).expect("open embedded client jar");
+            archive
+                .by_name("assets/tansclient/font/roboto-medium.ttf")
+                .expect("find static Roboto fallback font");
+            for path in [
+                "assets/tansclient/font/inter.json",
+                "assets/tansclient/font/inter-display.json",
+            ] {
+                let mut font = archive.by_name(path).expect("find embedded font");
+                let mut definition = String::new();
+                font.read_to_string(&mut definition)
+                    .expect("read embedded font");
+                assert!(
+                    definition.contains("\"file\": \"tansclient:roboto-medium.ttf\""),
+                    "{path} must include the static Roboto font fallback"
+                );
+            }
             for path in [
                 "assets/tansclient/font/inter.json",
                 "assets/tansclient/font/inter-display.json",
