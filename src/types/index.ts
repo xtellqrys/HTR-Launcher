@@ -4,6 +4,12 @@ export interface Account {
   id: string;
   type: 'microsoft' | 'mojang' | 'offline';
   username: string;
+  localSkin?: {
+    path: string;
+    fileName: string;
+    variant: 'classic' | 'slim';
+  };
+  skinVariant?: 'classic' | 'slim';
   uuid?: string;
   accessToken?: string;
   refreshToken?: string;
@@ -140,6 +146,7 @@ export interface AppSettings {
   backgroundIntensity: number;
   backgroundSpeed: number;
   lowPowerMode: boolean;
+  showStartupAnimation: boolean;
   newsFeedUrl?: string;
   background: ThemeBackground;
   music: {
@@ -156,6 +163,7 @@ export interface AppSettings {
     customJvmArgs: string;
     gameDirectory: string;
     performanceProfile: 'balanced' | 'max-fps' | 'low-end';
+    applyLauncherTheme: boolean;
   };
   window: {
     width: number;

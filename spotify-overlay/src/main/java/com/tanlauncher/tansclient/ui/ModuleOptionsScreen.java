@@ -27,8 +27,9 @@ import java.util.Locale;
 import java.util.Objects;
 
 public final class ModuleOptionsScreen extends Screen {
-    private static final int ROW_HEIGHT = 84;
-    private static final int ROW_GAP = 12;
+    private static final int ROW_HEIGHT = 88;
+    private static final int ROW_GAP = HtrMenuSpacing.MD;
+    private static final int SETTING_CONTROL_TOP = 56;
 
     private final Screen parent;
     private final Module module;
@@ -61,6 +62,7 @@ public final class ModuleOptionsScreen extends Screen {
     private Button sidebarExport;
     private Button sidebarImport;
     private boolean draggingHudScale;
+    private final long openedAtNanos = System.nanoTime();
 
     public ModuleOptionsScreen(Screen parent, Module module, Runnable save) {
         super(UiTheme.text(module.name() + " options"));
@@ -72,15 +74,15 @@ public final class ModuleOptionsScreen extends Screen {
     @Override
     protected void init() {
         sidebarWidth = Math.max(this.width < 760 ? 140 : 200, (int) Math.round(this.width * 0.20));
-        panelLeft = this.width >= 500 ? sidebarWidth + 20 : 12;
-        panelWidth = Math.max(220, this.width - panelLeft - 20);
+        panelLeft = this.width >= 500 ? sidebarWidth + HtrMenuSpacing.XL : HtrMenuSpacing.MD;
+        panelWidth = Math.max(220, this.width - panelLeft - HtrMenuSpacing.XL);
         moduleDescriptionLines = UiText.wrap(this.font, module.description(), panelWidth - 24, 2);
         columns = panelWidth >= 620 ? 2 : 1;
         cardWidth = (panelWidth - ROW_GAP * (columns - 1)) / columns;
 
-        int tabGap = 4;
+        int tabGap = HtrMenuSpacing.XS;
         int closeWidth = Math.min(76, Math.max(40, (this.width - panelLeft) / 4));
-        int tabsEnd = this.width - closeWidth - 12;
+        int tabsEnd = this.width - closeWidth - HtrMenuSpacing.XL;
         int tabsStart = panelLeft;
         int tabWidth = Math.min(92, Math.max(20,
                 (tabsEnd - tabsStart - tabGap * 4) / ModuleMenuScreen.Tab.values().length));
@@ -100,23 +102,27 @@ public final class ModuleOptionsScreen extends Screen {
                 case THEME -> "THEME";
                 case WAYPOINTS -> "WAYP";
             } : tab.title();
-            addRenderableWidget(Button.builder(UiTheme.text(label),
-                            button -> navigateToTab(tab))
-                    .bounds(tabsLeft + index * (tabWidth + tabGap), 18, tabWidth, UiTheme.CONTROL_HEIGHT)
-                    .tooltip(net.minecraft.client.gui.components.Tooltip.create(UiTheme.text(tab.title())))
-                    .build());
+            ModuleMenuScreen.MenuChipButton tabButton = new ModuleMenuScreen.MenuChipButton(
+                    tabsLeft + index * (tabWidth + tabGap), 15, tabWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT,
+                    UiTheme.text(label), button -> navigateToTab(tab),
+                    () -> tab == ModuleMenuScreen.Tab.MODS);
+            tabButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                    UiTheme.text(tab.title())));
+            addRenderableWidget(tabButton);
         }
-        addRenderableWidget(Button.builder(UiTheme.text("Close"), button -> onClose())
-                .bounds(this.width - closeWidth - 12, 18, closeWidth, UiTheme.CONTROL_HEIGHT)
+        addRenderableWidget(Button.builder(UiTheme.text("X"), button -> onClose())
+                .bounds(this.width - closeWidth - HtrMenuSpacing.XL, 15,
+                        closeWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(UiTheme.text("Close")))
                 .build());
 
         backButton = new BackButton(button -> onClose());
         backButton.setPosition(panelLeft, 62);
         addRenderableWidget(backButton);
-        searchTop = 84 + moduleDescriptionLines.size() * (this.font.lineHeight + UiTheme.SPACE_1)
-                + UiTheme.SPACE_2;
-        searchBox = new EditBox(this.font, panelLeft + 12, searchTop,
-                Math.max(1, panelWidth - 24), 20,
+        searchTop = 84 + moduleDescriptionLines.size() * (this.font.lineHeight + HtrMenuSpacing.XS)
+                + HtrMenuSpacing.SM;
+        searchBox = new EditBox(this.font, panelLeft + HtrMenuSpacing.MD, searchTop,
+                Math.max(1, panelWidth - HtrMenuSpacing.XL), 20,
                 UiTheme.text("Search settings"));
         searchBox.setHint(UiTheme.text("Search settings"));
         searchBox.setValue(searchQuery);
@@ -127,10 +133,15 @@ public final class ModuleOptionsScreen extends Screen {
             updateSettingLayout();
         });
         addRenderableWidget(searchBox);
+        int sidebarContentLeft = HtrMenuSpacing.XL;
+        int sidebarContentWidth = Math.max(1, sidebarWidth - HtrMenuSpacing.XL);
+        int sidebarButtonHeight = UiTheme.CONTROL_HEIGHT;
+        int sidebarBottom = this.height - HtrMenuSpacing.MD;
+        int editY = sidebarBottom - sidebarButtonHeight;
         sidebarEditHud = Button.builder(UiTheme.text("Edit HUD layout"), button ->
                         Minecraft.getInstance().setScreen(new HudEditorScreen(
                                 this, TansClient.modules(), TansClient.preferences(), save, TansClient.hudProfiles())))
-                .bounds(12, this.height - 48, sidebarWidth, UiTheme.CONTROL_HEIGHT)
+                .bounds(sidebarContentLeft, editY, sidebarContentWidth, sidebarButtonHeight)
                 .build();
         sidebarExport = Button.builder(UiTheme.text("Export config"), button -> {
                     try {
@@ -139,7 +150,8 @@ public final class ModuleOptionsScreen extends Screen {
                         errorMessage = "Could not export config: " + error.getMessage();
                     }
                 })
-                .bounds(12, this.height - 104, sidebarWidth, UiTheme.CONTROL_HEIGHT)
+                .bounds(sidebarContentLeft, editY - (sidebarButtonHeight + HtrMenuSpacing.SM) * 2,
+                        sidebarContentWidth, sidebarButtonHeight)
                 .build();
         sidebarImport = Button.builder(UiTheme.text("Import config"), button -> {
                     try {
@@ -149,29 +161,32 @@ public final class ModuleOptionsScreen extends Screen {
                         errorMessage = "Could not import config: " + error.getMessage();
                     }
                 })
-                .bounds(12, this.height - 76, sidebarWidth, UiTheme.CONTROL_HEIGHT)
+                .bounds(sidebarContentLeft, editY - sidebarButtonHeight - HtrMenuSpacing.SM,
+                        sidebarContentWidth, sidebarButtonHeight)
                 .build();
         addRenderableWidget(sidebarEditHud);
         addRenderableWidget(sidebarExport);
         addRenderableWidget(sidebarImport);
 
         if (module instanceof HudModule) {
-            hudScaleTop = searchTop + 20 + UiTheme.SPACE_2;
+            hudScaleTop = searchTop + 20 + HtrMenuSpacing.SM;
             hudScaleTrackLeft = panelLeft + 100;
             hudScaleTrackRight = Math.max(hudScaleTrackLeft + 24, panelLeft + panelWidth - 132);
             hudScaleDown = Button.builder(UiTheme.text("-"), button -> adjustHudScale(-0.05f))
-                    .bounds(panelLeft + panelWidth - 60, hudScaleTop, 24, 20)
+                    .bounds(panelLeft + panelWidth - 60, hudScaleTop, 24,
+                            UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                     .build();
             hudScaleUp = Button.builder(UiTheme.text("+"), button -> adjustHudScale(0.05f))
-                    .bounds(panelLeft + panelWidth - 30, hudScaleTop, 24, 20)
+                    .bounds(panelLeft + panelWidth - 30, hudScaleTop, 24,
+                            UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                     .build();
             addRenderableWidget(hudScaleDown);
             addRenderableWidget(hudScaleUp);
-            viewportTop = hudScaleTop + 20 + UiTheme.SPACE_3;
+            viewportTop = hudScaleTop + 20 + HtrMenuSpacing.MD;
         } else {
-            viewportTop = searchTop + 20 + UiTheme.SPACE_3;
+            viewportTop = searchTop + 20 + HtrMenuSpacing.MD;
         }
-        viewportBottom = this.height - 54;
+        viewportBottom = this.height - 56;
         visibleRows = Math.max(1, (viewportBottom - viewportTop + ROW_GAP) / (ROW_HEIGHT + ROW_GAP));
 
         for (Setting<?> setting : module.settings()) {
@@ -187,11 +202,12 @@ public final class ModuleOptionsScreen extends Screen {
                     updateControlLabels();
                     save.run();
                 })
-                .bounds(panelLeft, this.height - 32, 138, 20)
+                .bounds(panelLeft, this.height - HtrMenuSpacing.MD - 20, 138, 20)
                 .build();
         addRenderableWidget(resetButton);
         addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
-                .bounds(panelLeft + panelWidth - 80, this.height - 32, 80, 20)
+                .bounds(panelLeft + panelWidth - 80,
+                        this.height - HtrMenuSpacing.MD - 20, 80, 20)
                 .build());
 
         rebuildFilteredSettings();
@@ -202,13 +218,11 @@ public final class ModuleOptionsScreen extends Screen {
     private SettingWidgets createSettingWidgets(Setting<?> setting) {
         List<AbstractWidget> widgets = new ArrayList<>();
         if (setting instanceof BooleanSetting booleanSetting) {
-            Button toggle = Button.builder(Component.empty(), button -> {
+            Button toggle = new SettingToggleButton(booleanSetting, button -> {
                         booleanSetting.setValue(!booleanSetting.value());
                         updateControlLabels();
                         save.run();
-                    })
-                    .bounds(0, 0, 110, 20)
-                    .build();
+                    });
             widgets.add(toggle);
             addRenderableWidget(toggle);
         } else if (setting instanceof NumberSetting numberSetting) {
@@ -304,7 +318,8 @@ public final class ModuleOptionsScreen extends Screen {
             addRenderableWidget(reset);
         }
         return new SettingWidgets(setting, widgets,
-                UiText.wrap(this.font, setting.description(), Math.max(1, cardWidth - 20), 2));
+                UiText.wrap(this.font, setting.description(),
+                        Math.max(1, cardWidth - HtrMenuSpacing.XL), 2));
     }
 
     private void updateSettingLayout() {
@@ -348,24 +363,27 @@ public final class ModuleOptionsScreen extends Screen {
 
     private void positionControl(SettingWidgets row, int left, int top) {
         List<AbstractWidget> widgets = row.widgets();
-        int y = top + 48;
-        int right = left + cardWidth - 10;
+        int y = top + SETTING_CONTROL_TOP;
+        int right = left + cardWidth - HtrMenuSpacing.MD;
         if (widgets.size() > 1) {
             widgets.get(widgets.size() - 1).setPosition(right - 48, y);
         }
         if (row.setting() instanceof BooleanSetting || row.setting() instanceof EnumSetting<?>
                 || row.setting() instanceof ColorSetting) {
-            widgets.get(0).setWidth(row.setting() instanceof BooleanSetting ? 68 : 76);
-            widgets.get(0).setPosition(right - (row.setting() instanceof BooleanSetting ? 122 : 130), y);
+            int width = row.setting() instanceof BooleanSetting ? 68 : 76;
+            widgets.get(0).setWidth(width);
+            widgets.get(0).setPosition(right - width - HtrMenuSpacing.SM - 48, y);
         } else if (row.setting() instanceof NumberSetting) {
-            widgets.get(0).setPosition(right - 112, y);
-            widgets.get(1).setPosition(right - 80, y);
+            widgets.get(0).setPosition(right - 120, y);
+            widgets.get(1).setPosition(right - 84, y);
         } else if (row.setting() instanceof StringSetting || row.setting() instanceof StringListSetting) {
             AbstractWidget apply = widgets.get(1);
             apply.setWidth(50);
-            apply.setPosition(right - 104, y);
-            widgets.get(0).setPosition(left + 10, y);
-            widgets.get(0).setWidth(Math.max(48, cardWidth - 158));
+            int applyX = right - 48 - HtrMenuSpacing.SM - 50;
+            apply.setPosition(applyX, y);
+            widgets.get(0).setPosition(left + HtrMenuSpacing.MD, y);
+            widgets.get(0).setWidth(Math.max(48, applyX - HtrMenuSpacing.SM
+                    - (left + HtrMenuSpacing.MD)));
         }
     }
 
@@ -407,7 +425,12 @@ public final class ModuleOptionsScreen extends Screen {
         double opacity = TansClient.preferences().menuOpacity().value();
         int mappedMouseX = (int) Math.round(MenuScale.mapX(mouseX, this.width));
         int mappedMouseY = (int) Math.round(MenuScale.mapY(mouseY, this.height));
-        graphics.fill(0, 0, this.width, this.height, 0x55070A10);
+        UiScreenTheme.applyBackground(graphics);
+        float progress = transitionProgress();
+        int fadeAlpha = Math.round((1.0F - progress) * 96);
+        if (fadeAlpha > 0) {
+            graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, fadeAlpha));
+        }
         MenuScale.push(graphics, this.width, this.height);
 
         UiShape.rounded(graphics, 0, 0, this.width, this.height, UiTheme.BORDER, 8);
@@ -415,17 +438,19 @@ public final class ModuleOptionsScreen extends Screen {
                 MenuScale.withAlpha(UiTheme.PANEL, opacity), 7);
         UiShape.rounded(graphics, 1, 1, this.width - 1, 54,
                 MenuScale.withAlpha(UiTheme.HEADER, opacity), 7);
-        graphics.fill(1, 53, this.width - 1, 54, TansClient.preferences().themeColor().value());
+        graphics.fill(1, 53, this.width - 1, 54, UiTheme.ACCENT);
         UiShape.rounded(graphics, 8, 58, 12 + sidebarWidth, this.height - 10,
                 MenuScale.withAlpha(UiTheme.SIDEBAR, opacity), 6);
         graphics.fill(12 + sidebarWidth, 58, 13 + sidebarWidth, this.height - 10, UiTheme.BORDER);
-        UiText.drawTracked(graphics, this.font, "HTR CLIENT", 20, 24, UiTheme.TEXT, 1);
-        graphics.drawString(this.font, UiTheme.text("MODULE LIBRARY"), 20, 39, UiTheme.TEXT_MUTED, false);
-        graphics.fill(20, 72, 48, 100, UiTheme.CARD_HOVER);
-        IconTexture.drawModule(graphics, module.id(), 34, 86, 18);
-        UiText.drawTracked(graphics, this.font, "DEFAULT PROFILE", 58, 76, UiTheme.TEXT, 1);
-        graphics.drawString(this.font, UiTheme.text(module.category().name()), 58, 90, UiTheme.TEXT_MUTED, false);
-        graphics.fill(20, 112, 12 + sidebarWidth - 12, 113, UiTheme.BORDER);
+        IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 27, 28, 16);
+        UiText.drawTracked(graphics, this.font, "HTR CLIENT", 40, 15, UiTheme.TEXT, 1);
+        graphics.drawString(this.font, UiTheme.text(".gg/htrdx / MODULE LIBRARY"),
+                40, 30, UiTheme.TEXT_MUTED, false);
+        graphics.fill(24, 72, 52, 100, UiTheme.CARD_HOVER);
+        IconTexture.drawModule(graphics, module.id(), 38, 86, 18);
+        UiText.drawTracked(graphics, this.font, "DEFAULT PROFILE", 60, 76, UiTheme.TEXT, 1);
+        graphics.drawString(this.font, UiTheme.text(module.category().name()), 60, 90, UiTheme.TEXT_MUTED, false);
+        graphics.fill(24, 112, 12 + sidebarWidth - 12, 113, UiTheme.BORDER);
 
         UiShape.rounded(graphics, panelLeft, 58, panelLeft + panelWidth, this.height - 46,
                 MenuScale.withAlpha(UiTheme.CARD, opacity + 0.15), 6);
@@ -436,7 +461,7 @@ public final class ModuleOptionsScreen extends Screen {
                 panelLeft + 34, 66, UiTheme.TEXT, 1);
         for (int line = 0; line < moduleDescriptionLines.size(); line++) {
             graphics.drawString(this.font, UiTheme.text(moduleDescriptionLines.get(line)),
-                    panelLeft + 34, 84 + line * (this.font.lineHeight + UiTheme.SPACE_1),
+                    panelLeft + 34, 84 + line * (this.font.lineHeight + HtrMenuSpacing.XS),
                     UiTheme.TEXT_SECONDARY, false);
         }
 
@@ -467,29 +492,37 @@ public final class ModuleOptionsScreen extends Screen {
             int line = visibleIndex / columns;
             int left = panelLeft + column * (cardWidth + ROW_GAP);
             int top = viewportTop + line * (ROW_HEIGHT + ROW_GAP);
-            UiShape.rounded(graphics, left, top, left + cardWidth, top + ROW_HEIGHT, UiTheme.CARD, 5);
-            graphics.fill(left, top, left + cardWidth, top + 1, UiTheme.BORDER);
-            graphics.drawString(this.font, UiTheme.text(row.setting().label()), left + 10, top + 8, UiTheme.TEXT, false);
+            UiShape.glassPanel(graphics, left, top, left + cardWidth, top + ROW_HEIGHT,
+                    UiTheme.RADIUS_SMALL);
+            graphics.drawString(this.font, UiTheme.text(UiText.clamp(
+                            this.font, row.setting().label(), cardWidth - HtrMenuSpacing.XL)),
+                    left + HtrMenuSpacing.MD, top + HtrMenuSpacing.MD, UiTheme.TEXT, false);
             if (!row.descriptionLines().isEmpty()) {
                 for (int descriptionLine = 0; descriptionLine < row.descriptionLines().size(); descriptionLine++) {
-                    graphics.drawString(this.font, UiTheme.text(row.descriptionLines().get(descriptionLine)), left + 10,
-                            top + 25 + descriptionLine * 10, UiTheme.TEXT_MUTED, false);
+                    graphics.drawString(this.font, UiTheme.text(row.descriptionLines().get(descriptionLine)),
+                            left + HtrMenuSpacing.MD,
+                            top + HtrMenuSpacing.LG + HtrMenuSpacing.MD
+                                    + descriptionLine * (this.font.lineHeight + HtrMenuSpacing.XS),
+                            UiTheme.TEXT_MUTED, false);
                 }
             }
             if (row.setting() instanceof NumberSetting numberSetting) {
-                int trackLeft = left + 10;
+                int trackLeft = left + HtrMenuSpacing.MD;
                 int trackRight = numberTrackRight(left);
-                int trackY = top + 61;
-                double progress = (numberSetting.value() - numberSetting.minimum())
+                int trackY = top + SETTING_CONTROL_TOP + HtrMenuSpacing.XS;
+                double sliderProgress = (numberSetting.value() - numberSetting.minimum())
                         / (numberSetting.maximum() - numberSetting.minimum());
-                int filledTo = trackLeft + (int) ((trackRight - trackLeft) * progress);
+                int filledTo = trackLeft + (int) ((trackRight - trackLeft) * sliderProgress);
                 graphics.fill(trackLeft, trackY, trackRight, trackY + 3, UiTheme.BORDER);
                 graphics.fill(trackLeft, trackY, filledTo, trackY + 3, UiTheme.ACCENT);
                 graphics.fill(filledTo - 3, trackY - 3, filledTo + 3, trackY + 6, UiTheme.TEXT);
                 graphics.drawString(this.font, UiTheme.text(String.format(Locale.ROOT, "%.2f", numberSetting.value())),
-                        left + cardWidth - 170, top + 53, UiTheme.TEXT_SECONDARY, false);
+                        left + cardWidth - 170, top + SETTING_CONTROL_TOP - HtrMenuSpacing.XS,
+                        UiTheme.TEXT_SECONDARY, false);
             } else if (row.setting() instanceof ColorSetting colorSetting) {
-                graphics.fill(left + 10, top + 51, left + 24, top + 65, colorSetting.value());
+                graphics.fill(left + HtrMenuSpacing.MD, top + SETTING_CONTROL_TOP - HtrMenuSpacing.XS,
+                        left + HtrMenuSpacing.MD + 14, top + SETTING_CONTROL_TOP + HtrMenuSpacing.XS,
+                        colorSetting.value());
             }
         }
 
@@ -520,6 +553,15 @@ public final class ModuleOptionsScreen extends Screen {
                 delta
         );
         MenuScale.pop(graphics);
+    }
+
+    private float transitionProgress() {
+        if (UiTheme.REDUCE_MOTION) {
+            return 1.0F;
+        }
+        float elapsed = (System.nanoTime() - openedAtNanos) / 180_000_000.0F;
+        float progress = Math.max(0.0F, Math.min(1.0F, elapsed));
+        return 1.0F - (float) Math.pow(1.0F - progress, 3.0);
     }
 
     @Override
@@ -708,16 +750,46 @@ public final class ModuleOptionsScreen extends Screen {
 
     private record SettingWidgets(Setting<?> setting, List<AbstractWidget> widgets, List<String> descriptionLines) {}
 
-    private static final class BackButton extends Button {
-        private BackButton(OnPress onPress) {
-            super(0, 0, 24, 22, UiTheme.text("Back to module list"), onPress, DEFAULT_NARRATION);
+    private static final class SettingToggleButton extends Button implements ThemedButtonContent {
+        private final BooleanSetting setting;
+
+        private SettingToggleButton(BooleanSetting setting, OnPress onPress) {
+            super(0, 0, 68, 20, Component.empty(), onPress, DEFAULT_NARRATION);
+            this.setting = setting;
         }
 
         @Override
         protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            UiButtonRenderer.draw(graphics, getX(), getY(), width, height,
-                    UiButtonRenderer.stateColor(UiTheme.CARD, active, isHoveredOrFocused(), false), height / 2);
+            renderThemedContent(graphics, mouseX, mouseY, delta);
+        }
+
+        @Override
+        public void renderThemedContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+            UiButtonRenderer.drawSpacedLabel(graphics, this, setting.value() ? "ON" : "OFF");
+        }
+
+        @Override
+        public boolean isSelected() {
+            return setting.value();
+        }
+
+    }
+
+    private static final class BackButton extends Button implements ThemedButtonContent {
+        private BackButton(OnPress onPress) {
+            super(0, 0, 24, UiButtonRenderer.BUTTON_HEIGHT,
+                    UiTheme.text("Back to module list"), onPress, DEFAULT_NARRATION);
+        }
+
+        @Override
+        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+            renderThemedContent(graphics, mouseX, mouseY, delta);
+        }
+
+        @Override
+        public void renderThemedContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
             IconTexture.drawBack(graphics, getX() + width / 2, getY() + height / 2, 12);
         }
+
     }
 }

@@ -86,9 +86,7 @@ public final class TansClient implements ClientModInitializer {
         Path launcherThemePath = configDirectory.getParent().resolve("htr-theme.json");
         themeOverridePath = configDirectory.resolve("theme-override.json");
         launcherTheme = ThemeConfig.load(launcherThemePath, LOGGER);
-        UiTheme.apply(Files.isRegularFile(themeOverridePath)
-                ? ThemeConfig.load(themeOverridePath, LOGGER)
-                : launcherTheme);
+        UiTheme.apply(launcherTheme);
         LoadingTracker.mark("Loading modules", "Registering HTR modules");
         ClientModules.register(MODULES, INPUT);
         moduleConfigPath = configDirectory.resolve("modules.json");
@@ -102,6 +100,7 @@ public final class TansClient implements ClientModInitializer {
         } catch (IOException error) {
             LOGGER.error("Could not load HTR Client Mod module configuration.", error);
         }
+        applyConfiguredTheme();
         Path hudProfilesPath = configDirectory.resolve("hud-profiles.json");
         try {
             hudProfiles = HudProfileStore.load(hudProfilesPath, MODULES, LOGGER);
@@ -328,11 +327,25 @@ public final class TansClient implements ClientModInitializer {
         return UiTheme.currentTheme();
     }
 
+    public static void applyConfiguredTheme() {
+        ThemeConfig theme;
+        if (PREFERENCES.useLauncherTheme().value()) {
+            theme = launcherTheme;
+        } else if (themeOverridePath != null && Files.isRegularFile(themeOverridePath)) {
+            theme = ThemeConfig.load(themeOverridePath, LOGGER);
+        } else {
+            theme = ThemeConfig.defaults();
+        }
+        UiTheme.apply(theme);
+        PREFERENCES.themeColor().setValue(theme.accentColor());
+    }
+
     public static void saveThemeOverride(ThemeConfig theme) throws IOException {
         if (themeOverridePath == null) {
             throw new IOException("HTR Client Mod theme configuration path is not initialized.");
         }
         theme.save(themeOverridePath);
+        PREFERENCES.useLauncherTheme().setValue(false);
         UiTheme.apply(theme);
         PREFERENCES.themeColor().setValue(theme.accentColor());
         saveModuleConfig();
@@ -343,6 +356,7 @@ public final class TansClient implements ClientModInitializer {
             throw new IOException("HTR Client Mod theme configuration path is not initialized.");
         }
         Files.deleteIfExists(themeOverridePath);
+        PREFERENCES.useLauncherTheme().setValue(true);
         UiTheme.apply(launcherTheme);
         PREFERENCES.themeColor().setValue(launcherTheme.accentColor());
         saveModuleConfig();

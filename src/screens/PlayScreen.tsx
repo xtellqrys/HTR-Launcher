@@ -1,25 +1,28 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MicrosoftMark } from '../components/MicrosoftMark';
+import { MinecraftSkinHead } from '../components/MinecraftSkinHead';
+import { TypingWordmark } from '../components/TypingWordmark';
 import { useAppStore } from '../stores/appStore';
 import { useAccountStore } from '../stores/appStore';
 import { useVersionStore } from '../stores/appStore';
 import { useProfileStore } from '../stores/appStore';
 import { useTexturePackStore } from '../stores/appStore';
 import { useMusicStore } from '../stores/appStore';
-import { Play, User, Box as Cube, Loader2, AlertCircle, CheckCircle, Plus, ChevronDown, Image, FolderOpen, RefreshCw, Search, Settings as SettingsIcon, X } from 'lucide-react';
-import { isTauri } from '@tauri-apps/api/core';
+import { Play, User, Box as Cube, Loader2, AlertCircle, CheckCircle, Plus, ChevronDown, Image, FolderOpen, RefreshCw, Search, Settings as SettingsIcon, X, Shirt, Upload, RotateCcw } from 'lucide-react';
+import { convertFileSrc, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { SkinPreview } from '../components/SkinPreview';
 import { AnchoredPopover } from '../components/AnchoredPopover';
 import { AnchoredSelect } from '../components/AnchoredSelect';
 import { LauncherNews } from '../components/LauncherNews';
 import { getPerformanceJvmArgs } from '../lib/performance';
 import { createHtrThemeConfig } from '../lib/themes';
+import { getMinecraftTextureUrl } from '../lib/minecraftSkin';
 import {
   authenticateOffline,
   authenticateMicrosoft,
   cancelGameLaunch,
+  deleteAccountSkin,
   getMinecraftDirectory,
   getMediaGameBridge,
   launchGame,
@@ -27,18 +30,15 @@ import {
   openVersionsFolder,
   detectJava,
   prepareMinecraftVersion,
+  refreshAccount,
+  resetMinecraftSkin,
+  saveAccountSkin,
+  selectFile,
   showMessage,
+  uploadMinecraftSkin,
 } from '../tauri-commands';
 
 const FEATURED_VERSION_ID = '1.21.11';
-
-function getGreeting(hour = new Date().getHours()) {
-  if (hour < 5) return 'Good night';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  if (hour < 21) return 'Good evening';
-  return 'Good night';
-}
 
 export function PlayScreen() {
   const {
@@ -57,7 +57,7 @@ export function PlayScreen() {
     logs,
     setLaunchLogExpanded,
   } = useAppStore();
-  const { accounts, activeAccountId, addAccount, setActiveAccount, refreshAccount: refreshAccountStore } = useAccountStore();
+  const { accounts, activeAccountId, addAccount, setActiveAccount, updateAccount, refreshAccount: refreshAccountStore } = useAccountStore();
   const { versions, manifest, selectedVersionId, setSelectedVersion, fetchVersions, filter, setFilter, search, setSearch, isLoading: versionsLoading } = useVersionStore();
   const { profiles, activeProfileId, createProfile, updateProfile, setActiveProfile } = useProfileStore();
   const { packs } = useTexturePackStore();
@@ -77,6 +77,13 @@ export function PlayScreen() {
     navigator.onLine
   );
   const loaderMatch = selectedVersionId?.match(/^(fabric|forge|quilt|neoforge)-loader-[^-]+-(.+)$/);
+  const loaderName = loaderMatch
+    ? `${loaderMatch[1][0].toUpperCase()}${loaderMatch[1].slice(1)}`
+    : selectedVersionId ? 'Vanilla' : 'Not selected';
+  const memoryMax = activeProfile?.memory.max ?? settings.game.defaultMemory.max;
+  const memoryLabel = memoryMax >= 1024
+    ? `${(memoryMax / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} GB`
+    : `${memoryMax} MB`;
   const versionSummary = selectedVersionId
     ? loaderMatch
       ? `${loaderMatch[2]} with ${loaderMatch[1][0].toUpperCase()}${loaderMatch[1].slice(1)}`
@@ -88,6 +95,9 @@ export function PlayScreen() {
   const showProfileMenu = activePopoverId === 'play-profile';
   const [isPreparingVersion, setIsPreparingVersion] = useState(false);
   const [isAuthenticatingMicrosoft, setIsAuthenticatingMicrosoft] = useState(false);
+  const [isSkinBusy, setIsSkinBusy] = useState(false);
+  const [skinVariant, setSkinVariant] = useState<'classic' | 'slim'>('classic');
+  const [skinToast, setSkinToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const [localVersions, setLocalVersions] = useState<string[]>([]);
   const [isLoadingLocalVersions, setIsLoadingLocalVersions] = useState(false);
   const [offlineUsername, setOfflineUsername] = useState('');
@@ -95,6 +105,19 @@ export function PlayScreen() {
   const accountSelectorRef = useRef<HTMLButtonElement>(null);
   const versionSelectorRef = useRef<HTMLButtonElement>(null);
   const profileSelectorRef = useRef<HTMLButtonElement>(null);
+  const skinHeadUrl = activeAccount?.localSkin?.path && isTauri()
+    ? convertFileSrc(activeAccount.localSkin.path)
+    : getMinecraftTextureUrl(activeSkin?.url);
+
+  useEffect(() => {
+    setSkinVariant(activeAccount?.skinVariant ?? activeAccount?.localSkin?.variant ?? activeSkin?.variant ?? 'classic');
+  }, [activeAccount?.id, activeAccount?.skinVariant, activeAccount?.localSkin?.variant, activeSkin?.variant]);
+
+  useEffect(() => {
+    if (!skinToast) return;
+    const timeout = window.setTimeout(() => setSkinToast(null), 3600);
+    return () => window.clearTimeout(timeout);
+  }, [skinToast]);
 
   React.useEffect(() => {
     if (!isTauri()) return;
@@ -280,6 +303,13 @@ export function PlayScreen() {
       }
 
       throwIfLaunchCancelled();
+      const htrTheme = createHtrThemeConfig(
+        settings.theme,
+        settings.background,
+        settings.glassIntensity,
+        settings.solidMode,
+        settings.reduceMotion,
+      );
       const result = await launchGame({
         account: accountForLaunch,
         versionId: selectedVersionId,
@@ -289,13 +319,11 @@ export function PlayScreen() {
         jvmArgs,
         memory,
         resourcePacks: enabledPacks.map(p => p.path),
-        htrTheme: createHtrThemeConfig(
-          settings.theme,
-          settings.background,
-          settings.glassIntensity,
-          settings.solidMode,
-          settings.reduceMotion,
-        ),
+        htrTheme,
+        applyLauncherTheme: settings.game.applyLauncherTheme,
+        offlineSkinVariant: accountForLaunch.type === 'offline' && accountForLaunch.localSkin
+          ? accountForLaunch.localSkin.variant
+          : undefined,
       });
 
       if (result.success) {
@@ -324,13 +352,19 @@ export function PlayScreen() {
         throw new Error(result.error || 'Launch failed');
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Launch failed';
+      const message = error instanceof Error
+        ? error.message
+        : typeof error === 'string'
+          ? error
+          : error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+            ? error.message
+            : 'Launch failed';
       if (useAppStore.getState().launchCancelRequested || message.toLowerCase().includes('launch cancelled')) {
         addLog({ level: 'info', message: 'Game launch cancelled' });
       } else {
         setLaunchError(message);
-        addLog({ level: 'error', message: 'Launch failed', context: { error: message } });
-        showMessage({ title: 'Launch Failed', message, kind: 'error' });
+        addLog({ level: 'error', message: `Launch failed: ${message}`, context: { error: message } });
+        setLaunchLogExpanded(true);
       }
       clearLaunchCancelRequest();
       setIsLaunching(false);
@@ -340,7 +374,7 @@ export function PlayScreen() {
 
   const handleCopyFailureDiagnostics = async () => {
     const diagnostics = {
-      application: 'HTR Launcher',
+      application: '.gg/htrdx',
       capturedAt: new Date().toISOString(),
       platform: navigator.userAgent,
       error: launchError,
@@ -358,6 +392,118 @@ export function PlayScreen() {
       const message = error instanceof Error ? error.message : String(error);
       addLog({ level: 'error', message: 'Could not copy launch diagnostics', context: { error: message } });
       await showMessage({ title: 'Copy Diagnostics Failed', message, kind: 'error' });
+    }
+  };
+
+  const handleSkinVariantChange = (variant: 'classic' | 'slim') => {
+    setSkinVariant(variant);
+    if (!activeAccount) return;
+    updateAccount(activeAccount.id, {
+      skinVariant: variant,
+      localSkin: activeAccount.localSkin
+        ? { ...activeAccount.localSkin, variant }
+        : undefined,
+    });
+  };
+
+  const handleUploadSkin = async () => {
+    if (!activeAccount || isSkinBusy) return;
+    setIsSkinBusy(true);
+    let remoteUploadComplete = false;
+    try {
+      if (!isTauri()) throw new Error('Skin uploads are available in the desktop launcher.');
+      const filePath = await selectFile({
+        title: 'Choose a Minecraft skin PNG',
+        filters: [{ name: 'PNG skin', extensions: ['png'] }],
+      });
+      if (!filePath) return;
+
+      let accountForUpload = activeAccount;
+      if (activeAccount.type === 'microsoft') {
+        if (!activeAccount.accessToken || (activeAccount.expiresAt && activeAccount.expiresAt <= Date.now() + 60_000)) {
+          accountForUpload = await refreshAccount(activeAccount);
+          updateAccount(activeAccount.id, accountForUpload);
+        }
+        if (!accountForUpload.accessToken) {
+          throw new Error('Microsoft account refresh did not return a valid Minecraft access token. Sign in again.');
+        }
+        await uploadMinecraftSkin(accountForUpload.accessToken, filePath, skinVariant);
+        remoteUploadComplete = true;
+      } else if (activeAccount.type !== 'offline') {
+        throw new Error('Skin uploads are supported for Microsoft and offline accounts.');
+      }
+
+      const savedPath = await saveAccountSkin(activeAccount.id, filePath);
+      const fileName = filePath.split(/[\\/]/).pop() || 'skin.png';
+      updateAccount(activeAccount.id, {
+        skinVariant,
+        localSkin: { path: savedPath, fileName, variant: skinVariant },
+      });
+      setSkinToast({ kind: 'success', message: activeAccount.type === 'microsoft' ? 'Skin uploaded to your Minecraft account.' : 'Skin saved for offline play.' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const notice = remoteUploadComplete
+        ? `Skin uploaded to Minecraft, but its local preview could not be saved: ${message}`
+        : message;
+      setSkinToast({ kind: 'error', message: notice });
+      addLog({ level: 'error', message: 'Could not upload or save Minecraft skin', context: { error: notice } });
+    } finally {
+      setIsSkinBusy(false);
+    }
+  };
+
+  const handleResetSkin = async () => {
+    if (!activeAccount || isSkinBusy) return;
+    setIsSkinBusy(true);
+    let remoteResetComplete = false;
+    try {
+      if (!isTauri()) throw new Error('Skin management is available in the desktop launcher.');
+      if (activeAccount.type === 'microsoft') {
+        let accountForReset = activeAccount;
+        if (!activeAccount.accessToken || (activeAccount.expiresAt && activeAccount.expiresAt <= Date.now() + 60_000)) {
+          accountForReset = await refreshAccount(activeAccount);
+          updateAccount(activeAccount.id, accountForReset);
+        }
+        if (!accountForReset.accessToken) {
+          throw new Error('Microsoft account refresh did not return a valid Minecraft access token. Sign in again.');
+        }
+        await resetMinecraftSkin(accountForReset.accessToken);
+        remoteResetComplete = true;
+      } else if (activeAccount.type !== 'offline') {
+        throw new Error('Skin reset is supported for Microsoft and offline accounts.');
+      }
+
+      try {
+        await deleteAccountSkin(activeAccount.id);
+      } catch (error) {
+        if (!remoteResetComplete) throw error;
+        const message = error instanceof Error ? error.message : String(error);
+        updateAccount(activeAccount.id, {
+          localSkin: undefined,
+          skinVariant: 'classic',
+          profile: activeAccount.profile
+            ? { ...activeAccount.profile, skins: [] }
+            : undefined,
+        });
+        setSkinVariant('classic');
+        setSkinToast({ kind: 'error', message: `Minecraft skin reset, but the launcher could not remove its local copy: ${message}` });
+        return;
+      }
+      updateAccount(activeAccount.id, {
+        localSkin: undefined,
+        skinVariant: 'classic',
+        profile: remoteResetComplete && activeAccount.profile
+          ? { ...activeAccount.profile, skins: [] }
+          : activeAccount.profile,
+      });
+      setSkinVariant('classic');
+      setSkinToast({ kind: 'success', message: 'Skin reset to the default.' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setSkinToast({ kind: 'error', message });
+      addLog({ level: 'error', message: 'Could not reset Minecraft skin', context: { error: message } });
+    } finally {
+      setIsSkinBusy(false);
     }
   };
 
@@ -488,7 +634,7 @@ export function PlayScreen() {
   }, [activeProfile?.versionId]);
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5 animate-in">
+    <div className="play-screen max-w-7xl mx-auto space-y-5 animate-in">
       {isLaunching && launchProgress && (
         <div className="launch-experience-overlay" role="status" aria-live="polite">
           <div className="launch-experience-card">
@@ -511,13 +657,9 @@ export function PlayScreen() {
                   style={{ strokeDashoffset: 301.59 * (1 - Math.min(100, Math.max(0, launchProgress.progress)) / 100) }}
                 />
               </svg>
-              {launchProgress.stage === 'Game started!' ? (
-                <CheckCircle className="launch-ring-icon launch-ring-icon--success" aria-hidden="true" />
-              ) : (
-                <img src="/htr-launcher-logo.jpg" alt="" className="launch-ring-logo" />
-              )}
+              <TypingWordmark className="launch-ring-wordmark" reducedMotion={settings.reduceMotion} />
             </div>
-            <p className="launch-experience-brand">HTR LAUNCHER</p>
+            <p className="launch-experience-brand">.GG/HTRDX</p>
             <h2 className="launch-experience-title">
               {launchProgress.stage === 'Game started!' ? 'You’re all set' : 'Getting your world ready'}
             </h2>
@@ -536,21 +678,21 @@ export function PlayScreen() {
           </div>
         </div>
       )}
-      <section className="play-hero relative isolate min-h-56 overflow-hidden rounded-xl p-6 sm:p-8">
-        <div className="relative z-10 flex min-h-40 flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          <div className="min-w-0">
-            <p className="text-small font-medium uppercase tracking-[0.12em] text-text-subtle">HTR Launcher</p>
-            <h1 className="mt-3 text-2xl font-semibold leading-tight sm:text-3xl">
-              {getGreeting()},{' '}
-              <span className="inline-block max-w-[min(48vw,25rem)] truncate align-bottom" title={playerName}>
-                {playerName}
+      <section className="play-hero relative isolate overflow-hidden rounded-xl p-6 sm:p-8">
+        <div className="relative z-10">
+          <p className="play-section-label">Dashboard</p>
+          <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
+            <h1 className="flex items-center gap-2 text-2xl font-semibold leading-tight sm:text-3xl">
+              {activeAccount && <MinecraftSkinHead account={activeAccount} size={32} />}
+              <span>
+                Welcome back,{' '}
+                <span className="play-welcome-name inline-block max-w-[min(48vw,25rem)] truncate align-bottom" title={playerName}>
+                  {playerName}
+                </span>
               </span>
             </h1>
-            <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-text-muted">
-              <span
-                className={`h-2 w-2 rounded-full ${accountIsOnline ? 'bg-success' : 'bg-text-subtle'}`}
-                aria-hidden="true"
-              />
+            <div className="play-status-row flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-online={accountIsOnline}>
+              <span className={`h-2 w-2 rounded-full ${accountIsOnline ? 'bg-success' : 'bg-text-subtle'}`} aria-hidden="true" />
               <span>{activeAccount ? (accountIsOnline ? 'Online account' : 'Offline account') : 'No account selected'}</span>
               <span className="text-text-subtle" aria-hidden="true">·</span>
               <span className="max-w-full truncate">{versionSummary}</span>
@@ -562,118 +704,15 @@ export function PlayScreen() {
               )}
             </div>
           </div>
-          <div className="flex items-start gap-3 sm:items-center">
-            <button
-              type="button"
-              onClick={() => setActiveTab('settings')}
-              className="btn-secondary btn-icon h-12 w-12"
-              aria-label="Open launch settings"
-              title="Launch settings"
-            >
-              <SettingsIcon className="h-5 w-5" />
-            </button>
-            <div className="flex flex-col items-end gap-2">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleLaunch}
-                  disabled={isLaunching || !canLaunch}
-                  className={[
-                    'btn-primary launch-button min-w-[152px] justify-center gap-2 rounded-pill px-6 py-3 text-body',
-                    isLaunching ? 'launch-button--active' : '',
-                    launchProgress?.stage === 'Game started!' ? 'launch-button--success' : '',
-                  ].filter(Boolean).join(' ')}
-                >
-                  {launchProgress?.stage === 'Game started!' ? (
-                    <CheckCircle className="h-5 w-5" />
-                  ) : isLaunching || isPreparingVersion ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <Play className="h-5 w-5" />
-                  )}
-                  <span>
-                    {isPreparingVersion
-                      ? 'Preparing version...'
-                      : isLaunching
-                        ? 'Launching...'
-                        : 'Play'}
-                  </span>
-                </button>
-                {isLaunching && launchProgress?.stage !== 'Game started!' && (
-                  <button
-                    type="button"
-                    onClick={() => void handleCancelLaunch()}
-                    disabled={launchProgress?.stage === 'Cancelling launch...'}
-                    className="btn-secondary btn-icon h-10 w-10 text-danger hover:bg-danger-muted"
-                    aria-label="Cancel game launch"
-                    title="Cancel game launch"
-                  >
-                    {launchProgress?.stage === 'Cancelling launch...'
-                      ? <Loader2 className="h-5 w-5 animate-spin" />
-                      : <X className="h-5 w-5" />}
-                  </button>
-                )}
-              </div>
-              {!canLaunch && (
-                <div className="space-y-1 text-right text-text-subtle">
-                  {!activeAccount && <p>Add an account to play</p>}
-                  {!selectedVersionId && <p>Select a version to play</p>}
-                  {isPreparingVersion && <p>Preparing the selected version…</p>}
-                </div>
-              )}
-              {launchProgress && (
-                <div className="launch-progress w-full max-w-[280px] space-y-2" role="status" aria-live="polite">
-                  <div className="flex items-center justify-between text-small">
-                    <span>{launchProgress.stage}</span>
-                    <span>{launchProgress.progress}%</span>
-                  </div>
-                  <div
-                    className="launch-progress-track h-2 overflow-hidden rounded-full"
-                    role="progressbar"
-                    aria-label="Game launch progress"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={launchProgress.progress}
-                  >
-                    <div
-                      className="launch-progress-fill h-full"
-                      style={{ width: `${launchProgress.progress}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-              {launchError && (
-                <div className="max-w-[420px] rounded-md border border-danger/50 bg-danger-muted p-3 text-left" role="alert">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-text">Launch failed</p>
-                      <p className="mt-1 break-words text-caption text-text-muted">{launchError}</p>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className="btn-secondary px-3 py-1.5 text-caption" onClick={() => setLaunchLogExpanded(true)}>
-                      View logs
-                    </button>
-                    <button type="button" className="btn-secondary px-3 py-1.5 text-caption" onClick={() => void handleCopyFailureDiagnostics()}>
-                      Copy diagnostics
-                    </button>
-                    <button type="button" className="btn-secondary px-3 py-1.5 text-caption" onClick={() => void handleLaunch()}>
-                      Retry
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(260px,0.8fr)]">
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3">
+      <div className="play-dashboard-grid grid gap-5">
+        <div className="play-primary-column space-y-4">
+          <div className="play-selectors grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="glass-surface relative min-w-0 rounded-lg p-4">
               <div className="min-w-0">
-            <h2 className="mb-2 text-caption font-medium text-text-muted">Account</h2>
+            <h2 className="play-section-label">Account</h2>
 
             <AnchoredPopover
               id="play-account-menu"
@@ -749,13 +788,7 @@ export function PlayScreen() {
                         }`}
                       >
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-primary">
-                            {account.type === 'microsoft' ? (
-                              <MicrosoftMark className="h-5 w-5" />
-                            ) : (
-                              <User className="h-5 w-5" />
-                            )}
-                          </div>
+                          <MinecraftSkinHead account={account} size={32} />
                           <div className="min-w-0">
                             <p className="truncate font-medium" title={account.username}>{account.username}</p>
                             {account.type === 'microsoft' ? (
@@ -806,13 +839,9 @@ export function PlayScreen() {
                 className={`w-full text-left flex items-center gap-3 rounded-md px-3 py-3 transition-all duration-fast hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 activeAccount ? 'bg-surface-elevated hover:bg-surface' : 'bg-warning-muted'
               }`}>
-                <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-muted text-primary">
-                  {activeAccount?.type === 'microsoft' ? (
-                    <MicrosoftMark className="h-6 w-6" />
-                  ) : (
-                    <User className="h-6 w-6" />
-                  )}
-                </div>
+                {activeAccount
+                  ? <MinecraftSkinHead account={activeAccount} size={32} />
+                  : <User className="h-6 w-6 text-primary" aria-hidden="true" />}
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{activeAccount?.username || 'No account selected'}</p>
                   <p className="text-caption text-text-muted capitalize">{activeAccount?.type || 'Click to add account'}</p>
@@ -827,7 +856,7 @@ export function PlayScreen() {
           <div className="glass-surface relative min-w-0 rounded-lg p-4">
             <div className="min-w-0">
               <div className="min-w-0">
-              <h2 className="mb-2 text-caption font-medium text-text-muted">Version</h2>
+              <h2 className="play-section-label">Version</h2>
 
             <AnchoredPopover
               id="play-version-menu"
@@ -1062,7 +1091,7 @@ export function PlayScreen() {
           <div className="glass-surface relative min-w-0 rounded-lg p-4">
             <div className="min-w-0">
               <div className="min-w-0">
-            <h2 className="mb-2 text-caption font-medium text-text-muted">Profile</h2>
+            <h2 className="play-section-label">Profile</h2>
 
             <AnchoredPopover
               id="play-profile-menu"
@@ -1184,7 +1213,174 @@ export function PlayScreen() {
           </div>
               </div>
             </div>
+
+          <div className="glass-surface relative flex min-w-0 flex-col rounded-lg p-4">
+            <h2 className="play-section-label">Skin</h2>
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md border border-border bg-primary-muted"
+                role={skinHeadUrl ? 'img' : undefined}
+                aria-label={skinHeadUrl ? `${playerName}'s skin preview` : undefined}
+                style={skinHeadUrl ? {
+                  backgroundImage: `url("${skinHeadUrl}")`,
+                  backgroundPosition: '14.2857% 14.2857%',
+                  backgroundSize: '800% 800%',
+                } : undefined}
+              >
+                {!skinHeadUrl && <Shirt className="absolute inset-2 h-6 w-6 text-primary" aria-hidden="true" />}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-medium" title={activeAccount?.localSkin?.fileName || undefined}>
+                  {activeAccount?.localSkin?.fileName || (activeSkin ? 'Minecraft account skin' : 'Default skin')}
+                </p>
+                <p className="truncate text-caption text-text-muted">
+                  {activeAccount ? `${activeAccount.username} · ${skinVariant === 'slim' ? 'Slim' : 'Classic'}` : 'Select an account to manage skins'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleUploadSkin()}
+              disabled={!activeAccount || activeAccount.type === 'mojang' || isSkinBusy}
+              className="btn-secondary mt-3 w-full justify-center gap-2 px-3 py-2 text-caption"
+              title={activeAccount?.type === 'mojang' ? 'Mojang password accounts are no longer supported for skin uploads.' : undefined}
+            >
+              {isSkinBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              Upload skin
+            </button>
+            <div className="mt-3 flex items-center gap-1" role="group" aria-label="Skin model">
+              {(['classic', 'slim'] as const).map((variant) => (
+                <button
+                  key={variant}
+                  type="button"
+                  aria-pressed={skinVariant === variant}
+                  onClick={() => handleSkinVariantChange(variant)}
+                  disabled={!activeAccount}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-caption capitalize transition-colors ${
+                    skinVariant === variant ? 'bg-primary/15 text-primary' : 'text-text-muted hover:bg-surface-elevated'
+                  }`}
+                >
+                  {variant}
+                </button>
+              ))}
+            </div>
+            {activeAccount?.type === 'offline' && (
+              <p className="mt-1 text-[10px] leading-snug text-text-subtle">
+                Offline model shape is determined by the Minecraft profile.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleResetSkin()}
+              disabled={!activeAccount || isSkinBusy || (!activeAccount.localSkin && !activeSkin)}
+              className="btn-ghost mt-2 w-full justify-center px-2 py-1 text-caption"
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              Reset to default
+            </button>
           </div>
+          </div>
+
+          <section className="glass-surface space-y-3 rounded-lg p-4" aria-label="Launch controls">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="flex items-center gap-2 text-caption text-text-muted" role="status" aria-live="polite">
+                <span className={`h-2 w-2 rounded-full ${canLaunch && !isLaunching ? 'bg-success' : 'bg-text-subtle'}`} aria-hidden="true" />
+                {isLaunching
+                  ? launchProgress?.stage || 'Launching...'
+                  : canLaunch
+                    ? 'Ready to launch'
+                    : !activeAccount
+                      ? 'Add an account to play'
+                      : !selectedVersionId
+                        ? 'Select a version to play'
+                        : 'Preparing the selected version'}
+              </p>
+              <div className="flex w-full gap-2 sm:w-auto sm:flex-1">
+                <button
+                  type="button"
+                  onClick={handleLaunch}
+                  disabled={isLaunching || !canLaunch}
+                  className={[
+                    'btn-primary launch-button min-h-12 flex-1 justify-center gap-2 rounded-xl px-6 py-3 text-body',
+                    isLaunching ? 'launch-button--active' : '',
+                    launchProgress?.stage === 'Game started!' ? 'launch-button--success' : '',
+                  ].filter(Boolean).join(' ')}
+                >
+                  {launchProgress?.stage === 'Game started!' ? (
+                    <CheckCircle className="h-5 w-5" />
+                  ) : isLaunching || isPreparingVersion ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Play className="h-5 w-5" />
+                  )}
+                  <span>{isPreparingVersion ? 'Preparing version...' : isLaunching ? 'Launching...' : 'Play'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className="btn-secondary btn-icon h-12 w-12 shrink-0"
+                  aria-label="Open launch settings"
+                  title="Launch settings"
+                >
+                  <SettingsIcon className="h-5 w-5" />
+                </button>
+                {isLaunching && launchProgress?.stage !== 'Game started!' && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCancelLaunch()}
+                    disabled={launchProgress?.stage === 'Cancelling launch...'}
+                    className="btn-secondary btn-icon h-12 w-12 shrink-0 text-danger hover:bg-danger-muted"
+                    aria-label="Cancel game launch"
+                    title="Cancel game launch"
+                  >
+                    {launchProgress?.stage === 'Cancelling launch...'
+                      ? <Loader2 className="h-5 w-5 animate-spin" />
+                      : <X className="h-5 w-5" />}
+                  </button>
+                )}
+              </div>
+            </div>
+            {launchProgress && (
+              <div className="launch-progress space-y-2" role="status" aria-live="polite">
+                <div className="flex items-center justify-between text-small">
+                  <span>{launchProgress.stage}</span>
+                  <span>{launchProgress.progress}%</span>
+                </div>
+                <div
+                  className="launch-progress-track h-2 overflow-hidden rounded-full"
+                  role="progressbar"
+                  aria-label="Game launch progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={launchProgress.progress}
+                >
+                  <div className="launch-progress-fill h-full" style={{ width: `${launchProgress.progress}%` }} />
+                </div>
+              </div>
+            )}
+            {launchError && (
+              <div className="rounded-md border border-danger/50 bg-danger-muted p-3" role="alert">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-text">Launch failed</p>
+                    <p className="mt-1 break-words text-caption text-text-muted">{launchError}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="btn-secondary px-3 py-1.5 text-caption" onClick={() => setLaunchLogExpanded(true)}>
+                    View logs
+                  </button>
+                  <button type="button" className="btn-secondary px-3 py-1.5 text-caption" onClick={() => void handleCopyFailureDiagnostics()}>
+                    Copy diagnostics
+                  </button>
+                  <button type="button" className="btn-secondary px-3 py-1.5 text-caption" onClick={() => void handleLaunch()}>
+                    Retry
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
 
           {enabledPacks.length > 0 && (
             <div className="glass-surface rounded-lg p-4">
@@ -1201,21 +1397,34 @@ export function PlayScreen() {
           )}
         </div>
 
-        <div className="space-y-4">
-          <SkinPreview
-            playerName={activeAccount?.username || null}
-            accountType={activeAccount?.type}
-            skinUrl={activeSkin?.url}
-            variant={activeSkin?.variant}
-            onAddAccount={() => {
-              requestAddAccountDialog();
-              setActiveTab('accounts');
-            }}
-          />
-
-        </div>
+        <section className="play-glance glass-surface" aria-labelledby="play-glance-title">
+          <h2 id="play-glance-title" className="play-section-label">At a glance</h2>
+          <dl>
+            <div><dt>Instances</dt><dd>{profiles.length}</dd></div>
+            <div><dt>Memory</dt><dd>{memoryLabel}</dd></div>
+            <div><dt>Loader</dt><dd>{loaderName}</dd></div>
+            <div><dt>Client</dt><dd>{selectedVersionId || 'Not selected'}</dd></div>
+          </dl>
+        </section>
 
       </div>
+
+      {skinToast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border p-4 shadow-xl ${
+            skinToast.kind === 'success' ? 'border-success/40 bg-surface-elevated' : 'border-danger/50 bg-danger-muted'
+          }`}
+          role={skinToast.kind === 'error' ? 'alert' : 'status'}
+          aria-live={skinToast.kind === 'error' ? 'assertive' : 'polite'}
+        >
+          <div className="flex items-start gap-2">
+            {skinToast.kind === 'success'
+              ? <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+              : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />}
+            <p className="text-caption">{skinToast.message}</p>
+          </div>
+        </div>
+      )}
 
       <LauncherNews feedUrl={settings.newsFeedUrl} />
 

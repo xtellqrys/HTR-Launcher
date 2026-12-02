@@ -37,6 +37,18 @@ public final class ClientPreferences {
             "Use the compact HTR loading overlay while Minecraft reloads resources.",
             true
     );
+    private final BooleanSetting useLauncherTheme = new BooleanSetting(
+            "use-launcher-theme",
+            "Use launcher theme",
+            "Use the colors and gradient supplied by HTR Launcher.",
+            true
+    );
+    private final BooleanSetting animatedBackground = new BooleanSetting(
+            "animated-background",
+            "Animated background",
+            "Animate the launcher theme gradient across menu screens.",
+            true
+    );
     private final NumberSetting vanillaUiOpacity = new NumberSetting(
             "vanilla-ui-opacity",
             "Menu tint opacity",
@@ -86,7 +98,7 @@ public final class ClientPreferences {
             "theme-color",
             "Theme color",
             "",
-            0xFFB8A7E8
+            0xFF79A9E8
     );
 
     public BooleanSetting hudEditMode() {
@@ -115,6 +127,14 @@ public final class ClientPreferences {
 
     public BooleanSetting htrLoadingScreen() {
         return htrLoadingScreen;
+    }
+
+    public BooleanSetting useLauncherTheme() {
+        return useLauncherTheme;
+    }
+
+    public BooleanSetting animatedBackground() {
+        return animatedBackground;
     }
 
     public NumberSetting vanillaUiOpacity() {
@@ -150,6 +170,8 @@ public final class ClientPreferences {
         json.add("vanillaUiBlurEnabled", vanillaUiBlurEnabled.toJson());
         json.add("vanillaUiTextShadow", vanillaUiTextShadow.toJson());
         json.add("htrLoadingScreen", htrLoadingScreen.toJson());
+        json.add("useLauncherTheme", useLauncherTheme.toJson());
+        json.add("animatedBackground", animatedBackground.toJson());
         json.add("vanillaUiOpacity", vanillaUiOpacity.toJson());
         json.add("vanillaUiTextScale", vanillaUiTextScale.toJson());
         json.add("globalHudScale", globalHudScale.toJson());
@@ -171,6 +193,8 @@ public final class ClientPreferences {
         loadIfPresent(object, "vanillaUiBlurEnabled", vanillaUiBlurEnabled);
         loadIfPresent(object, "vanillaUiTextShadow", vanillaUiTextShadow);
         loadIfPresent(object, "htrLoadingScreen", htrLoadingScreen);
+        loadIfPresent(object, "useLauncherTheme", useLauncherTheme);
+        loadIfPresent(object, "animatedBackground", animatedBackground);
         loadIfPresent(object, "vanillaUiOpacity", vanillaUiOpacity);
         loadIfPresent(object, "vanillaUiTextScale", vanillaUiTextScale);
         loadIfPresent(object, "globalHudScale", globalHudScale);
@@ -187,6 +211,8 @@ public final class ClientPreferences {
         vanillaUiBlurEnabled.reset();
         vanillaUiTextShadow.reset();
         htrLoadingScreen.reset();
+        useLauncherTheme.reset();
+        animatedBackground.reset();
         vanillaUiOpacity.reset();
         vanillaUiTextScale.reset();
         globalHudScale.reset();

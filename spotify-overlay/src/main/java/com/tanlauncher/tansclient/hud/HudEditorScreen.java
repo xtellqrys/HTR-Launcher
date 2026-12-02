@@ -3,6 +3,7 @@ package com.tanlauncher.tansclient.hud;
 import com.tanlauncher.tansclient.config.ClientPreferences;
 import com.tanlauncher.tansclient.core.ModuleManager;
 import com.tanlauncher.tansclient.ui.UiShape;
+import com.tanlauncher.tansclient.ui.UiScreenTheme;
 import com.tanlauncher.tansclient.ui.UiText;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
@@ -44,7 +45,6 @@ public final class HudEditorScreen extends Screen {
     private int panelHeight;
     private int toolbarTop;
     private int profileButtonWidth;
-    private int toolbarDividerX = -1;
     private double dragOffsetX;
     private double dragOffsetY;
     private double resizeStartX;
@@ -59,6 +59,8 @@ public final class HudEditorScreen extends Screen {
     private boolean forceToolbarVisible;
     private boolean pendingLayoutChanges;
     private String statusMessage = "";
+    private final long openedAtNanos = System.nanoTime();
+    private int actionsPerRow = 9;
 
     public HudEditorScreen(
             Screen parent,
@@ -84,15 +86,18 @@ public final class HudEditorScreen extends Screen {
     protected void init() {
         toolbarWidgets.clear();
         toolbarActionWidgets.clear();
-        toolbarDividerX = -1;
-        panelWidth = Math.max(1, Math.min(this.width - 16, 720));
-        panelLeft = Math.max(12, (this.width - panelWidth) / 2);
-        boolean compact = panelWidth < 700;
-        panelHeight = compact ? 106 : 82;
+        panelWidth = Math.max(1, Math.min(Math.max(1, this.width - 16), 720));
+        panelLeft = Math.max(0, (this.width - panelWidth) / 2);
+        int actionAreaWidth = Math.max(1, panelWidth - UiTheme.SPACE_2 * 2);
+        actionsPerRow = Math.max(1, Math.min(9,
+                (actionAreaWidth + UiTheme.SPACE_1) / (60 + UiTheme.SPACE_1)));
+        int actionRows = (9 + actionsPerRow - 1) / actionsPerRow;
+        panelHeight = UiTheme.SPACE_6 + actionRows
+                * (UiTheme.SMALL_CONTROL_HEIGHT + UiTheme.SPACE_1) + UiTheme.SPACE_4;
         toolbarTop = findToolbarTop();
 
-        int rowOneY = toolbarTop + UiTheme.SPACE_5;
-        profileButtonWidth = Math.min(160, Math.max(96, panelWidth / 3));
+        int rowOneY = toolbarTop + UiTheme.SPACE_3 * 2;
+        profileButtonWidth = Math.min(160, Math.max(72, actionAreaWidth / 3));
         profileButton = Button.builder(profileLabel(), button -> {
                     profileDropdownOpen = !profileDropdownOpen;
                     updateToolbarWidgetVisibility();
@@ -103,50 +108,46 @@ public final class HudEditorScreen extends Screen {
         addToolbarWidget(profileButton);
 
         int nameLeft = panelLeft + UiTheme.SPACE_2 * 2 + profileButtonWidth;
-        int nameWidth = Math.max(1, panelLeft + panelWidth - UiTheme.SPACE_2 - nameLeft);
+        int nameWidth = Math.max(32, panelLeft + panelWidth - UiTheme.SPACE_2 - nameLeft);
         profileName = new EditBox(this.font, nameLeft, rowOneY, nameWidth, UiTheme.SMALL_CONTROL_HEIGHT,
                 Component.literal("Profile name"));
         profileName.setMaxLength(32);
         profileName.setValue(profiles.activeProfile());
         profileName.setHint(Component.literal("Profile name"));
         addToolbarWidget(profileName);
+        String[] actions = {
+                "New", "Duplicate", "Rename", "Delete",
+                "Import", "Export", gridLabel(), "Reset", "Done"
+        };
         int actionStartX = panelLeft + UiTheme.SPACE_2;
-        int actionWidth = panelWidth - UiTheme.SPACE_2 * 2;
-        String[] profileActions = {"New", "Duplicate", "Rename", "Delete"};
-        String[] otherActions = {"Import", "Export", gridLabel(), "Reset", "Done"};
-        int firstActionY = toolbarTop + UiTheme.SPACE_6;
-        if (compact) {
-            addActionGroup(profileActions, actionStartX, firstActionY, actionWidth);
-            addActionGroup(otherActions, actionStartX, firstActionY + UiTheme.SPACE_6, actionWidth);
-        } else {
-            String[] actions = {
-                    "New", "Duplicate", "Rename", "Delete",
-                    "Import", "Export", gridLabel(), "Reset", "Done"
-            };
-            addActionGroup(actions, actionStartX, firstActionY, actionWidth);
+        int actionWidth = actionAreaWidth;
+        int firstActionY = toolbarTop + UiTheme.SPACE_6 + UiTheme.SPACE_3;
+        for (int start = 0, row = 0; start < actions.length; start += actionsPerRow, row++) {
+            int end = Math.min(actions.length, start + actionsPerRow);
+            addActionGroup(java.util.Arrays.copyOfRange(actions, start, end),
+                    actionStartX, firstActionY + row * (UiTheme.SMALL_CONTROL_HEIGHT + UiTheme.SPACE_1),
+                    actionWidth);
         }
         updateProfileActions();
         updateToolbarWidgetVisibility();
     }
 
     private void addActionGroup(String[] actions, int left, int top, int availableWidth) {
-        boolean divided = actions.length == 9;
-        int[] widths = equalWidths(availableWidth - (divided ? UiTheme.SPACE_2 : 0), actions.length);
-        int x = left;
+        int gap = UiTheme.SPACE_1;
+        int buttonWidth = Math.max(1,
+                (availableWidth - (actionsPerRow - 1) * gap) / actionsPerRow);
+        int groupWidth = actions.length * buttonWidth + Math.max(0, actions.length - 1) * gap;
+        int x = left + Math.max(0, (availableWidth - groupWidth) / 2);
         for (int index = 0; index < actions.length; index++) {
-            if (divided && index == 4) {
-                toolbarDividerX = x + UiTheme.SPACE_2 / 2;
-                x += UiTheme.SPACE_2;
-            }
             String action = actions[index];
-            int width = widths[index];
+            int width = buttonWidth;
             if (action.equals("New") || action.equals("Duplicate")
                     || action.equals("Rename") || action.equals("Delete")) {
                 addProfileAction(action, x, top, width);
             } else {
                 addToolbarAction(action, x, top, width);
             }
-            x += width + UiTheme.SPACE_1;
+            x += width + gap;
         }
     }
 
@@ -256,11 +257,23 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, this.width, this.height, UiTheme.BACKDROP);
+        UiScreenTheme.applyBackground(graphics);
+        float progress = entranceProgress();
+        int fadeAlpha = Math.round((1.0F - progress) * 96);
+        if (fadeAlpha > 0) {
+            graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, fadeAlpha));
+        }
 
         Minecraft client = Minecraft.getInstance();
         float globalScale = preferences.globalHudScale().value().floatValue();
         clearDisabledSelection();
+        if (dragging != null) {
+            int guideX = dragging.screenX(client, globalScale);
+            int guideY = dragging.screenY(client, globalScale);
+            int guide = UiTheme.withAlpha(UiTheme.ACCENT, 72);
+            graphics.fill(guideX, 0, guideX + 1, this.height, guide);
+            graphics.fill(0, guideY, this.width, guideY + 1, guide);
+        }
         for (HudModule module : hudModules) {
             if (!module.isEnabled()) {
                 continue;
@@ -282,24 +295,21 @@ public final class HudEditorScreen extends Screen {
         }
 
         updateToolbarWidgetVisibility();
+        float slideOffset = toolbarSlideOffset();
+        int toolbarMouseY = Math.round(mouseY + slideOffset);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0.0F, -slideOffset);
         if (toolbarVisible()) {
-            UiShape.rounded(graphics, panelLeft, toolbarTop, panelLeft + panelWidth,
-                    toolbarTop + panelHeight, UiTheme.BORDER, UiTheme.RADIUS_PANEL);
-            UiShape.rounded(graphics, panelLeft + 1, toolbarTop + 1,
-                    panelLeft + panelWidth - 1, toolbarTop + panelHeight - 1,
-                    UiTheme.PANEL, Math.max(0, UiTheme.RADIUS_PANEL - 1));
+            UiShape.glassPanel(graphics, panelLeft, toolbarTop,
+                    panelLeft + panelWidth, toolbarTop + panelHeight, UiTheme.RADIUS_PANEL);
             graphics.drawString(this.font, UiTheme.text("HUD EDITOR"),
                     panelLeft + UiTheme.SPACE_2, toolbarTop + UiTheme.SPACE_1, UiTheme.TEXT);
+            int hintX = panelLeft + this.font.width(UiTheme.text("HUD EDITOR")) + UiTheme.SPACE_3;
             graphics.drawString(this.font,
                     UiTheme.text(UiText.clamp(this.font,
                             "Drag / arrows nudge / Space hides / G grid / H toolbar",
-                            Math.max(1, panelWidth - 102 - UiTheme.SPACE_2))),
-                    panelLeft + 102, toolbarTop + UiTheme.SPACE_1, UiTheme.TEXT_SECONDARY);
-            if (toolbarDividerX >= 0) {
-                graphics.fill(toolbarDividerX, toolbarTop + UiTheme.SPACE_6,
-                        toolbarDividerX + 1, toolbarTop + UiTheme.SPACE_6 + UiTheme.SMALL_CONTROL_HEIGHT,
-                        UiTheme.BORDER);
-            }
+                            Math.max(1, panelLeft + panelWidth - UiTheme.SPACE_2 - hintX))),
+                    hintX, toolbarTop + UiTheme.SPACE_1, UiTheme.TEXT_SECONDARY);
         }
 
         if (!statusMessage.isEmpty()) {
@@ -307,10 +317,24 @@ public final class HudEditorScreen extends Screen {
                             this.font, statusMessage, Math.max(1, this.width - UiTheme.SPACE_4))),
                     this.width / 2, this.height - UiTheme.SPACE_5, UiTheme.TEXT_SECONDARY);
         }
-        super.render(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mouseX, toolbarMouseY, delta);
         if (profileDropdownOpen && toolbarVisible()) {
-            renderProfileDropdown(graphics, mouseX, mouseY);
+            renderProfileDropdown(graphics, mouseX, toolbarMouseY);
         }
+        graphics.pose().popMatrix();
+    }
+
+    private float entranceProgress() {
+        if (UiTheme.REDUCE_MOTION) {
+            return 1.0F;
+        }
+        float elapsed = (System.nanoTime() - openedAtNanos) / 180_000_000.0F;
+        float progress = Math.max(0.0F, Math.min(1.0F, elapsed));
+        return 1.0F - (float) Math.pow(1.0F - progress, 3.0);
+    }
+
+    private float toolbarSlideOffset() {
+        return UiTheme.REDUCE_MOTION ? 0.0F : (1.0F - entranceProgress()) * 8.0F;
     }
 
     private void renderProfileDropdown(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -341,6 +365,8 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double toolbarY = event.y() + toolbarSlideOffset();
+        MouseButtonEvent toolbarEvent = new MouseButtonEvent(event.x(), toolbarY, event.buttonInfo());
         if (profileDropdownOpen && toolbarVisible()) {
             List<String> names = profiles.profileNames();
             int rowHeight = UiTheme.CONTROL_HEIGHT;
@@ -350,20 +376,20 @@ public final class HudEditorScreen extends Screen {
             int right = left + profileButton.getWidth();
             int bottom = top + visibleRows * rowHeight;
             if (event.button() == 0 && event.x() >= left && event.x() < right
-                    && event.y() >= top && event.y() < bottom) {
-                int index = (int) ((event.y() - top) / rowHeight);
+                    && toolbarY >= top && toolbarY < bottom) {
+                int index = (int) ((toolbarY - top) / rowHeight);
                 selectProfile(names.get(index));
                 return true;
             }
             if (event.x() >= profileButton.getX() && event.x() < profileButton.getX() + profileButton.getWidth()
-                    && event.y() >= profileButton.getY()
-                    && event.y() < profileButton.getY() + profileButton.getHeight()) {
-                return super.mouseClicked(event, doubleClick);
+                    && toolbarY >= profileButton.getY()
+                    && toolbarY < profileButton.getY() + profileButton.getHeight()) {
+                return super.mouseClicked(toolbarEvent, doubleClick);
             }
             profileDropdownOpen = false;
             updateToolbarWidgetVisibility();
         }
-        if (super.mouseClicked(event, doubleClick)) {
+        if (super.mouseClicked(toolbarEvent, doubleClick)) {
             return true;
         }
         if (event.button() != 0) {
@@ -406,7 +432,11 @@ public final class HudEditorScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
         if (event.button() != 0 || (dragging == null && resizing == null)) {
-            return super.mouseDragged(event, deltaX, deltaY);
+            return super.mouseDragged(
+                    new MouseButtonEvent(event.x(), event.y() + toolbarSlideOffset(), event.buttonInfo()),
+                    deltaX,
+                    deltaY
+            );
         }
         Minecraft client = Minecraft.getInstance();
         float globalScale = preferences.globalHudScale().value().floatValue();
@@ -445,11 +475,13 @@ public final class HudEditorScreen extends Screen {
         resizing = null;
         toolbarTop = findToolbarTop();
         updateToolbarWidgetVisibility();
-        return super.mouseReleased(event);
+        return super.mouseReleased(
+                new MouseButtonEvent(event.x(), event.y() + toolbarSlideOffset(), event.buttonInfo()));
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        double toolbarY = mouseY + toolbarSlideOffset();
         if (profileDropdownOpen && toolbarVisible()) {
             int rowHeight = UiTheme.CONTROL_HEIGHT;
             int visibleRows = Math.min(profiles.profileNames().size(), Math.max(1, (this.height - 16) / rowHeight));
@@ -457,7 +489,7 @@ public final class HudEditorScreen extends Screen {
             int top = profileDropdownTop(visibleRows);
             int right = left + profileButton.getWidth();
             int bottom = top + visibleRows * rowHeight;
-            if (mouseX >= left && mouseX < right && mouseY >= top && mouseY < bottom) {
+            if (mouseX >= left && mouseX < right && toolbarY >= top && toolbarY < bottom) {
                 return true;
             }
         }
@@ -475,7 +507,12 @@ public final class HudEditorScreen extends Screen {
                 return true;
             }
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        return super.mouseScrolled(mouseX, toolbarY, horizontalAmount, verticalAmount);
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        super.mouseMoved(mouseX, mouseY + toolbarSlideOffset());
     }
 
     @Override
@@ -645,13 +682,6 @@ public final class HudEditorScreen extends Screen {
     private Component profileLabel() {
         int labelWidth = Math.max(1, profileButtonWidth - this.font.width("Profile:  v"));
         return Component.literal("Profile: " + UiText.clamp(this.font, profiles.activeProfile(), labelWidth) + " v");
-    }
-
-    private static int[] equalWidths(int availableWidth, int count) {
-        int baseWidth = Math.max(1, (availableWidth - (count - 1) * UiTheme.SPACE_1) / count);
-        int[] widths = new int[count];
-        java.util.Arrays.fill(widths, baseWidth);
-        return widths;
     }
 
     private int snap(

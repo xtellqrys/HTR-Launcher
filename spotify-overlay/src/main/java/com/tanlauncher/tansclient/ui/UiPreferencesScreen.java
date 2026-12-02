@@ -49,29 +49,44 @@ public final class UiPreferencesScreen extends Screen {
                 })
                 .bounds(controlLeft, rowY(1), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
+        addRenderableWidget(Button.builder(UiTheme.text(launcherThemeLabel()), button -> {
+                    preferences.useLauncherTheme().setValue(!preferences.useLauncherTheme().value());
+                    TansClient.applyConfiguredTheme();
+                    button.setMessage(UiTheme.text(launcherThemeLabel()));
+                    TansClient.saveModuleConfig();
+                })
+                .bounds(controlLeft, rowY(2), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .build());
+        addRenderableWidget(Button.builder(UiTheme.text(animatedBackgroundLabel()), button -> {
+                    preferences.animatedBackground().setValue(!preferences.animatedBackground().value());
+                    button.setMessage(UiTheme.text(animatedBackgroundLabel()));
+                    TansClient.saveModuleConfig();
+                })
+                .bounds(controlLeft, rowY(3), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .build());
 
         addRenderableWidget(Button.builder(UiTheme.text("−"), button -> adjust(preferences.vanillaUiOpacity(), -1))
-                .bounds(controlLeft, rowY(2), 78, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft, rowY(4), 78, UiTheme.CONTROL_HEIGHT)
                 .build());
         Button opacityValue = Button.builder(UiTheme.text(opacityLabel()), button -> {})
-                .bounds(controlLeft + 86, rowY(2), 78, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft + 86, rowY(4), 78, UiTheme.CONTROL_HEIGHT)
                 .build();
         opacityValue.active = false;
         addRenderableWidget(opacityValue);
         addRenderableWidget(Button.builder(UiTheme.text("+"), button -> adjust(preferences.vanillaUiOpacity(), 1))
-                .bounds(controlLeft + 172, rowY(2), 78, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft + 172, rowY(4), 78, UiTheme.CONTROL_HEIGHT)
                 .build());
 
         addRenderableWidget(Button.builder(UiTheme.text("−"), button -> adjust(preferences.vanillaUiTextScale(), -1))
-                .bounds(controlLeft, rowY(3), 78, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft, rowY(5), 78, UiTheme.CONTROL_HEIGHT)
                 .build());
         Button textScaleValue = Button.builder(UiTheme.text(textScaleLabel()), button -> {})
-                .bounds(controlLeft + 86, rowY(3), 78, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft + 86, rowY(5), 78, UiTheme.CONTROL_HEIGHT)
                 .build();
         textScaleValue.active = false;
         addRenderableWidget(textScaleValue);
         addRenderableWidget(Button.builder(UiTheme.text("+"), button -> adjust(preferences.vanillaUiTextScale(), 1))
-                .bounds(controlLeft + 172, rowY(3), 78, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft + 172, rowY(5), 78, UiTheme.CONTROL_HEIGHT)
                 .build());
 
         addRenderableWidget(Button.builder(UiTheme.text(shadowLabel()), button -> {
@@ -79,7 +94,7 @@ public final class UiPreferencesScreen extends Screen {
                     button.setMessage(UiTheme.text(shadowLabel()));
                     TansClient.saveModuleConfig();
                 })
-                .bounds(controlLeft, rowY(4), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft, rowY(6), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(UiTheme.text(unicodeFontLabel()), button -> {
                     Minecraft client = Minecraft.getInstance();
@@ -87,15 +102,20 @@ public final class UiPreferencesScreen extends Screen {
                     client.options.save();
                     button.setMessage(UiTheme.text(unicodeFontLabel()));
                 })
-                .bounds(controlLeft, rowY(5), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft, rowY(7), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
-                .bounds(panel.left() + panel.width() - 96, panel.top() + panel.height() - 36, 76, 22)
+                .bounds(panel.left() + panel.width() - 96, panel.top() + panel.height() - 36,
+                        76, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
 
     private int rowY(int row) {
         return contentTop + row * ROW_GAP;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }
 
     private void adjust(NumberSetting setting, int direction) {
@@ -114,6 +134,8 @@ public final class UiPreferencesScreen extends Screen {
         String[] labels = {
                 "Use vanilla look",
                 "Menu background blur",
+                "Use launcher theme",
+                "Animated background",
                 "Tint opacity",
                 "Text size",
                 "Text shadow",
@@ -139,6 +161,16 @@ public final class UiPreferencesScreen extends Screen {
     private static String blurLabel() {
         return "Blur menu backgrounds: "
                 + (TansClient.preferences().vanillaUiBlurEnabled().value() ? "On" : "Off");
+    }
+
+    private static String launcherThemeLabel() {
+        return "Use launcher theme: "
+                + (TansClient.preferences().useLauncherTheme().value() ? "On" : "Off");
+    }
+
+    private static String animatedBackgroundLabel() {
+        return "Animated background: "
+                + (TansClient.preferences().animatedBackground().value() ? "On" : "Off");
     }
 
     private static String opacityLabel() {

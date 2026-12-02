@@ -25,7 +25,9 @@ class ThemeConfigTest {
                   "dangerColor": "#B42332",
                   "cornerRadius": 14,
                   "gradientStart": "#10191A",
+                  "gradientMiddle": "#76D8BA",
                   "gradientEnd": "#202F30",
+                  "gradientAngle": 225,
                   "fontFamily": "minecraft:uniform",
                   "blurEnabled": false,
                   "reduceMotion": true,
@@ -48,7 +50,9 @@ class ThemeConfigTest {
         assertEquals(0xFFB42332, theme.dangerColor());
         assertEquals(14, theme.cornerRadius());
         assertEquals(0xFF10191A, theme.gradientStartColor());
+        assertEquals(0xFF76D8BA, theme.gradientMiddleColor());
         assertEquals(0xFF202F30, theme.gradientEndColor());
+        assertEquals(225, theme.gradientAngle());
         assertEquals("minecraft:uniform", theme.fontFamily());
         assertEquals(false, theme.blurEnabled());
         assertEquals(true, theme.reduceMotion());
@@ -75,7 +79,7 @@ class ThemeConfigTest {
 
         ThemeConfig theme = ThemeConfig.load(themeFile, LoggerFactory.getLogger(ThemeConfigTest.class));
 
-        assertEquals(0xFFB69CFF, theme.primaryColor());
+        assertEquals(0xFF79A9E8, theme.primaryColor());
         assertEquals(12, theme.cornerRadius());
         assertEquals(18, theme.designTokens().glass().blurRadius());
     }
@@ -95,6 +99,8 @@ class ThemeConfigTest {
         ThemeConfig theme = ThemeConfig.load(themeFile, LoggerFactory.getLogger(ThemeConfigTest.class));
 
         assertEquals(0xFF10191A, theme.gradientStartColor());
+        assertEquals(0xFF76D8BA, theme.gradientMiddleColor());
+        assertEquals(135, theme.gradientAngle());
         assertEquals("tansclient:inter", theme.fontFamily());
         assertEquals(true, theme.blurEnabled());
         assertEquals(false, theme.reduceMotion());

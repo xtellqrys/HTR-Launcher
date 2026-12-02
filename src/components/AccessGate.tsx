@@ -134,7 +134,7 @@ export function AccessGate({
     <main className="access-gate">
       <section className="access-card" aria-labelledby="access-title">
         <div className="access-mark" aria-hidden="true">HTR</div>
-        <p className="access-eyebrow">HTR Launcher</p>
+        <p className="access-eyebrow">.gg/htrdx</p>
         <h1 id="access-title">{title}</h1>
         <p className="access-description">{description}</p>
 

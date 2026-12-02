@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import type { AppSettings, TabId, OnboardingState, LaunchLogEntry, Account, GameVersion, GameProfile, TexturePack, MusicTrack } from '../types/index';
 import { invokeNative } from '../lib/tauri';
 import { normalizeTheme } from '../lib/themes';
+import { markStartupTask } from '../lib/startupReadiness';
 
 interface AppState {
   activeTab: TabId;
@@ -50,6 +51,7 @@ const defaultSettings: AppSettings = {
   backgroundIntensity: 36,
   backgroundSpeed: 45,
   lowPowerMode: false,
+  showStartupAnimation: true,
   newsFeedUrl: '',
   background: { type: 'theme', value: 'midnight' },
   music: {
@@ -66,6 +68,7 @@ const defaultSettings: AppSettings = {
     customJvmArgs: '',
     gameDirectory: '',
     performanceProfile: 'balanced',
+    applyLauncherTheme: true,
   },
   window: { width: 1280, height: 800, isMaximized: false, afterLaunch: 'stay' },
 };
@@ -153,7 +156,14 @@ export const useAppStore = create<AppState>()(
     {
       name: 'tans-launcher-app',
       storage: createJSONStorage(() => localStorage),
-      version: 5,
+      version: 6,
+      onRehydrateStorage: () => (_state, error) => {
+        markStartupTask(
+          'settings',
+          error ? 'failed' : 'ready',
+          error ? `Could not load launcher settings: ${error instanceof Error ? error.message : String(error)}` : undefined,
+        );
+      },
       migrate: (persistedState, version) => {
         const state = (persistedState ?? {}) as Partial<AppState>;
         const settings = state.settings;
@@ -191,6 +201,7 @@ export const useAppStore = create<AppState>()(
             backgroundIntensity: settings?.backgroundIntensity ?? defaultSettings.backgroundIntensity,
             backgroundSpeed: settings?.backgroundSpeed ?? defaultSettings.backgroundSpeed,
             lowPowerMode: settings?.lowPowerMode ?? defaultSettings.lowPowerMode,
+            showStartupAnimation: settings?.showStartupAnimation ?? defaultSettings.showStartupAnimation,
             music: {
               ...defaultSettings.music,
               ...settings?.music,
@@ -203,6 +214,7 @@ export const useAppStore = create<AppState>()(
             game: {
               ...defaultSettings.game,
               ...settings?.game,
+              applyLauncherTheme: settings?.game?.applyLauncherTheme ?? defaultSettings.game.applyLauncherTheme,
             },
             window: {
               ...defaultSettings.window,
@@ -270,6 +282,13 @@ export const useAccountStore = create<AccountState>()(
       name: 'tans-launcher-accounts',
       storage: createJSONStorage(() => localStorage),
       version: 1,
+      onRehydrateStorage: () => (_state, error) => {
+        markStartupTask(
+          'accounts',
+          error ? 'failed' : 'ready',
+          error ? `Could not load accounts: ${error instanceof Error ? error.message : String(error)}` : undefined,
+        );
+      },
       migrate: (persistedState) => {
         const state = (persistedState ?? {}) as Partial<AccountState>;
         return {
@@ -365,6 +384,13 @@ export const useProfileStore = create<ProfileState>()(
       name: 'tans-launcher-profiles',
       storage: createJSONStorage(() => localStorage),
       version: 1,
+      onRehydrateStorage: () => (_state, error) => {
+        markStartupTask(
+          'instances',
+          error ? 'failed' : 'ready',
+          error ? `Could not load instances: ${error instanceof Error ? error.message : String(error)}` : undefined,
+        );
+      },
       migrate: (persistedState) => {
         const state = (persistedState ?? {}) as Partial<ProfileState>;
         return {

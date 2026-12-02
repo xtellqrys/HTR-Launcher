@@ -20,10 +20,7 @@ public final class HtrScreenChrome {
         int top = panel.top();
         int width = panel.width();
         int height = panel.height();
-        UiShape.gradient(
-                graphics, 0, 0, screenWidth, screenHeight,
-                UiTheme.GRADIENT_START, UiTheme.GRADIENT_END, 72
-        );
+        UiScreenTheme.drawThemeBackground(graphics, 0, 0, screenWidth, screenHeight, 255);
         UiShape.rounded(graphics, left, top, left + width, top + height,
                 UiTheme.PANEL, UiTheme.RADIUS_PANEL);
         graphics.fill(left + 16, top + 64, left + width - 16, top + 65, UiTheme.ACCENT);

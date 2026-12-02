@@ -3,13 +3,14 @@ import { Download, Loader2, X } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { check, type DownloadEvent, type Update } from '@tauri-apps/plugin-updater';
 import { useAppStore } from '../stores/appStore';
+import { markStartupTask } from '../lib/startupReadiness';
 
 interface DownloadProgress {
   downloaded: number;
   total: number | null;
 }
 
-export function UpdatePrompt() {
+export function UpdatePrompt({ showPrompt = true }: { showPrompt?: boolean }) {
   const { addLog } = useAppStore();
   const updateRef = useRef<Update | null>(null);
   const [update, setUpdate] = useState<Update | null>(null);
@@ -18,8 +19,12 @@ export function UpdatePrompt() {
   const [installError, setInstallError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isTauri() || import.meta.env.DEV) return;
+    if (!isTauri() || import.meta.env.DEV) {
+      markStartupTask('updates', 'ready');
+      return;
+    }
     let active = true;
+    let startupError: string | undefined;
 
     void check().then((availableUpdate) => {
       if (!active) {
@@ -44,11 +49,18 @@ export function UpdatePrompt() {
         });
       }
     }).catch((error: unknown) => {
+      startupError = error instanceof Error ? error.message : String(error);
       addLog({
         level: 'warn',
         message: 'Could not check for launcher updates',
-        context: { error: error instanceof Error ? error.message : String(error) },
+        context: { error: startupError },
       });
+    }).finally(() => {
+      markStartupTask(
+        'updates',
+        startupError ? 'failed' : 'ready',
+        startupError ? `Could not check for launcher updates: ${startupError}` : undefined,
+      );
     });
 
     return () => {
@@ -128,7 +140,7 @@ export function UpdatePrompt() {
     }
   };
 
-  if (!update) return null;
+  if (!update || !showPrompt) return null;
 
   const progressPercent = progress?.total
     ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100))
@@ -149,7 +161,7 @@ export function UpdatePrompt() {
               <Download className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 id="update-title" className="text-title font-semibold">HTR Launcher update</h2>
+              <h2 id="update-title" className="text-title font-semibold">.gg/htrdx update</h2>
               <p className="text-caption text-text-muted">Version {update.version} is ready to install.</p>
             </div>
           </div>
@@ -161,7 +173,7 @@ export function UpdatePrompt() {
         </div>
 
         <div id="update-description" className="mt-4 max-h-40 overflow-y-auto whitespace-pre-wrap text-caption text-text-muted">
-          {update.body || 'Install the latest HTR Launcher improvements and fixes.'}
+          {update.body || 'Install the latest .gg/htrdx improvements and fixes.'}
         </div>
 
         {isInstalling && progress && (

@@ -6,11 +6,11 @@ export const DESIGN_TOKENS = {
     sizes: { caption: 12, small: 11, body: 14, title: 16, heading: 20, pageTitle: 28, display: 40 },
     lineHeights: { caption: 16, small: 16, body: 21, title: 24, heading: 28, pageTitle: 34, display: 48 },
   },
-  radii: { xs: 6, sm: 8, md: 12, lg: 16, xl: 24, panel: 24, pill: 999 },
+  radii: { xs: 6, sm: 8, md: 12, lg: 16, xl: 24, panel: 16, pill: 999 },
   glass: {
-    surfaceOpacity: 82,
-    strongSurfaceOpacity: 94,
-    subtleSurfaceOpacity: 62,
+    surfaceOpacity: 72,
+    strongSurfaceOpacity: 88,
+    subtleSurfaceOpacity: 56,
     blurRadius: 18,
     borderOpacity: 8,
     highlightOpacity: 10,
@@ -45,7 +45,9 @@ export interface HtrThemeConfig {
   successColor: string;
   dangerColor: string;
   gradientStart: string;
+  gradientMiddle: string;
   gradientEnd: string;
+  gradientAngle: number;
   cornerRadius: number;
   fontFamily: 'tansclient:inter';
   blurEnabled: boolean;
@@ -77,14 +79,14 @@ export const themeOptions: Array<{
   {
     id: 'midnight',
     label: 'Midnight',
-    primaryColor: '#B69CFF',
-    accentColor: '#B69CFF',
-    backgroundColor: '#111318',
+    primaryColor: '#7C3AED',
+    accentColor: '#C084FC',
+    backgroundColor: '#0B0814',
     successColor: '#66D49B',
     dangerColor: '#FF7A7A',
-    gradientStart: '#111318',
-    gradientEnd: '#222630',
-    preview: 'linear-gradient(135deg, #111318, #222630)',
+    gradientStart: '#0B0814',
+    gradientEnd: '#120A1F',
+    preview: 'linear-gradient(135deg, #0b0814, #120a1f)',
   },
   {
     id: 'aurora',
@@ -148,14 +150,21 @@ export function createHtrThemeConfig(
 ): HtrThemeConfig {
   const selectedTheme = themeOptions.find((theme) => theme.id === themeId) ?? themeOptions[0];
   let gradientStart = selectedTheme.gradientStart;
+  let gradientMiddle = selectedTheme.primaryColor;
   let gradientEnd = selectedTheme.gradientEnd;
+  let gradientAngle = 135;
 
   if (background.type === 'black') {
     gradientStart = '#000000';
+    gradientMiddle = '#101010';
     gradientEnd = '#202020';
   } else if (background.type === 'custom') {
     gradientStart = isHexColor(background.startColor) ? background.startColor : gradientStart;
+    gradientMiddle = isHexColor(background.middleColor) ? background.middleColor : gradientMiddle;
     gradientEnd = isHexColor(background.endColor) ? background.endColor : gradientEnd;
+    gradientAngle = typeof background.angle === 'number' && Number.isFinite(background.angle)
+      ? Math.min(360, Math.max(0, background.angle))
+      : gradientAngle;
   }
 
   const glassTokens = glassIntensity === 'low'
@@ -190,7 +199,9 @@ export function createHtrThemeConfig(
     successColor: selectedTheme.successColor,
     dangerColor: selectedTheme.dangerColor,
     gradientStart,
+    gradientMiddle,
     gradientEnd,
+    gradientAngle,
     cornerRadius: DESIGN_TOKENS.radii.lg,
     fontFamily: 'tansclient:inter',
     blurEnabled: !solidMode,

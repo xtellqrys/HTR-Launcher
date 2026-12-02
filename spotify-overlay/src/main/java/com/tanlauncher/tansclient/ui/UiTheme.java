@@ -23,8 +23,11 @@ public final class UiTheme {
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static final Identifier INTER_FONT = Identifier.fromNamespaceAndPath("tansclient", "inter");
     private static ThemeConfig currentTheme = ThemeConfig.defaults();
+    public static int BG = 0xFF111318;
     public static int GRADIENT_START = 0xFF111318;
-    public static int GRADIENT_END = 0xFF201D29;
+    public static int GRADIENT_MIDDLE = 0xFF79A9E8;
+    public static int GRADIENT_END = 0xFF1E252E;
+    public static int GRADIENT_ANGLE = 135;
     public static boolean BLUR_ENABLED = true;
     public static boolean REDUCE_MOTION;
     public static int BLUR_RADIUS = 18;
@@ -41,11 +44,12 @@ public final class UiTheme {
     public static int TEXT_SECONDARY = 0xFFADB4C0;
     public static int TEXT_MUTED = 0xFF818A98;
     public static int ACCENT = 0xFF79A9E8;
+    public static int ACCENT_2 = 0xFF79A9E8;
     public static int SUCCESS = 0xFF66D49B;
     public static int DANGER = 0xFFFF7A7A;
     public static int LOCKED = 0xFF818A98;
-    public static final int CONTROL_HEIGHT = 24;
-    public static final int SMALL_CONTROL_HEIGHT = 20;
+    public static final int CONTROL_HEIGHT = 20;
+    public static final int SMALL_CONTROL_HEIGHT = 18;
     public static int RADIUS_SMALL = 4;
     public static int RADIUS_LARGE = 12;
     public static int RADIUS_PANEL = 16;
@@ -81,7 +85,10 @@ public final class UiTheme {
         ThemeConfig.Spacing spacing = tokens.spacing();
 
         GRADIENT_START = theme.gradientStartColor();
+        GRADIENT_MIDDLE = theme.gradientMiddleColor();
         GRADIENT_END = theme.gradientEndColor();
+        GRADIENT_ANGLE = theme.gradientAngle();
+        BG = theme.backgroundColor();
         BLUR_ENABLED = theme.blurEnabled() && glass.blurRadius() > 0;
         REDUCE_MOTION = theme.reduceMotion();
         BLUR_RADIUS = BLUR_ENABLED ? glass.blurRadius() : 0;
@@ -96,7 +103,8 @@ public final class UiTheme {
         BACKDROP = withAlpha(mix(background, theme.primaryColor() & 0x00FFFFFF, 0.08),
                 alpha(Math.max(28, glass.subtleSurfaceOpacity() / 2)));
         SHADOW = withAlpha(0x000000, alpha(glass.shadowOpacity()));
-        ACCENT = theme.accentColor();
+        ACCENT = theme.gradientMiddleColor();
+        ACCENT_2 = theme.accentColor();
         SUCCESS = theme.successColor();
         DANGER = theme.dangerColor();
         RADIUS_LARGE = theme.cornerRadius();

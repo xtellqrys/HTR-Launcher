@@ -23,7 +23,11 @@ pub struct HtrThemeConfig {
     #[serde(default = "default_danger_color")]
     pub danger_color: String,
     pub gradient_start: String,
+    #[serde(default)]
+    pub gradient_middle: String,
     pub gradient_end: String,
+    #[serde(default = "default_gradient_angle")]
+    pub gradient_angle: u16,
     pub corner_radius: u8,
     pub font_family: String,
     pub blur_enabled: bool,
@@ -31,6 +35,10 @@ pub struct HtrThemeConfig {
     pub reduce_motion: bool,
     #[serde(default = "default_design_tokens")]
     pub design_tokens: Value,
+}
+
+fn default_gradient_angle() -> u16 {
+    135
 }
 
 fn default_success_color() -> String {
@@ -173,12 +181,16 @@ fn validate_theme_config(theme: &HtrThemeConfig) -> Result<(), String> {
         theme.success_color.as_str(),
         theme.danger_color.as_str(),
         theme.gradient_start.as_str(),
+        theme.gradient_middle.as_str(),
         theme.gradient_end.as_str(),
     ]
     .iter()
     .all(|color| is_hex_color(color))
     {
         return Err("The HTR theme contains an invalid color.".into());
+    }
+    if theme.gradient_angle > 360 {
+        return Err("The HTR theme contains an invalid gradient angle.".into());
     }
     if !(2..=20).contains(&theme.corner_radius) {
         return Err("The HTR theme corner radius must be between 2 and 20.".into());
@@ -263,7 +275,9 @@ fn write_theme_config(game_dir: &str, theme: &HtrThemeConfig) -> Result<(), Stri
         "successColor": theme.success_color,
         "dangerColor": theme.danger_color,
         "gradientStart": theme.gradient_start,
+        "gradientMiddle": theme.gradient_middle,
         "gradientEnd": theme.gradient_end,
+        "gradientAngle": theme.gradient_angle,
         "cornerRadius": theme.corner_radius,
         "fontFamily": theme.font_family,
         "blurEnabled": theme.blur_enabled,
@@ -301,7 +315,9 @@ mod tests {
             success_color: "#66D49B".into(),
             danger_color: "#FF7A7A".into(),
             gradient_start: "#10191A".into(),
+            gradient_middle: "#76D8BA".into(),
             gradient_end: "#202F30".into(),
+            gradient_angle: 135,
             corner_radius: 12,
             font_family: "tansclient:inter".into(),
             blur_enabled: true,
@@ -407,6 +423,8 @@ mod tests {
         assert_eq!(theme["primaryColor"], "#76D8BA");
         assert_eq!(theme["successColor"], "#66D49B");
         assert_eq!(theme["dangerColor"], "#FF7A7A");
+        assert_eq!(theme["gradientMiddle"], "#76D8BA");
+        assert_eq!(theme["gradientAngle"], 135);
         assert_eq!(theme["designTokens"]["spacing"]["xl"], 24);
         assert_eq!(theme["designTokens"]["typography"]["sizes"]["body"], 14);
         fs::remove_dir_all(game_dir).expect("remove test directory");

@@ -68,7 +68,11 @@ public final class IconTexture {
         GEAR,
         THEME,
         SKINS,
-        MODULES
+        MODULES,
+        ACCOUNT,
+        SINGLEPLAYER,
+        MULTIPLAYER,
+        QUIT
     }
 
     public static void drawIcon(GuiGraphics graphics, Icon icon, int centerX, int centerY, int size) {
@@ -77,6 +81,10 @@ public final class IconTexture {
             case THEME -> drawTheme(graphics, centerX, centerY, size);
             case SKINS -> drawSkin(graphics, centerX, centerY, size);
             case MODULES -> drawModules(graphics, centerX, centerY, size);
+            case ACCOUNT -> drawAccount(graphics, centerX, centerY, size);
+            case SINGLEPLAYER -> drawPlayer(graphics, centerX, centerY, size);
+            case MULTIPLAYER -> drawPlayers(graphics, centerX, centerY, size);
+            case QUIT -> drawExit(graphics, centerX, centerY, size);
         }
     }
 
@@ -186,5 +194,55 @@ public final class IconTexture {
                 graphics.fill(x, y, x + unit, y + unit, UiTheme.ACCENT);
             }
         }
+    }
+
+    private static void drawAccount(GuiGraphics graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 7);
+        graphics.fill(centerX - unit * 2, centerY - unit * 3, centerX + unit * 2, centerY - unit,
+                UiTheme.ACCENT_2);
+        graphics.fill(centerX - unit * 2, centerY - unit, centerX + unit * 2, centerY + unit * 2,
+                UiTheme.TEXT_SECONDARY);
+        graphics.fill(centerX - unit * 3, centerY + unit, centerX + unit * 3, centerY + unit * 4,
+                UiTheme.TEXT_SECONDARY);
+    }
+
+    private static void drawPlayer(GuiGraphics graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 7);
+        graphics.fill(centerX - unit, centerY - unit * 3, centerX + unit + 1, centerY - unit,
+                UiTheme.ACCENT_2);
+        graphics.fill(centerX - unit * 2, centerY, centerX + unit * 2, centerY + unit * 3,
+                UiTheme.TEXT);
+        graphics.fill(centerX - unit * 3, centerY + unit, centerX - unit * 2, centerY + unit * 3,
+                UiTheme.TEXT);
+        graphics.fill(centerX + unit * 2, centerY + unit, centerX + unit * 3, centerY + unit * 3,
+                UiTheme.TEXT);
+    }
+
+    private static void drawPlayers(GuiGraphics graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 9);
+        graphics.fill(centerX - unit * 4, centerY - unit * 3, centerX - unit * 2, centerY - unit,
+                UiTheme.ACCENT_2);
+        graphics.fill(centerX + unit * 2, centerY - unit * 3, centerX + unit * 4, centerY - unit,
+                UiTheme.ACCENT_2);
+        graphics.fill(centerX - unit * 5, centerY, centerX - unit, centerY + unit * 3, UiTheme.TEXT);
+        graphics.fill(centerX + unit, centerY, centerX + unit * 5, centerY + unit * 3, UiTheme.TEXT);
+        graphics.fill(centerX - unit, centerY - unit, centerX + unit, centerY + unit * 3,
+                UiTheme.TEXT_SECONDARY);
+    }
+
+    private static void drawExit(GuiGraphics graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 7);
+        graphics.fill(centerX - unit * 3, centerY - unit * 4, centerX - unit * 2, centerY + unit * 4,
+                UiTheme.TEXT);
+        graphics.fill(centerX - unit * 3, centerY - unit * 4, centerX + unit, centerY - unit * 3,
+                UiTheme.TEXT);
+        graphics.fill(centerX - unit * 3, centerY + unit * 3, centerX + unit, centerY + unit * 4,
+                UiTheme.TEXT);
+        graphics.fill(centerX, centerY - unit, centerX + unit * 4, centerY + unit,
+                UiTheme.ACCENT);
+        graphics.fill(centerX + unit * 2, centerY - unit * 3, centerX + unit * 4, centerY - unit,
+                UiTheme.ACCENT);
+        graphics.fill(centerX + unit * 2, centerY + unit, centerX + unit * 4, centerY + unit * 3,
+                UiTheme.ACCENT);
     }
 }

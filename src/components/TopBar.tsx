@@ -5,26 +5,11 @@ import { useProfileStore } from '../stores/appStore';
 import { AnchoredPopover } from './AnchoredPopover';
 import { QuickSearch } from './QuickSearch';
 import { MicrosoftMark } from './MicrosoftMark';
+import { MinecraftSkinHead } from './MinecraftSkinHead';
 import { Check, ChevronDown, Copy, Maximize, Minus, MoreHorizontal, User, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauri } from '@tauri-apps/api/core';
-import { getMinecraftTextureUrl } from '../lib/minecraftSkin';
-
-function AccountAvatar({ skinUrl, className = '' }: { skinUrl?: string; className?: string }) {
-  const trustedSkinUrl = getMinecraftTextureUrl(skinUrl);
-  return (
-    <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-muted text-primary ${className}`}>
-      <User className="h-4 w-4" aria-hidden="true" />
-      {trustedSkinUrl && (
-        <span
-          className="minecraft-skin-head absolute inset-0"
-          style={{ backgroundImage: `url("${trustedSkinUrl}")` }}
-          aria-hidden="true"
-        />
-      )}
-    </span>
-  );
-}
+import appPackage from '../../package.json';
 
 export function TopBar() {
   const {
@@ -146,16 +131,20 @@ export function TopBar() {
 
   return (
     <header
-      className="drag-region glass-surface sticky top-0 z-[var(--z-sticky)] flex h-12 items-center justify-between gap-4 px-4"
+      className="launcher-topbar drag-region glass-surface sticky top-0 z-[var(--z-sticky)] items-center gap-4 px-4"
       role="banner"
     >
-      <div className="drag-region no-drag flex min-w-0 flex-1 items-center">
+      <div className="topbar-search-slot drag-region no-drag flex min-w-0 items-center">
         <div className="w-full max-w-[520px]">
           <QuickSearch />
         </div>
       </div>
 
-      <div className="drag-region no-drag flex min-w-0 items-center gap-2">
+      <div className="topbar-actions drag-region no-drag flex min-w-0 items-center gap-2">
+        <div className="online-version-pill" data-online={isOnline} role="status" aria-label={`${isOnline ? 'Online' : 'Offline'} · version ${appPackage.version}`}>
+          <span aria-hidden="true" />
+          <span>{isOnline ? 'Online' : 'Offline'} · {appPackage.version}</span>
+        </div>
         <button
           type="button"
           ref={accountButtonRef}
@@ -166,7 +155,13 @@ export function TopBar() {
           aria-controls="top-account-popover"
           title={statusLabel}
         >
-          <AccountAvatar skinUrl={activeAccount?.profile?.skins[0]?.url} className="h-7 w-7" />
+          {activeAccount ? (
+            <MinecraftSkinHead account={activeAccount} size={32} />
+          ) : (
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary-muted text-primary">
+              <User className="h-4 w-4" aria-hidden="true" />
+            </span>
+          )}
           <span className="topbar-account-label min-w-0">
             <span className="block truncate text-small font-medium text-text">
               {activeAccount?.username || 'Add account'}
@@ -181,13 +176,22 @@ export function TopBar() {
           anchor={accountButtonRef.current}
           open={accountMenuOpen}
           onClose={() => setActivePopover(null)}
-          width={300}
+          width={340}
           align="right"
           className="p-2"
         >
-          <div className="mb-2 px-2 py-1">
-            <p className="text-caption font-medium text-text-muted">Saved accounts</p>
-            <p className="truncate text-small text-text-subtle">{activeAccount?.username || 'Choose an account'}</p>
+          <div className="mb-3 rounded-lg border border-border bg-surface-elevated p-3">
+            <p className="text-caption font-medium text-text-muted">Current account</p>
+            <div className="mt-2 flex min-w-0 items-center gap-3">
+              {activeAccount && <MinecraftSkinHead account={activeAccount} size={36} />}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body font-medium text-text">
+                  {activeAccount?.username || 'No account selected'}
+                </span>
+                <span className="block truncate text-caption text-text-subtle">{statusLabel}</span>
+              </span>
+              {activeAccount && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
+            </div>
           </div>
           <div className="max-h-64 space-y-1 overflow-y-auto">
             {accounts.map((account) => {
@@ -205,7 +209,7 @@ export function TopBar() {
                         selected ? 'bg-primary/10 text-text' : 'text-text hover:bg-surface-elevated'
                       }`}
                     >
-                      <AccountAvatar skinUrl={account.profile?.skins[0]?.url} className="h-9 w-9" />
+                      <MinecraftSkinHead account={account} size={32} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-body font-medium" title={account.username}>{account.username}</span>
                         <span className="flex flex-wrap items-center gap-2">
@@ -295,7 +299,7 @@ export function TopBar() {
         )}
       </div>
 
-      {currentWindow && <div className="drag-region no-drag flex items-center gap-1">
+      {currentWindow && <div className="topbar-window-controls drag-region no-drag flex items-center gap-1">
         <button
           type="button"
           onClick={handleMinimize}

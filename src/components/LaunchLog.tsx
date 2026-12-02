@@ -27,10 +27,10 @@ export function LaunchLog() {
   const filteredLogs = logs.filter((log) => filter === 'all' || log.level === filter);
 
   useEffect(() => {
-    if (autoScroll && logContainerRef.current) {
+    if (isExpanded && autoScroll && logContainerRef.current) {
       logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
     }
-  }, [filteredLogs.length, autoScroll]);
+  }, [filteredLogs.length, autoScroll, isExpanded]);
 
   const handleCopyLog = async (log: typeof logs[0]) => {
     const text = `[${new Date(log.timestamp).toISOString()}] [${log.level.toUpperCase()}] ${log.message}${
@@ -71,7 +71,7 @@ export function LaunchLog() {
 
   return (
     <div
-      className={`shrink-0 border-t border-border bg-surface transition-[height] duration-normal ${
+      className={`launch-log-panel shrink-0 border-t border-border bg-surface transition-[height] duration-normal ${
         isExpanded ? 'h-[min(28vh,200px)]' : 'h-10'
       }`}
       role="region"
@@ -123,7 +123,7 @@ export function LaunchLog() {
           <button type="button" onClick={handleCopyAll} className="btn-icon p-1" aria-label="Copy all logs">
             <Copy className="h-4 w-4" />
           </button>
-          <button type="button" onClick={clearLogs} className="btn-icon p-1" aria-label="Clear logs">
+          <button type="button" onClick={clearLogs} className="btn-icon launch-log-clear p-1" aria-label="Clear logs">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>}

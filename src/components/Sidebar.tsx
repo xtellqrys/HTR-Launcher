@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useAccountStore, useAppStore } from '../stores/appStore';
-import { Play, SquareUser, Settings, Image, Info, ChevronLeft, ChevronRight, Puzzle, Shirt, Newspaper, CircleUserRound, Compass } from 'lucide-react';
+import { useAppStore } from '../stores/appStore';
+import { Play, SquareUser, Settings, Image, Info, ChevronLeft, ChevronRight, Puzzle, Shirt, Newspaper, Compass } from 'lucide-react';
+import appPackage from '../../package.json';
 import type { TabId } from '../types';
 
 const primaryTabs: Array<{ id: TabId; label: string; icon: typeof Play }> = [
@@ -23,7 +24,6 @@ const COLLAPSE_BREAKPOINT = 900;
 
 export function Sidebar() {
   const { activeTab, setActiveTab, isSidebarCollapsed, toggleSidebar } = useAppStore();
-  const { accounts, activeAccountId } = useAccountStore();
   const [isNarrow, setIsNarrow] = useState(() => window.innerWidth <= COLLAPSE_BREAKPOINT);
 
   useEffect(() => {
@@ -35,7 +35,6 @@ export function Sidebar() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
   const collapsed = isSidebarCollapsed || isNarrow;
-  const activeAccount = accounts.find((account) => account.id === activeAccountId);
 
   const renderTab = ({ id, label, icon: Icon }: { id: TabId; label: string; icon: typeof Play }) => {
     const selected = id === 'profiles'
@@ -61,21 +60,18 @@ export function Sidebar() {
   return (
     <aside
       className={`launcher-sidebar flex shrink-0 flex-col transition-all duration-normal glass-surface ${
-        collapsed ? 'w-[72px]' : 'w-64'
+        collapsed ? 'w-[72px]' : 'w-56'
       }`}
     >
-      <div className={`flex h-16 items-center border-b border-border ${
+      <div className={`sidebar-brand flex items-center border-b border-border ${
         collapsed ? 'justify-center gap-1 px-1' : 'justify-between px-4'
       }`}>
-        <div className="flex items-center gap-3">
-          <img
-            src="/htr-launcher-logo.jpg"
-            alt=""
-            aria-hidden="true"
-            className={`${collapsed ? 'h-8 w-8' : 'h-10 w-10'} rounded-md object-cover`}
-          />
-          {!collapsed && <span className="font-semibold text-title">HTR Launcher</span>}
-        </div>
+        {!collapsed && (
+          <span className="min-w-0">
+            <span className="sidebar-brand-wordmark block truncate">.gg/htrdx</span>
+            <span className="sidebar-brand-subtitle block">MINECRAFT LAUNCHER</span>
+          </span>
+        )}
         <button
           onClick={toggleSidebar}
           className={`btn-icon shrink-0 ${collapsed ? 'h-6 w-6 p-1' : '-ml-1'} ${isNarrow ? 'hidden' : ''}`}
@@ -99,28 +95,19 @@ export function Sidebar() {
         </div>
       </nav>
 
-      <div className="border-t border-border px-2 py-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab('accounts')}
-          className={`mb-2 flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-surface-elevated ${
-            collapsed ? 'justify-center' : ''
-          } ${activeTab === 'accounts' ? 'bg-primary-muted' : ''}`}
-          aria-label={`Manage accounts${activeAccount ? `: ${activeAccount.username}` : ''}`}
-          title={activeAccount ? `${activeAccount.username} · Manage accounts` : 'Manage accounts'}
-          aria-current={activeTab === 'accounts' ? 'page' : undefined}
-        >
-          <CircleUserRound className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-          {!collapsed && (
-            <span className="min-w-0">
-              <span className="block truncate text-caption font-medium text-text">{activeAccount?.username || 'No account selected'}</span>
-              <span className="block text-small text-text-subtle">Account</span>
-            </span>
-          )}
-        </button>
+      <div className="sidebar-account-footer px-2 py-3">
         <nav className="space-y-1" aria-label="Utility navigation">
           {utilityTabs.slice(1).map(renderTab)}
         </nav>
+        {!collapsed && (
+          <div className="sidebar-meta mt-3 flex items-center justify-between gap-2 px-2">
+            <span className="sidebar-command-hint">v{appPackage.version}</span>
+            <span className="sidebar-command-hint flex items-center gap-1.5" title="Open command palette">
+              <span>Command palette</span>
+              <kbd>Ctrl</kbd><kbd>K</kbd>
+            </span>
+          </div>
+        )}
       </div>
     </aside>
   );

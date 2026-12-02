@@ -17,7 +17,9 @@ public record ThemeConfig(
         int backgroundColor,
         int cornerRadius,
         int gradientStartColor,
+        int gradientMiddleColor,
         int gradientEndColor,
+        int gradientAngle,
         String fontFamily,
         boolean blurEnabled,
         boolean reduceMotion,
@@ -28,12 +30,14 @@ public record ThemeConfig(
     private static final String DEFAULT_FONT = "tansclient:inter";
     private static final DesignTokens DEFAULT_TOKENS = DesignTokens.defaults();
     private static final ThemeConfig DEFAULTS = new ThemeConfig(
-            0xFFB69CFF,
-            0xFFB69CFF,
+            0xFF79A9E8,
+            0xFF79A9E8,
             0xFF111318,
             12,
             0xFF111318,
-            0xFF201D29,
+            0xFF79A9E8,
+            0xFF1E252E,
+            135,
             DEFAULT_FONT,
             true,
             false,
@@ -53,7 +57,7 @@ public record ThemeConfig(
             boolean blurEnabled
     ) {
         this(primaryColor, accentColor, backgroundColor, cornerRadius, gradientStartColor,
-                    gradientEndColor, fontFamily, blurEnabled, false, DEFAULT_TOKENS,
+                    primaryColor, gradientEndColor, 135, fontFamily, blurEnabled, false, DEFAULT_TOKENS,
                 0xFF66D49B, 0xFFFF7A7A);
     }
 
@@ -64,7 +68,9 @@ public record ThemeConfig(
                 backgroundColor,
                 cornerRadius,
                 backgroundColor,
+                primaryColor,
                 mix(backgroundColor, primaryColor, 0.12),
+                135,
                 DEFAULT_FONT,
                 true,
                 false,
@@ -93,7 +99,9 @@ public record ThemeConfig(
                     backgroundColor,
                     cornerRadius(root, logger),
                     color(root, "gradientStart", backgroundColor, logger),
+                    color(root, "gradientMiddle", primaryColor, logger),
                     color(root, "gradientEnd", mix(backgroundColor, primaryColor, 0.12), logger),
+                    gradientAngle(root, logger),
                     fontFamily(root, logger),
                     blurEnabled(root, logger),
                     reduceMotion(root, logger),
@@ -124,7 +132,9 @@ public record ThemeConfig(
         json.add("dangerColor", new JsonPrimitive(toHex(dangerColor)));
         json.addProperty("cornerRadius", cornerRadius);
         json.add("gradientStart", new JsonPrimitive(toHex(gradientStartColor)));
+        json.add("gradientMiddle", new JsonPrimitive(toHex(gradientMiddleColor)));
         json.add("gradientEnd", new JsonPrimitive(toHex(gradientEndColor)));
+        json.addProperty("gradientAngle", gradientAngle);
         json.addProperty("fontFamily", fontFamily);
         json.addProperty("blurEnabled", blurEnabled);
         json.addProperty("reduceMotion", reduceMotion);
@@ -204,6 +214,29 @@ public record ThemeConfig(
         if (value < 2 || value > 20) {
             logger.warn("Ignoring out-of-range HTR theme corner radius.");
             return DEFAULTS.cornerRadius();
+        }
+        return value;
+    }
+
+    private static int gradientAngle(JsonObject root, Logger logger) {
+        JsonElement element = root.get("gradientAngle");
+        if (element == null) {
+            return 135;
+        }
+        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            logger.warn("Ignoring invalid HTR theme gradient angle.");
+            return 135;
+        }
+        int value;
+        try {
+            value = element.getAsInt();
+        } catch (NumberFormatException error) {
+            logger.warn("Ignoring invalid HTR theme gradient angle.", error);
+            return 135;
+        }
+        if (value < 0 || value > 360) {
+            logger.warn("Ignoring out-of-range HTR theme gradient angle.");
+            return 135;
         }
         return value;
     }

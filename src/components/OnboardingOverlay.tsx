@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { MicrosoftMark } from './MicrosoftMark';
+import { MinecraftSkinHead } from './MinecraftSkinHead';
 import { useAppStore } from '../stores/appStore';
 import { useAccountStore } from '../stores/appStore';
 import { useVersionStore } from '../stores/appStore';
@@ -11,7 +12,7 @@ import { themeOptions } from '../lib/themes';
 import { AnchoredPopover } from './AnchoredPopover';
 
 const steps = [
-  { id: 'welcome', title: 'Welcome', description: 'Let\'s set up HTR Launcher for the best experience', icon: Play },
+  { id: 'welcome', title: 'Welcome', description: 'Let\'s set up .gg/htrdx for the best experience', icon: Play },
   // [CHANGED] Mojang's legacy password login is retired; Microsoft is the supported online sign-in.
   { id: 'account', title: 'Account', description: 'Sign in with Microsoft or create a local offline profile', icon: UserPlus },
   { id: 'version', title: 'Version', description: 'Choose your Minecraft version to play', icon: Settings },
@@ -228,13 +229,13 @@ export function OnboardingOverlay() {
         return (
           <div className="text-center space-y-8">
             <img
-              src="/tan-launcher-logo.svg"
+              src="/gghtrdx.png"
               alt=""
               aria-hidden="true"
               className="mx-auto h-20 w-20 rounded-2xl shadow-lg shadow-primary/20"
             />
             <div>
-              <h2 className="text-display font-bold gradient-text">HTR Launcher</h2>
+              <h2 className="text-display font-bold gradient-text">.gg/htrdx</h2>
               <p className="mt-2 text-body text-text-muted">A premium Minecraft launcher built for you</p>
             </div>
             <div className="grid grid-cols-2 gap-4 text-center">
@@ -303,13 +304,7 @@ export function OnboardingOverlay() {
                   {accounts.map((account) => (
                     <div key={account.id} className="flex items-center justify-between p-2 rounded-lg bg-surface-elevated">
                       <div className="flex items-center gap-2">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/20 text-primary">
-                          {account.type === 'microsoft' ? (
-                            <MicrosoftMark className="h-4 w-4" />
-                          ) : (
-                            <UserPlus className="h-4 w-4" />
-                          )}
-                        </div>
+                        <MinecraftSkinHead account={account} size={32} />
                         <span className="font-medium">{account.username}</span>
                       </div>
                       {account.type === 'microsoft' ? (
@@ -611,7 +606,7 @@ export function OnboardingOverlay() {
         <div className="card-elevated overflow-hidden">
           <div className="border-b border-border px-6 py-4">
             <div className="flex items-center justify-between mb-4">
-              <h1 className="text-heading font-semibold">Setup HTR Launcher</h1>
+              <h1 className="text-heading font-semibold">Set up .gg/htrdx</h1>
               <span className="text-caption text-text-muted">
                 Step {currentStepIndex + 1} of {steps.length}
               </span>

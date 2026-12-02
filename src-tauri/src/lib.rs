@@ -15,6 +15,7 @@ mod secrets;
 mod skins;
 mod system_info;
 mod texture;
+mod theme_pack;
 
 // [FIXED] Keep long-running native work off the WebView thread and retain game children for shutdown.
 use serde::{Deserialize, Serialize};
@@ -189,6 +190,48 @@ async fn upload_minecraft_skin(
 }
 
 #[tauri::command]
+async fn reset_minecraft_skin(access_token: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    run_blocking(move || skins::reset_skin(access_token)).await?
+}
+
+#[tauri::command]
+async fn save_account_skin(
+    account_id: String,
+    file_path: String,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
+    require_access(&app)?;
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not locate the launcher data folder: {error}"))?;
+    run_blocking(move || skins::save_local_skin(&app_data_dir, &account_id, &file_path)).await?
+}
+
+#[tauri::command]
+async fn delete_account_skin(account_id: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not locate the launcher data folder: {error}"))?;
+    run_blocking(move || skins::delete_local_skin(&app_data_dir, &account_id)).await?
+}
+
+#[tauri::command]
+async fn regenerate_launcher_theme_pack(
+    game_dir: String,
+    version_id: String,
+    theme: htr_client::HtrThemeConfig,
+    enabled: bool,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    require_access(&app)?;
+    run_blocking(move || theme_pack::regenerate(&game_dir, &version_id, &theme, enabled)).await?
+}
+
+#[tauri::command]
 async fn launch_game(
     account: Account,
     version_id: String,
@@ -199,10 +242,48 @@ async fn launch_game(
     memory: game::Memory,
     resource_packs: Vec<String>,
     htr_theme: htr_client::HtrThemeConfig,
+    apply_launcher_theme: bool,
+    offline_skin_variant: Option<String>,
     app: tauri::AppHandle,
     state: tauri::State<'_, LauncherState>,
 ) -> Result<game::LaunchResult, String> {
     require_access(&app)?;
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not locate the launcher data folder: {error}"))?;
+    let account_id = account.id.clone();
+    let account_type = account.account_type.clone();
+    let theme_for_pack = htr_theme.clone();
+    let game_dir_for_packs = game_dir.clone();
+    let version_for_packs = version_id.clone();
+    run_blocking(move || {
+        if account_type == "offline" {
+            if let Some(variant) = offline_skin_variant {
+                skins::apply_offline_skin(
+                    &game_dir_for_packs,
+                    &app_data_dir,
+                    &account_id,
+                    &variant,
+                    &version_for_packs,
+                )?;
+            } else {
+                skins::disable_offline_skin(&game_dir_for_packs)?;
+            }
+        }
+        if apply_launcher_theme {
+            theme_pack::regenerate(
+                &game_dir_for_packs,
+                &version_for_packs,
+                &theme_for_pack,
+                true,
+            )?;
+        } else {
+            theme_pack::disable(&game_dir_for_packs)?;
+        }
+        Ok::<(), String>(())
+    })
+    .await??;
     let children = Arc::clone(&state.children);
     let launch_cancelled = Arc::clone(&state.launch_cancelled);
     let shutting_down = Arc::clone(&state.shutting_down);
@@ -601,6 +682,10 @@ pub fn run() {
             authenticate_offline,
             refresh_account,
             upload_minecraft_skin,
+            reset_minecraft_skin,
+            save_account_skin,
+            delete_account_skin,
+            regenerate_launcher_theme_pack,
             launch_game,
             is_game_running,
             cancel_launch,

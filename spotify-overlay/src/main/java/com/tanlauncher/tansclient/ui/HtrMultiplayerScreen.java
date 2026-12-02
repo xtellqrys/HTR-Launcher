@@ -31,11 +31,10 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
     private final List<ServerSelectionList.Entry> allEntries = new ArrayList<>();
     private List<ServerSelectionList.Entry> displayedEntries = List.of();
     private EditBox searchBox;
+    private Button serversTabButton;
     private Button favoriteButton;
     private String searchText = "";
     private String statusMessage = "";
-    private int panelLeft;
-    private int panelWidth;
     private int listTop;
 
     public HtrMultiplayerScreen(Screen parent) {
@@ -45,10 +44,15 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
     @Override
     protected void init() {
         super.init();
-        panelWidth = Math.min(this.width - 24, 980);
-        panelLeft = (this.width - panelWidth) / 2;
-        listTop = 108;
-        searchBox = new EditBox(this.font, panelLeft + 18, 74, panelWidth - 36, 20,
+        listTop = 90;
+        int availableWidth = Math.max(1, this.width - 32);
+        int tabWidth = Math.min(140, availableWidth);
+        serversTabButton = Button.builder(UiTheme.text("Your Servers"), button -> {})
+                .bounds((this.width - tabWidth) / 2, 30, tabWidth, 18)
+                .build();
+        addRenderableWidget(serversTabButton);
+        int searchWidth = Math.min(420, availableWidth);
+        searchBox = new EditBox(this.font, (this.width - searchWidth) / 2, 52, searchWidth, 20,
                 UiTheme.text("Search servers"));
         searchBox.setHint(UiTheme.text("Search name, address, or MOTD"));
         searchBox.setValue(searchText);
@@ -58,7 +62,7 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
         });
         addRenderableWidget(searchBox);
         favoriteButton = Button.builder(UiTheme.text("Pin selected"), button -> toggleFavorite())
-                .bounds(0, 0, 100, 22)
+                .bounds(0, 0, 100, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         favoriteButton.active = false;
         addRenderableWidget(favoriteButton);
@@ -66,29 +70,59 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
         allEntries.addAll(serverSelectionList.children());
         buttons().forEach(button -> button.setMessage(UiTheme.text(button.getMessage())));
         applyFilter();
-        positionListAndActions();
+        layoutCustomWidgets();
     }
 
-    private void positionListAndActions() {
+    @Override
+    protected void repositionElements() {
+        super.repositionElements();
+        layoutCustomWidgets();
+    }
+
+    private void layoutCustomWidgets() {
+        if (serverSelectionList == null || serversTabButton == null || searchBox == null
+                || favoriteButton == null || !children().contains(serversTabButton)
+                || !children().contains(searchBox) || !children().contains(favoriteButton)) {
+            return;
+        }
+        int availableWidth = Math.max(1, this.width - 32);
+        int tabWidth = Math.min(140, availableWidth);
+        serversTabButton.setWidth(tabWidth);
+        serversTabButton.setPosition((this.width - tabWidth) / 2, 30);
+        int searchWidth = Math.min(420, availableWidth);
+        searchBox.setWidth(searchWidth);
+        searchBox.setPosition((this.width - searchWidth) / 2, 52);
+        listTop = 90;
         List<Button> actionButtons = buttons();
-        int columns = Math.min(3, Math.max(1, actionButtons.size()));
+        actionButtons.remove(serversTabButton);
+        actionButtons.remove(favoriteButton);
+        actionButtons.add(favoriteButton);
+        positionListAndActions(actionButtons);
+    }
+
+    private void positionListAndActions(List<Button> actionButtons) {
+        int actionWidth = Math.max(1, Math.min(660, this.width - 32));
+        int columns = Math.min(actionButtons.size(),
+                actionWidth >= 540 ? 3 : actionWidth >= 360 ? 2 : 1);
         int rows = (actionButtons.size() + columns - 1) / columns;
-        int footerTop = this.height - 20 - rows * 28;
+        int buttonHeight = 20;
+        int gap = 4;
+        int footerTop = this.height - 12 - rows * (buttonHeight + gap) + gap;
         serverSelectionList.updateSizeAndPosition(
-                panelWidth - 36,
+                this.width,
                 Math.max(100, footerTop - listTop - 8),
-                panelLeft + 18,
+                0,
                 listTop
         );
-        int gap = 8;
-        int buttonWidth = (panelWidth - 36 - (columns - 1) * gap) / columns;
+        int actionLeft = (this.width - actionWidth) / 2;
+        int buttonWidth = Math.max(1, (actionWidth - (columns - 1) * 6) / columns);
         for (int index = 0; index < actionButtons.size(); index++) {
             Button button = actionButtons.get(index);
             button.setWidth(buttonWidth);
-            button.setHeight(22);
+            button.setHeight(buttonHeight);
             button.setPosition(
-                    panelLeft + 18 + (index % columns) * (buttonWidth + gap),
-                    footerTop + (index / columns) * 28
+                    actionLeft + (index % columns) * (buttonWidth + 6),
+                    footerTop + (index / columns) * (buttonHeight + gap)
             );
         }
     }
@@ -146,6 +180,10 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
     private int favoriteOrder(ServerSelectionList.Entry entry) {
         return entry instanceof ServerSelectionList.OnlineServerEntry online
                 && favoriteAddresses.contains(normalizeAddress(online.getServerData().ip)) ? 0 : 1;
+    }
+
+    public boolean isFavoriteAddress(String address) {
+        return favoriteAddresses.contains(normalizeAddress(address));
     }
 
     private void toggleFavorite() {
@@ -232,9 +270,7 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
-                Math.min(this.width - 24, 980), this.height - 16,
-                "MULTIPLAYER", "SERVER BROWSER");
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -249,14 +285,14 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
         }
         if (!statusMessage.isBlank()) {
             graphics.drawCenteredString(font, UiTheme.text(statusMessage), this.width / 2,
-                    this.height - 12, UiTheme.TEXT_SECONDARY);
+                    listTop - font.lineHeight - 2, UiTheme.TEXT_SECONDARY);
         }
     }
 
     private List<Button> buttons() {
         List<Button> buttons = new ArrayList<>();
         for (var child : children()) {
-            if (child instanceof Button button) {
+            if (child instanceof Button button && button != serversTabButton) {
                 buttons.add(button);
             }
         }

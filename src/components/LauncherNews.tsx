@@ -73,7 +73,7 @@ function NewsCard({ item }: { item: LauncherNewsItem }) {
   const itemUrl = item.url;
 
   return (
-    <article className="overflow-hidden rounded-lg border border-border bg-surface">
+    <article className="news-card glass-surface overflow-hidden rounded-lg">
       <div className="relative aspect-[16/9] bg-surface-elevated">
         {imageFailed ? (
           <div className="flex h-full items-center justify-center text-text-subtle" aria-label="Announcement image unavailable">
@@ -212,7 +212,7 @@ export function LauncherNews({ feedUrl, maxItems = 3 }: { feedUrl?: string; maxI
       {isLoading ? (
         <div className="grid gap-3 md:grid-cols-3" role="status" aria-label="Loading announcements">
           {[0, 1, 2].map((item) => (
-            <div key={item} className="overflow-hidden rounded-lg border border-border bg-surface">
+            <div key={item} className="news-card glass-surface overflow-hidden rounded-lg">
               <div className="aspect-[16/9] animate-pulse bg-surface-elevated" />
               <div className="space-y-3 p-4">
                 <div className="h-4 w-2/3 animate-pulse rounded bg-surface-elevated" />
@@ -240,12 +240,12 @@ export function LauncherNews({ feedUrl, maxItems = 3 }: { feedUrl?: string; maxI
           ))}
         </div>
       ) : normalizedUrl ? (
-        <div className="rounded-lg border border-border bg-surface px-5 py-6 text-center">
+        <div className="news-card glass-surface rounded-lg px-5 py-6 text-center">
           <Newspaper className="mx-auto mb-2 h-6 w-6 text-text-subtle" aria-hidden="true" />
           <p className="text-small text-text-muted">No announcements right now.</p>
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong px-5 py-6 text-center sm:flex-row sm:justify-between sm:text-left">
+        <div className="news-card glass-surface flex flex-col items-center gap-3 rounded-lg border-dashed border-border-strong px-5 py-6 text-center sm:flex-row sm:justify-between sm:text-left">
           <div>
             <p className="font-medium">No announcements feed configured</p>
             <p className="text-caption text-text-muted">Add an HTTPS JSON feed in Settings to show launcher news here.</p>

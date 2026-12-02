@@ -33,8 +33,10 @@ public abstract class TextFieldThemeMixin {
             int width,
             int height
     ) {
-        if (Minecraft.getInstance().screen instanceof InstalledModsScreen
-                || !TansClient.preferences().vanillaUiEnabled().value()) {
+        Minecraft client = Minecraft.getInstance();
+        boolean htrClientUi = UiButtonRenderer.isHtrClientUi(client.screen);
+        if (client.screen instanceof InstalledModsScreen
+                || (!TansClient.preferences().vanillaUiEnabled().value() && !htrClientUi)) {
             graphics.blitSprite(pipeline, sprite, left, top, width, height);
             return;
         }
@@ -43,9 +45,12 @@ public abstract class TextFieldThemeMixin {
         int fill = UiButtonRenderer.stateColor(
                 UiTheme.CARD,
                 textField.active,
-                textField.isFocused() || textField.isHovered(),
+                textField.isHovered(),
                 pressed
         );
         UiButtonRenderer.draw(graphics, left, top, width, height, fill, UiTheme.RADIUS_SMALL);
+        if (UiButtonRenderer.shouldShowFocusRing(textField)) {
+            UiButtonRenderer.drawFocusRing(graphics, left, top, left + width, top + height);
+        }
     }
 }

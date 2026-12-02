@@ -7,17 +7,37 @@ import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule.CursorStyle;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import com.tanlauncher.tansclient.ui.UiScreenTheme;
-import com.tanlauncher.tansclient.ui.InstalledModsScreen;
+import com.tanlauncher.tansclient.ui.UiButtonRenderer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Screen.class)
 public abstract class ScreenThemeMixin {
+    @Inject(method = "afterMouseMove", at = @At("HEAD"))
+    private void htr$recordMouseMovement(CallbackInfo callbackInfo) {
+        UiButtonRenderer.markMouseInput((Screen) (Object) this);
+    }
+
+    @Inject(method = "afterMouseAction", at = @At("HEAD"))
+    private void htr$recordMouseClick(CallbackInfo callbackInfo) {
+        UiButtonRenderer.markMouseInput((Screen) (Object) this);
+    }
+
+    @Inject(method = "keyPressed", at = @At("HEAD"))
+    private void htr$recordKeyboardNavigation(
+            KeyEvent event,
+            CallbackInfoReturnable<Boolean> callbackInfo
+    ) {
+        UiButtonRenderer.markKeyboardInput((Screen) (Object) this, event.key());
+    }
+
     @Inject(method = "renderBackground", at = @At("TAIL"))
     private void htr$themeScreenBackground(
             GuiGraphics graphics,
@@ -26,9 +46,6 @@ public abstract class ScreenThemeMixin {
             float partialTick,
             CallbackInfo callbackInfo
     ) {
-        if (Minecraft.getInstance().screen instanceof InstalledModsScreen) {
-            return;
-        }
         UiScreenTheme.applyBackground(graphics);
     }
 

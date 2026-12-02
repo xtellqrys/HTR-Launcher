@@ -1,6 +1,5 @@
 package com.tanlauncher.tansclient.mixin;
 
-import com.tanlauncher.tansclient.TansClient;
 import com.tanlauncher.tansclient.ui.UiButtonRenderer;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
@@ -25,7 +24,8 @@ public abstract class SliderThemeMixin {
             float partialTick,
             CallbackInfo callbackInfo
     ) {
-        if (!TansClient.preferences().vanillaUiEnabled().value()) {
+        Minecraft client = Minecraft.getInstance();
+        if (!UiButtonRenderer.isButtonStyleTarget(client.screen)) {
             return;
         }
 
@@ -33,23 +33,9 @@ public abstract class SliderThemeMixin {
         int left = slider.getX();
         int top = slider.getY();
         int bottom = top + slider.getHeight();
-        boolean pressed = slider.isHovered()
-                && Minecraft.getInstance().mouseHandler.isLeftPressed();
-        int fill = UiButtonRenderer.stateColor(
-                UiTheme.CARD,
-                slider.active,
-                slider.isHoveredOrFocused(),
-                pressed
-        );
-        UiButtonRenderer.draw(
-                graphics,
-                left,
-                top,
-                slider.getWidth(),
-                slider.getHeight(),
-                fill,
-                UiTheme.RADIUS_SMALL
-        );
+        boolean pressed = UiButtonRenderer.isPressed(slider);
+        float hover = UiButtonRenderer.hoverProgress(slider, mouseX, mouseY);
+        UiButtonRenderer.drawButtonSurface(graphics, slider, hover, pressed, false, 0);
 
         int trackLeft = left + 6;
         int trackRight = left + slider.getWidth() - 6;
@@ -61,9 +47,7 @@ public abstract class SliderThemeMixin {
         graphics.fill(thumbX - 2, bottom - 6, thumbX + 3, bottom - 1,
                 slider.active ? UiTheme.ACCENT : UiTheme.TEXT_MUTED);
 
-        graphics.drawCenteredString(Minecraft.getInstance().font, UiTheme.text(slider.getMessage()),
-                left + slider.getWidth() / 2, top + 4,
-                slider.active ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+        UiButtonRenderer.drawWidgetLabel(graphics, slider, slider.getMessage());
         callbackInfo.cancel();
     }
 }

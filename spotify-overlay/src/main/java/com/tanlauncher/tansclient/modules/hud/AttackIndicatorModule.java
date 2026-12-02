@@ -4,6 +4,7 @@ import com.tanlauncher.tansclient.hud.HudDrawing;
 import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.setting.ColorSetting;
 import com.tanlauncher.tansclient.setting.EnumSetting;
+import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -11,7 +12,7 @@ public final class AttackIndicatorModule extends HudModule {
     private final EnumSetting<Style> style = addSetting(
             new EnumSetting<>("style", "Style", "", Style.class, Style.BAR)
     );
-    private final ColorSetting color = addSetting(new ColorSetting("color", "Indicator color", "", 0xFFB8A7E8));
+    private final ColorSetting color = addSetting(new ColorSetting("color", "Indicator color", "", UiTheme.ACCENT));
     private String cachedText = "Attack 0%";
     private long nextTextAt;
 

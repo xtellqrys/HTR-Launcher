@@ -2,6 +2,7 @@ package com.tanlauncher.tansclient.modules.hud;
 
 import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.hud.HudDrawing;
+import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -34,7 +35,7 @@ public final class DirectionHudModule extends HudModule {
         for (int offset = -4; offset <= 4; offset++) {
             int index = Math.floorMod(heading + offset, DIRECTIONS.length);
             int center = width / 2 + offset * MARK_WIDTH;
-            int color = offset == 0 ? 0xFFB8A7E8 : 0xFFE0E2E7;
+            int color = offset == 0 ? UiTheme.ACCENT : 0xFFE0E2E7;
             HudDrawing.drawCenteredText(this, client, graphics, DIRECTIONS[index], center, 3, color);
             if (offset == 0) {
                 graphics.fill(center - 1, height - 3, center + 2, height - 1, styledColor(color));

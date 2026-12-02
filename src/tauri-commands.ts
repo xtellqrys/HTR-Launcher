@@ -57,6 +57,32 @@ export async function uploadMinecraftSkin(
   return invokeNative('upload_minecraft_skin', { accessToken, filePath, variant });
 }
 
+export async function saveAccountSkin(accountId: string, filePath: string): Promise<string> {
+  return invokeNative('save_account_skin', { accountId, filePath });
+}
+
+export async function deleteAccountSkin(accountId: string): Promise<void> {
+  return invokeNative('delete_account_skin', { accountId });
+}
+
+export async function resetMinecraftSkin(accessToken: string): Promise<void> {
+  return invokeNative('reset_minecraft_skin', { accessToken });
+}
+
+export async function regenerateLauncherThemePack(
+  gameDir: string,
+  versionId: string,
+  theme: HtrThemeConfig,
+  enabled: boolean,
+): Promise<void> {
+  return invokeNative('regenerate_launcher_theme_pack', {
+    gameDir,
+    versionId,
+    theme,
+    enabled,
+  });
+}
+
 export async function launchGame(options: {
   account: Account;
   versionId: string;
@@ -67,6 +93,8 @@ export async function launchGame(options: {
   memory: { min: number; max: number };
   resourcePacks: string[];
   htrTheme: HtrThemeConfig;
+  applyLauncherTheme: boolean;
+  offlineSkinVariant?: 'classic' | 'slim';
 }): Promise<{ success: boolean; pid?: number; error?: string }> {
   return invokeNative('launch_game', options);
 }

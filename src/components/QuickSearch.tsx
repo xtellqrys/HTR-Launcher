@@ -51,7 +51,7 @@ export function QuickSearch() {
       { id: 'mods', title: 'Mods', description: 'Find and manage mods', icon: Puzzle, tab: 'mods' },
       { id: 'find-mods', title: 'Find Mods', description: 'Browse and install compatible mods', icon: Compass, tab: 'find-mods' },
       { id: 'textures', title: 'Textures', description: 'Manage resource packs', icon: Image, tab: 'textures' },
-      { id: 'skins', title: 'Skins', description: 'Preview account skins', icon: Shirt, tab: 'skins' },
+      { id: 'skins', title: 'Skins', description: 'Manage account skins', icon: Shirt, tab: 'skins' },
       { id: 'news', title: 'News', description: 'Updates and announcements', icon: Newspaper, tab: 'news' },
       { id: 'settings', title: 'Settings', description: 'Search launcher preferences', icon: Settings, tab: 'settings' },
       { id: 'settings-appearance', title: 'Appearance settings', description: 'Theme, scale, and layout density', icon: Settings, tab: 'settings', section: 'settings-appearance' },
@@ -161,8 +161,8 @@ export function QuickSearch() {
         aria-label="Search pages, settings, profiles, and accounts"
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="hidden truncate sm:inline">Search pages, settings, profiles…</span>
-        <kbd className="ml-auto hidden shrink-0 rounded-xs border border-border px-1.5 py-0.5 text-small text-text-subtle sm:inline">Ctrl K</kbd>
+        <span className="truncate">Search or jump to...</span>
+        <kbd className="ml-auto hidden shrink-0 sm:inline"><span>Ctrl</span> + <span>K</span></kbd>
       </button>
 
       {isOpen && (

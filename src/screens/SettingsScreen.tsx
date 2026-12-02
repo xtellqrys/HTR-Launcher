@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { useProfileStore } from '../stores/appStore';
-import { detectJava, getSystemInfo, selectDirectory, showMessage, saveFile, selectFile, readFileText, writeFileText } from '../tauri-commands';
+import { useVersionStore } from '../stores/appStore';
+import { detectJava, getMinecraftDirectory, getSystemInfo, regenerateLauncherThemePack, selectDirectory, showMessage, saveFile, selectFile, readFileText, writeFileText } from '../tauri-commands';
 import { Save, Loader2, FolderOpen, Trash2, RefreshCw, Download, Upload, CheckCircle, Copy } from 'lucide-react';
 import type { AppSettings } from '../types';
 import { normalizeTheme, themeOptions } from '../lib/themes';
 import { isTauri } from '@tauri-apps/api/core';
 import type { SystemInfo } from '../tauri-commands';
 import { AnchoredSelect } from '../components/AnchoredSelect';
+import { createHtrThemeConfig } from '../lib/themes';
 
 const isAppSettings = (value: unknown): value is AppSettings => {
   if (!value || typeof value !== 'object') return false;
@@ -37,6 +39,7 @@ const isAppSettings = (value: unknown): value is AppSettings => {
     (settings.backgroundSpeed === undefined ||
       (typeof settings.backgroundSpeed === 'number' && settings.backgroundSpeed >= 0 && settings.backgroundSpeed <= 100)) &&
     (settings.lowPowerMode === undefined || typeof settings.lowPowerMode === 'boolean') &&
+    (settings.showStartupAnimation === undefined || typeof settings.showStartupAnimation === 'boolean') &&
     (settings.newsFeedUrl === undefined || typeof settings.newsFeedUrl === 'string') &&
     !!background && ['theme', 'image', 'black', 'custom'].includes(String(background.type)) &&
     typeof background.value === 'string' &&
@@ -55,6 +58,7 @@ const isAppSettings = (value: unknown): value is AppSettings => {
       game.performanceProfile === 'balanced' ||
       game.performanceProfile === 'max-fps' ||
       game.performanceProfile === 'low-end') &&
+    (game.applyLauncherTheme === undefined || typeof game.applyLauncherTheme === 'boolean') &&
     !!window && typeof window.width === 'number' && typeof window.height === 'number' &&
     typeof window.isMaximized === 'boolean' &&
     (window.afterLaunch === undefined ||
@@ -76,6 +80,7 @@ export function SettingsScreen() {
     setOnboardingStep,
   } = useAppStore();
   const { profiles, activeProfileId, updateProfile } = useProfileStore();
+  const { selectedVersionId } = useVersionStore();
   const activeProfile = profiles.find((profile) => profile.id === activeProfileId);
   const [javaPaths, setJavaPaths] = useState<string[]>([]);
   const [isDetectingJava, setIsDetectingJava] = useState(false);
@@ -84,16 +89,18 @@ export function SettingsScreen() {
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [systemInfoError, setSystemInfoError] = useState<string | null>(null);
   const [isLoadingSystemInfo, setIsLoadingSystemInfo] = useState(false);
+  const [isRegeneratingThemePack, setIsRegeneratingThemePack] = useState(false);
   const [newsFeedUrlDraft, setNewsFeedUrlDraft] = useState(settings.newsFeedUrl || '');
+  const selectedTheme = themeOptions.find((theme) => theme.id === settings.theme) ?? themeOptions[0];
   const backgroundStart = settings.background.startColor && /^#[0-9a-f]{6}$/i.test(settings.background.startColor)
     ? settings.background.startColor
-    : '#312a43';
+    : selectedTheme.primaryColor;
   const backgroundEnd = settings.background.endColor && /^#[0-9a-f]{6}$/i.test(settings.background.endColor)
     ? settings.background.endColor
-    : '#222630';
+    : selectedTheme.accentColor;
   const backgroundMiddle = settings.background.middleColor && /^#[0-9a-f]{6}$/i.test(settings.background.middleColor)
     ? settings.background.middleColor
-    : '#7b6aa8';
+    : selectedTheme.accentColor;
 
   const updateCustomGradient = (color: 'startColor' | 'middleColor' | 'endColor', value: string) => {
     updateSettings({
@@ -225,6 +232,42 @@ export function SettingsScreen() {
     }
   };
 
+  const handleRegenerateThemePack = async () => {
+    if (isRegeneratingThemePack) return;
+    setIsRegeneratingThemePack(true);
+    try {
+      if (!isTauri()) throw new Error('Minecraft theme packs are available in the desktop launcher.');
+      const versionId = selectedVersionId || activeProfile?.versionId;
+      if (!versionId || !/^1\.21\.\d+(?:[-+].*)?$/.test(versionId)) {
+        throw new Error('Select an installed Minecraft 1.21.x version before regenerating its theme pack.');
+      }
+      const gameDir = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const theme = createHtrThemeConfig(
+        settings.theme,
+        settings.background,
+        settings.glassIntensity,
+        settings.solidMode,
+        settings.reduceMotion,
+      );
+      await regenerateLauncherThemePack(gameDir, versionId, theme, settings.game.applyLauncherTheme);
+      addLog({ level: 'info', message: `Regenerated Minecraft theme pack for ${versionId}` });
+      setSettingsSaved(true);
+      await showMessage({
+        title: 'Theme Pack Updated',
+        message: settings.game.applyLauncherTheme
+          ? 'The launcher theme pack was regenerated and enabled. It will apply the next time Minecraft launches.'
+          : 'The launcher theme pack was regenerated and left disabled because the setting is off.',
+        kind: 'info',
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addLog({ level: 'error', message: 'Could not regenerate Minecraft theme pack', context: { error: message } });
+      await showMessage({ title: 'Theme Pack Update Failed', message, kind: 'error' });
+    } finally {
+      setIsRegeneratingThemePack(false);
+    }
+  };
+
   // [FIXED] Reset from one canonical settings value after explicit confirmation.
   const handleResetSettings = () => {
     if (window.confirm('Reset all settings to defaults? This cannot be undone.')) {
@@ -239,6 +282,7 @@ export function SettingsScreen() {
         backgroundIntensity: 36,
         backgroundSpeed: 45,
         lowPowerMode: false,
+        showStartupAnimation: true,
         newsFeedUrl: '',
         background: { type: 'theme', value: 'midnight' },
         music: { enabled: true, showPlayer: true, volume: 0.5, trackId: 'default', autoPauseOnLaunch: true, autoPauseOnHidden: true },
@@ -248,6 +292,7 @@ export function SettingsScreen() {
           customJvmArgs: '',
           gameDirectory: '',
           performanceProfile: 'balanced',
+          applyLauncherTheme: true,
         },
         window: { width: 1280, height: 800, isMaximized: false, afterLaunch: 'stay' },
       });
@@ -282,7 +327,7 @@ export function SettingsScreen() {
       if (!path) return;
       const config: unknown = JSON.parse(await readFileText(path));
       if (!isAppSettings(config)) {
-        throw new Error('The selected file is not a valid HTR Launcher settings export.');
+        throw new Error('The selected file is not a valid .gg/htrdx settings export.');
       }
       updateSettings({
         ...config,
@@ -296,6 +341,7 @@ export function SettingsScreen() {
         backgroundIntensity: config.backgroundIntensity ?? 36,
         backgroundSpeed: config.backgroundSpeed ?? 45,
         lowPowerMode: config.lowPowerMode ?? false,
+        showStartupAnimation: config.showStartupAnimation ?? true,
         music: {
           ...config.music,
           showPlayer: config.music.showPlayer ?? true,
@@ -425,6 +471,19 @@ export function SettingsScreen() {
             <span>
               <span className="block font-medium">Reduce animations</span>
               <span className="text-caption text-text-muted">Shorten transitions and disable decorative motion.</span>
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={settings.showStartupAnimation}
+              onChange={(event) => updateSettings({ showStartupAnimation: event.target.checked })}
+              className="mt-1 h-4 w-4 rounded accent-primary"
+            />
+            <span>
+              <span className="block font-medium">Show startup animation</span>
+              <span className="text-caption text-text-muted">Play the animated .gg/htrdx wordmark while launcher startup checks finish.</span>
             </span>
           </label>
 
@@ -731,8 +790,8 @@ export function SettingsScreen() {
               },
             })}
             options={[
-              { value: 'stay', label: 'Keep HTR Launcher open' },
-              { value: 'minimize', label: 'Minimize HTR Launcher' },
+              { value: 'stay', label: 'Keep .gg/htrdx open' },
+              { value: 'minimize', label: 'Minimize .gg/htrdx' },
               { value: 'tray', label: 'Hide to system tray' },
             ]}
           />
@@ -744,6 +803,34 @@ export function SettingsScreen() {
             <p className="text-caption text-text-muted">
               {activeProfile ? `Applies to the ${activeProfile.name} profile` : 'Configure the default launch settings'}
             </p>
+          </div>
+
+          <div className="glass-surface space-y-3 rounded-lg p-4">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={settings.game.applyLauncherTheme}
+                onChange={(event) => updateSettings({
+                  game: { ...settings.game, applyLauncherTheme: event.target.checked },
+                })}
+                className="mt-1 h-4 w-4 rounded accent-primary"
+              />
+              <span>
+                <span className="block font-medium">Apply launcher theme in Minecraft</span>
+                <span className="text-caption text-text-muted">
+                  Enable the generated color-only resource pack on the next launch. Supports Minecraft 1.21.x.
+                </span>
+              </span>
+            </label>
+            <button
+              type="button"
+              onClick={() => void handleRegenerateThemePack()}
+              disabled={isRegeneratingThemePack || !isTauri()}
+              className="btn-secondary justify-center gap-2"
+            >
+              {isRegeneratingThemePack ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              Regenerate theme pack
+            </button>
           </div>
 
           <div className="space-y-2">
@@ -944,11 +1031,11 @@ export function SettingsScreen() {
           <div>
             <h2 className="text-title font-semibold">Software updates</h2>
             <p className="text-caption text-text-muted">
-              HTR Launcher checks for signed updates when it starts. When an update is available, you can review its release notes and choose whether to install it.
+              .gg/htrdx checks for signed updates when it starts. When an update is available, you can review its release notes and choose whether to install it.
             </p>
           </div>
           <p className="text-small text-text-subtle">
-            Updates are verified with HTR Launcher's public signing key before installation.
+            Updates are verified with .gg/htrdx's public signing key before installation.
           </p>
         </section>
 

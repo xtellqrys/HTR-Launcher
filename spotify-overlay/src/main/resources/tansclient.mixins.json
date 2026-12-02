@@ -19,12 +19,14 @@
     "KeyMappingMixin",
     "PlayerTabOverlayMixin",
     "ChatComponentMixin",
+    "SystemToastThemeMixin",
     "CloudRendererMixin",
     "PlayerTeamMixin",
     "EntityRendererMixin",
     "ScreenThemeMixin",
     "MediaControlsMixin",
     "ButtonThemeMixin",
+    "ButtonHitTestMixin",
     "ButtonActionGuardMixin",
     "GuiTextPreferencesMixin",
     "TextFieldThemeMixin",
@@ -36,7 +38,8 @@
     "SelectWorldScreenAccessor",
     "WorldSelectionListMixin",
     "SelectionListThemeMixin",
-    "SelectionListRowWidthMixin"
+    "SelectionListHoverMixin",
+    "ServerFavoriteMarkerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

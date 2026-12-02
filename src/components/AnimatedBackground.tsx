@@ -13,7 +13,7 @@ export function AnimatedBackground() {
     ? { backgroundImage: `linear-gradient(${settings.background.angle ?? 135}deg, #000000, #202020)` }
     : settings.background.type === 'custom'
       ? {
-          backgroundImage: `linear-gradient(${settings.background.angle ?? 135}deg, ${settings.background.startColor || '#312a43'}, ${settings.background.middleColor || '#7b6aa8'}, ${settings.background.endColor || '#222630'})`,
+          backgroundImage: `linear-gradient(${settings.background.angle ?? 135}deg, ${settings.background.startColor || 'var(--color-bg)'}, ${settings.background.middleColor || 'var(--accent)'}, ${settings.background.endColor || 'var(--color-surface-elevated)'})`,
         }
       : { backgroundImage: `linear-gradient(${settings.background.angle ?? 135}deg, var(--color-bg), var(--color-surface-elevated))` };
 

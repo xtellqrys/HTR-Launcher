@@ -57,7 +57,7 @@ public final class WaypointRenameScreen extends Screen {
         int left = this.width / 2 - 160;
         int top = this.height / 2 - 55;
         graphics.fill(left, top, left + 320, top + 102, 0xFF181B23);
-        graphics.fill(left, top, left + 320, top + 2, 0xFFB8A7E8);
+        graphics.fill(left, top, left + 320, top + 2, UiTheme.ACCENT);
         graphics.drawString(this.font, "Rename waypoint", left + 12, top + 10, 0xFFF2F3F6);
         if (!errorMessage.isBlank()) {
             graphics.drawString(this.font, errorMessage, left + 12, top + 84, 0xFFFF7777);

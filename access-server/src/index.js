@@ -13,7 +13,7 @@ const ADMIN_PAGE = `<!doctype html>
     body{margin:0;padding:32px;max-width:1100px;margin-inline:auto}
     h1{font-size:1.6rem;margin:0 0 8px}p{color:#b7c0cd}
     button{border:1px solid #4b5360;border-radius:8px;padding:8px 12px;color:#f3f4f6;background:#222630;cursor:pointer}
-    button:hover{border-color:#b69cff}button:disabled{opacity:.5;cursor:wait}
+    button:hover{border-color:#b69cff}button:disabled{opacity:.5;cursor:default}
     table{width:100%;border-collapse:collapse;margin-top:24px}
     th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #343a46;vertical-align:middle}
     th{color:#b7c0cd;font-size:.8rem;text-transform:uppercase}

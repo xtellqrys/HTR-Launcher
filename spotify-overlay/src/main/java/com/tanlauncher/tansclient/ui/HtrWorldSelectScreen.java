@@ -6,7 +6,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
-import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.storage.LevelSummary;
@@ -34,73 +33,25 @@ public final class HtrWorldSelectScreen extends SelectWorldScreen {
     @Override
     protected void init() {
         super.init();
-        int panelWidth = Math.min(this.width - 24, 980);
-        int panelLeft = (this.width - panelWidth) / 2;
-        boolean compact = panelWidth < 560;
-        int listTop = compact ? 132 : 108;
-        if (searchBox != null) {
-            searchBox.setPosition(panelLeft + 18, 74);
-            searchBox.setWidth(compact ? panelWidth - 36 : panelWidth - 272);
-        }
+        int searchWidth = Math.min(200, Math.max(72, this.width - 144));
+        int sortWidth = Math.min(112, Math.max(64, this.width - searchWidth - 40));
+        int controlsLeft = (this.width - searchWidth - sortWidth - 8) / 2;
+        searchBox.setPosition(controlsLeft, 22);
+        searchBox.setWidth(searchWidth);
         sortButton = Button.builder(sortLabel(), button -> {
                     sortMode = sortMode.next();
                     button.setMessage(sortLabel());
                     ((SelectWorldScreenAccessor) (Object) this)
                             .htr$getWorldSelectionList().reloadWorldList();
                 })
-                .bounds(compact ? panelLeft + 18 : panelLeft + panelWidth - 246,
-                        compact ? 98 : 74,
-                        compact ? panelWidth - 36 : 228,
-                        20)
+                .bounds(controlsLeft + searchWidth + 8, 22, sortWidth, 20)
                 .build();
         addRenderableWidget(sortButton);
-
-        List<Button> buttons = buttons();
-        buttons.forEach(button -> button.setMessage(UiTheme.text(button.getMessage())));
-        int columns = Math.min(3, Math.max(1, buttons.size()));
-        int rows = (buttons.size() + columns - 1) / columns;
-        int footerTop = this.height - 20 - rows * 28;
-        int listBottom = footerTop - 8;
-        WorldSelectionList list = ((SelectWorldScreenAccessor) (Object) this).htr$getWorldSelectionList();
-        list.updateSizeAndPosition(
-                panelWidth - 36,
-                Math.max(100, listBottom - listTop),
-                panelLeft + 18,
-                listTop
-        );
-
-        int gap = 8;
-        int buttonWidth = (panelWidth - 36 - (columns - 1) * gap) / columns;
-        for (int index = 0; index < buttons.size(); index++) {
-            Button button = buttons.get(index);
-            button.setWidth(buttonWidth);
-            button.setHeight(22);
-            button.setPosition(
-                    panelLeft + 18 + (index % columns) * (buttonWidth + gap),
-                    footerTop + (index / columns) * 28
-            );
-        }
     }
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
-                Math.min(this.width - 24, 980), this.height - 16,
-                "WORLDS", "SINGLEPLAYER SAVES");
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        WorldSelectionList list = ((SelectWorldScreenAccessor) (Object) this)
-                .htr$getWorldSelectionList();
-        if (list != null && list.children().isEmpty()) {
-            String message = searchBox != null && !searchBox.getValue().isBlank()
-                    ? "No worlds match your search."
-                    : "No worlds yet. Create one to begin.";
-            graphics.drawCenteredString(font, UiTheme.text(message), width / 2,
-                    listTopForEmptyState(), UiTheme.TEXT_SECONDARY);
-        }
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -139,20 +90,6 @@ public final class HtrWorldSelectScreen extends SelectWorldScreen {
 
     private Component sortLabel() {
         return UiTheme.text("Sort: " + sortMode.label);
-    }
-
-    private int listTopForEmptyState() {
-        return this.height / 2;
-    }
-
-    private List<Button> buttons() {
-        List<Button> buttons = new ArrayList<>();
-        for (var child : children()) {
-            if (child instanceof Button button && button != sortButton) {
-                buttons.add(button);
-            }
-        }
-        return buttons;
     }
 
     private enum SortMode {

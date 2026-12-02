@@ -36,7 +36,7 @@ public final class PerformanceBenchmarkScreen extends Screen {
                         status = "Join a Minecraft world before starting the test.";
                     }
                 })
-                .bounds(panelLeft, buttonY, 180, 22)
+                .bounds(panelLeft, buttonY, 180, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         startButton.active = Minecraft.getInstance().player != null
                 && WaypointStore.currentContext(Minecraft.getInstance()).isPresent()
@@ -46,7 +46,7 @@ public final class PerformanceBenchmarkScreen extends Screen {
                     TansClient.performanceBenchmark().cancel();
                     status = "Benchmark cancelled.";
                 })
-                .bounds(panelLeft + 188, buttonY, 84, 22)
+                .bounds(panelLeft + 188, buttonY, 84, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         cancelButton.active = TansClient.performanceBenchmark().isArmed();
         addRenderableWidget(cancelButton);
@@ -58,10 +58,10 @@ public final class PerformanceBenchmarkScreen extends Screen {
                         status = "Could not clear results: " + error.getMessage();
                     }
                 })
-                .bounds(panelLeft + 280, buttonY, 112, 22)
+                .bounds(panelLeft + 280, buttonY, 112, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(Component.literal("Back"), button -> onClose())
-                .bounds(panelLeft + panelWidth - 82, buttonY, 82, 22)
+                .bounds(panelLeft + panelWidth - 82, buttonY, 82, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
 

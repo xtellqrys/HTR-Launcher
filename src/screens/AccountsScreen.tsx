@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAccountStore, useAppStore } from '../stores/appStore';
 import { authenticateMicrosoft, authenticateOffline, showMessage } from '../tauri-commands';
-import { UserPlus, Trash2, RefreshCw, CheckCircle, Loader2, User, Mail, AlertTriangle, X } from 'lucide-react';
+import { UserPlus, Trash2, RefreshCw, CheckCircle, Loader2, User, AlertTriangle, X } from 'lucide-react';
 import { MicrosoftMark } from '../components/MicrosoftMark';
+import { MinecraftSkinHead } from '../components/MinecraftSkinHead';
 import { trapTabFocus } from '../lib/focus';
 import type { Account } from '../types';
 
@@ -152,15 +153,7 @@ export function AccountsScreen({ embedded = false }: { embedded?: boolean }) {
               }`}
             >
               <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-elevated text-text-muted">
-                  {account.type === 'microsoft' ? (
-                    <MicrosoftMark className="h-6 w-6" />
-                  ) : account.type === 'mojang' ? (
-                    <Mail className="h-6 w-6" />
-                  ) : (
-                    <User className="h-6 w-6" />
-                  )}
-                </div>
+                <MinecraftSkinHead account={account} size={32} />
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

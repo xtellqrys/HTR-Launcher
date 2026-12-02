@@ -1,7 +1,7 @@
 [package]
 name = "htr-launcher"
-version = "1.0.18"
-description = "HTR Launcher"
+version = "1.0.20"
+description = ".gg-htrdx Minecraft Launcher"
 authors = ["Tan"]
 edition = "2021"
 
@@ -31,6 +31,7 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 regex = "1"
 sha1 = "0.10"
 sha2 = "0.11"
+png = "0.18"
 sysinfo = "0.37"
 tiny_http = "0.12"
 uuid = { version = "1", features = ["serde"] }

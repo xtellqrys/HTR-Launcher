@@ -1,5 +1,6 @@
 package com.tanlauncher.tansclient.ui;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -22,10 +23,10 @@ public final class HtrPauseScreen extends Screen {
     @Override
     protected void init() {
         Minecraft client = Minecraft.getInstance();
-        int contentWidth = Math.max(1, Math.min(320, this.width - 24));
+        int contentWidth = Math.max(1, Math.min(200, this.width - 24));
         int left = (this.width - contentWidth) / 2;
         int buttonHeight = Math.max(14,
-                Math.min(UiTheme.SMALL_CONTROL_HEIGHT, (this.height - 70) / 7));
+                Math.min(UiButtonRenderer.BUTTON_HEIGHT, (this.height - 70) / 7));
         menuGap = Math.min(UiTheme.SPACE_1, Math.max(1, this.height / 90));
         int halfWidth = Math.max(1, (contentWidth - menuGap) / 2);
         menuTop = Math.max(this.font.lineHeight + menuGap,
@@ -86,6 +87,13 @@ public final class HtrPauseScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.drawCenteredString(this.font, UiTheme.text("Game Menu"), this.width / 2,
                 menuTop - menuGap - this.font.lineHeight, UiTheme.TEXT);
+        graphics.drawString(this.font, UiTheme.text(SharedConstants.getCurrentVersion().name()),
+                8, this.height - this.font.lineHeight - 4, UiTheme.TEXT_SECONDARY);
+        Component wordmark = UiTheme.text(".gg/htrdx");
+        graphics.drawString(this.font, wordmark,
+                this.width - this.font.width(wordmark) - 8,
+                this.height - this.font.lineHeight - 4,
+                UiTheme.TEXT_SECONDARY);
     }
 
     @Override

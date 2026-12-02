@@ -4,6 +4,7 @@ import com.tanlauncher.tansclient.hud.HudDrawing;
 import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
 import com.tanlauncher.tansclient.setting.ColorSetting;
+import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.ItemStack;
@@ -19,7 +20,7 @@ public final class CooldownsModule extends HudModule {
     private final BooleanSetting showChorus = addSetting(new BooleanSetting("show-chorus", "Chorus fruit", "", true));
     private final BooleanSetting showShield = addSetting(new BooleanSetting("show-shield", "Shield", "", true));
     private final BooleanSetting showTotem = addSetting(new BooleanSetting("show-totem", "Totem", "", true));
-    private final ColorSetting color = addSetting(new ColorSetting("color", "Bar color", "", 0xFFB8A7E8));
+    private final ColorSetting color = addSetting(new ColorSetting("color", "Bar color", "", UiTheme.ACCENT));
 
     public CooldownsModule() {
         super("cooldowns", "Cooldowns", "Shows client-side item cooldown progress.", false);

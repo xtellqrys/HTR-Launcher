@@ -37,7 +37,7 @@ export function AboutScreen() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-heading font-semibold">About</h1>
-          <p className="text-body text-text-muted">Information about HTR Launcher</p>
+          <p className="text-body text-text-muted">Information about .gg/htrdx</p>
         </div>
         {/* [FIXED] Link to a stable official download page instead of a placeholder repository. */}
         <button onClick={() => void openMinecraftDownload()} className="btn-secondary btn-icon" aria-label="Open Minecraft download page">
@@ -52,7 +52,7 @@ export function AboutScreen() {
             <Play className="h-8 w-8" />
           </div>
           <div>
-            <h2 className="text-title font-semibold">HTR Launcher</h2>
+            <h2 className="text-title font-semibold">.gg/htrdx</h2>
             <p className="text-caption text-text-muted">Version {packageJson.version}</p>
           </div>
         </div>

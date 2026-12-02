@@ -6,20 +6,38 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.SkinCustomizationScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
+
+import java.util.function.Supplier;
 
 public final class HtrTitleScreen extends Screen {
-    private static final Identifier LOGO = Identifier.fromNamespaceAndPath(
-            "tansclient", "textures/gui/htr-client-logo.png");
+    private static final int TITLE_LOGO_BUTTON_GAP = 12;
+    private static final int TITLE_LOGO_HEIGHT = 40;
+    private static final int TITLE_BACKGROUND_COLUMN_WIDTH = 2;
+    private static final long TITLE_BACKGROUND_LOOP_NANOS = 16_000_000_000L;
+    private static final double TITLE_BACKGROUND_RADIANS_PER_NANO =
+            Math.PI * 2.0 / TITLE_BACKGROUND_LOOP_NANOS;
+    private static final double TITLE_BACKGROUND_HORIZONTAL_FREQUENCY = 0.004;
+    private static final double TITLE_BACKGROUND_VERTICAL_FREQUENCY = 0.0025;
+    private static final double TITLE_BACKGROUND_HORIZONTAL_AMPLITUDE = 0.34;
+    private static final double TITLE_BACKGROUND_VERTICAL_AMPLITUDE = 0.16;
+    private static final FontDescription TITLE_WORDMARK_FONT = new FontDescription.Resource(
+            Identifier.fromNamespaceAndPath("tansclient", "fraktur"));
+    private static final Component TITLE_WORDMARK = Component.literal(".gg/htrdx")
+            .withStyle(style -> style.withFont(TITLE_WORDMARK_FONT));
+
     private long openedAtNanos;
+    private int titleLogoY;
+    private float titleLogoScale = 1.0F;
 
     public HtrTitleScreen() {
-        super(UiTheme.text("HTR Launcher"));
+        super(UiTheme.text("HTR Client"));
         WorldLeaveDiagnostics.titleScreenCreation("started");
         WorldLeaveDiagnostics.titleScreenCreation("finished");
     }
@@ -29,116 +47,169 @@ public final class HtrTitleScreen extends Screen {
         WorldLeaveDiagnostics.titleScreenCreation("init started");
         openedAtNanos = System.nanoTime();
         Minecraft client = Minecraft.getInstance();
-        int contentWidth = Math.max(1, Math.min(320, this.width - 24));
+        int contentWidth = Math.max(1, Math.min(200, this.width - 40));
         int left = (this.width - contentWidth) / 2;
-        int gap = Math.min(UiTheme.SPACE_1, Math.max(1, this.height / 90));
-        int halfWidth = Math.max(1, (contentWidth - gap) / 2);
-        int buttonHeight = Math.max(14,
-                Math.min(UiTheme.SMALL_CONTROL_HEIGHT, (this.height - 100) / 6));
-        int rowsHeight = buttonHeight * 4 + gap * 3;
-        int maxFirstY = Math.max(0, this.height - 36 - rowsHeight);
-        int logoY = logoY(logoSize());
-        int preferredFirstY = Math.max(logoY + logoSize() + gap, this.height / 4 + 40);
-        int firstY = Math.max(0, Math.min(preferredFirstY, maxFirstY));
+        int buttonHeight = Math.max(18, Math.min(UiButtonRenderer.BUTTON_HEIGHT, (this.height - 130) / 8));
+        int gap = 4;
+        float logoScale = 1.0F;
+        int logoGap = TITLE_LOGO_BUTTON_GAP;
+        int logoHeight = Math.round(TITLE_LOGO_HEIGHT * logoScale);
+        int stackHeight = buttonHeight * 5 + gap * 4;
+        int availableBottom = Math.max(1, this.height - 48);
+        int availableHeight = Math.max(1, availableBottom - 16);
+        int groupHeight = logoHeight + logoGap + stackHeight;
+        if (groupHeight > availableHeight) {
+            logoGap = Math.max(6, logoGap - (groupHeight - availableHeight));
+            groupHeight = logoHeight + logoGap + stackHeight;
+        }
+        if (groupHeight > availableHeight) {
+            float scale = availableHeight / (float) groupHeight;
+            buttonHeight = Math.max(12, Math.round(buttonHeight * scale));
+            gap = Math.max(3, Math.round(gap * scale));
+            logoScale = Math.max(0.75F, logoScale * scale);
+            logoHeight = Math.round(TITLE_LOGO_HEIGHT * logoScale);
+            logoGap = Math.max(6, Math.round(logoGap * scale));
+            stackHeight = buttonHeight * 5 + gap * 4;
+            groupHeight = logoHeight + logoGap + stackHeight;
+        }
+        int groupTop = Math.max(8, (availableBottom - groupHeight) / 2);
+        titleLogoY = groupTop;
+        titleLogoScale = logoScale;
+        int firstY = groupTop + logoHeight + logoGap;
 
-        addRenderableWidget(Button.builder(UiTheme.text("Singleplayer"), button ->
-                        client.setScreen(new HtrWorldSelectScreen(this)))
-                .bounds(left, firstY, contentWidth, buttonHeight)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text("Multiplayer"), button ->
-                        client.setScreen(new HtrMultiplayerScreen(this)))
-                .bounds(left, firstY + buttonHeight + gap, contentWidth, buttonHeight)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text("Mods"), button ->
-                        ModMenuScreenOpener.open(this))
-                .bounds(left, firstY + (buttonHeight + gap) * 2,
-                        halfWidth, buttonHeight)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text("Options"), button ->
-                        client.setScreen(new OptionsScreen(this, client.options)))
-                .bounds(left + halfWidth + gap,
-                        firstY + (buttonHeight + gap) * 2, halfWidth, buttonHeight)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text("Quit Game"), button -> client.stop())
-                .bounds(left, firstY + (buttonHeight + gap) * 3,
-                        contentWidth, buttonHeight)
-                .build());
+        addMenuButton(left, firstY, contentWidth, buttonHeight, "Singleplayer",
+                button -> client.setScreen(new HtrWorldSelectScreen(this)));
+        addMenuButton(left, firstY + buttonHeight + gap, contentWidth, buttonHeight, "Multiplayer",
+                button -> client.setScreen(new HtrMultiplayerScreen(this)));
+        addMenuButton(left, firstY + (buttonHeight + gap) * 2, contentWidth, buttonHeight, "Mods",
+                button -> ModMenuScreenOpener.open(this));
+        addMenuButton(left, firstY + (buttonHeight + gap) * 3, contentWidth, buttonHeight, "Options",
+                button -> client.setScreen(new OptionsScreen(this, client.options)));
+        addMenuButton(left, firstY + (buttonHeight + gap) * 4, contentWidth, buttonHeight, "Quit Game",
+                button -> client.stop());
 
-        int iconY = this.height - 30;
-        HtrIconButton themeButton = new HtrIconButton(
-                this.width / 2 - 32, iconY, 20, UiTheme.text("Theme"),
-                IconTexture.Icon.THEME,
-                button -> client.setScreen(new ThemeEditorScreen(this))
+        String username = client.getUser() == null ? "Offline account" : client.getUser().getName();
+        Supplier<PlayerSkin> playerSkin = client.getUser() == null
+                ? null
+                : client.getSkinManager().createLookup(client.getGameProfile(), true);
+        int accountWidth = Math.min(Math.max(80,
+                        40 + this.font.width(username)),
+                Math.max(1, this.width - 32));
+        HtrMenuButton accountButton = new HtrMenuButton(
+                16, 16, accountWidth, UiButtonRenderer.BUTTON_HEIGHT,
+                UiTheme.text(username),
+                IconTexture.Icon.ACCOUNT,
+                false,
+                true,
+                true,
+                playerSkin,
+                button -> { }
         );
-        themeButton.setTooltip(Tooltip.create(UiTheme.text("Theme")));
-        addRenderableWidget(themeButton);
-        HtrIconButton skinsButton = new HtrIconButton(
-                this.width / 2 + 12, iconY, 20, UiTheme.text("Skins"),
-                IconTexture.Icon.SKINS,
-                button -> client.setScreen(new SkinCustomizationScreen(this, client.options))
-        );
-        skinsButton.setTooltip(Tooltip.create(UiTheme.text("Skins")));
-        addRenderableWidget(skinsButton);
-        HtrIconButton modulesButton = new HtrIconButton(
-                this.width / 2 - 10, iconY, 20, UiTheme.text("HTR Client"),
-                IconTexture.Icon.MODULES,
+        addRenderableWidget(accountButton);
+
+        int iconSize = 30;
+        int iconGap = 12;
+        int iconY = Math.max(8, this.height - 44);
+        int iconLeft = (this.width - iconSize * 3 - iconGap * 2) / 2;
+        addRenderableWidget(new HtrMenuButton(iconLeft, iconY, iconSize, iconSize,
+                UiTheme.text("Mods"), IconTexture.Icon.MODULES, true,
+                button -> ModMenuScreenOpener.open(this)));
+        addRenderableWidget(new HtrMenuButton(iconLeft + iconSize + iconGap, iconY, iconSize, iconSize,
+                UiTheme.text("Settings"), IconTexture.Icon.GEAR, true,
+                button -> client.setScreen(new HtrOptionsScreen(this))));
+        addRenderableWidget(new HtrMenuButton(iconLeft + (iconSize + iconGap) * 2, iconY,
+                iconSize, iconSize, UiTheme.text("HTR Client"), IconTexture.Icon.THEME, true,
                 button -> client.setScreen(new ModuleMenuScreen(
-                        this, TansClient.modules(), TansClient::saveModuleConfig))
-        );
-        modulesButton.setTooltip(Tooltip.create(UiTheme.text("HTR Client")));
-        addRenderableWidget(modulesButton);
+                        this, TansClient.modules(), TansClient::saveModuleConfig))));
         WorldLeaveDiagnostics.titleScreenCreation("init finished");
+    }
+
+    private void addMenuButton(
+            int x,
+            int y,
+            int width,
+            int height,
+            String label,
+            Button.OnPress action
+    ) {
+        addRenderableWidget(new HtrMenuButton(
+                x, y, width, height, UiTheme.text(label), null, false, false, false, action));
     }
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        if (TansClient.preferences().vanillaUiEnabled().value()) {
-            UiShape.gradient(graphics, 0, 0, this.width, this.height,
-                    UiTheme.GRADIENT_START, UiTheme.GRADIENT_END, 255);
+        drawAnimatedTitleBackground(graphics);
+    }
+
+    private void drawAnimatedTitleBackground(GuiGraphics graphics) {
+        int width = this.width;
+        int height = this.height;
+        if (width <= 0 || height <= 0) {
             return;
         }
-        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+
+        long loopPosition = Math.floorMod(System.nanoTime(), TITLE_BACKGROUND_LOOP_NANOS);
+        double phase = loopPosition * TITLE_BACKGROUND_RADIANS_PER_NANO;
+        double centeredHeight = height / 2.0;
+        double topWave = Math.sin(-centeredHeight * TITLE_BACKGROUND_VERTICAL_FREQUENCY - phase);
+        double bottomWave = Math.sin(centeredHeight * TITLE_BACKGROUND_VERTICAL_FREQUENCY - phase);
+        for (int left = 0; left < width; left += TITLE_BACKGROUND_COLUMN_WIDTH) {
+            int right = Math.min(width, left + TITLE_BACKGROUND_COLUMN_WIDTH);
+            double centeredX = left + (right - left) / 2.0 - width / 2.0;
+            double horizontalWave = Math.sin(
+                    centeredX * TITLE_BACKGROUND_HORIZONTAL_FREQUENCY + phase);
+            double topPosition = 0.5
+                    + TITLE_BACKGROUND_HORIZONTAL_AMPLITUDE * horizontalWave
+                    + TITLE_BACKGROUND_VERTICAL_AMPLITUDE * topWave;
+            double bottomPosition = 0.5
+                    + TITLE_BACKGROUND_HORIZONTAL_AMPLITUDE * horizontalWave
+                    + TITLE_BACKGROUND_VERTICAL_AMPLITUDE * bottomWave;
+            graphics.fillGradient(left, 0, right, height,
+                    sampleTitleGradient(topPosition),
+                    sampleTitleGradient(bottomPosition));
+        }
+    }
+
+    private static int sampleTitleGradient(double position) {
+        double bounded = Math.max(0.0, Math.min(1.0, position));
+        if (bounded < 0.5) {
+            return blendTitleColors(UiTheme.GRADIENT_START, UiTheme.GRADIENT_MIDDLE, bounded * 2.0);
+        }
+        return blendTitleColors(UiTheme.GRADIENT_MIDDLE, UiTheme.GRADIENT_END,
+                (bounded - 0.5) * 2.0);
+    }
+
+    private static int blendTitleColors(int first, int second, double amount) {
+        int red = blendTitleChannel((first >>> 16) & 0xFF, (second >>> 16) & 0xFF, amount);
+        int green = blendTitleChannel((first >>> 8) & 0xFF, (second >>> 8) & 0xFF, amount);
+        int blue = blendTitleChannel(first & 0xFF, second & 0xFF, amount);
+        return 0xFF000000 | red << 16 | green << 8 | blue;
+    }
+
+    private static int blendTitleChannel(int first, int second, double amount) {
+        return (int) Math.round(first + (second - first) * amount);
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        int logoSize = logoSize();
-        int logoY = logoY(logoSize);
-        graphics.blit(LOGO, this.width / 2 - logoSize / 2, logoY,
-                logoSize, logoSize, 0.0F, 0.0F, 1.0F, 1.0F);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(this.width / 2.0F, titleLogoY);
+        graphics.pose().scale(titleLogoScale, titleLogoScale);
+        graphics.drawCenteredString(this.font, TITLE_WORDMARK, 0, 0, UiTheme.TEXT);
+        graphics.pose().popMatrix();
 
-        String username = Minecraft.getInstance().getUser() == null
-                ? "Offline account"
-                : Minecraft.getInstance().getUser().getName();
-        int accountMaxWidth = Math.max(1, Math.min(280, this.width - 24));
-        String displayUsername = UiText.clamp(this.font, username, Math.max(1, accountMaxWidth - 24));
-        int accountWidth = Math.max(Math.min(96, accountMaxWidth),
-                Math.min(accountMaxWidth, this.font.width(displayUsername) + 24));
-        UiShape.rounded(graphics, 12, 12, 12 + accountWidth, 60,
-                UiTheme.SIDEBAR | 0xFF000000, UiTheme.RADIUS_SMALL);
-        graphics.drawString(this.font, UiTheme.text("ACCOUNT"), 24, 23, UiTheme.TEXT_MUTED);
-        graphics.drawString(this.font, UiTheme.text(displayUsername), 24, 37, UiTheme.TEXT);
         graphics.drawString(this.font, UiTheme.text(SharedConstants.getCurrentVersion().name()),
                 12, this.height - 18, UiTheme.TEXT_SECONDARY);
 
         double progress = UiTheme.REDUCE_MOTION ? 1.0
                 : Math.min(1.0, (System.nanoTime() - openedAtNanos)
                         / (UiTheme.MOTION_SLOW_MILLIS * 1_000_000.0));
-        int fadeAlpha = (int) Math.round((1.0 - progress) * 180.0);
+        int fadeAlpha = (int) Math.round((1.0 - progress) * 100.0);
         if (fadeAlpha > 0) {
             graphics.fill(0, 0, this.width, this.height,
-                    UiTheme.withAlpha(UiTheme.GRADIENT_START, fadeAlpha));
+                    UiTheme.withAlpha(UiTheme.BG, fadeAlpha));
         }
-    }
-
-    private int logoSize() {
-        return Math.max(24, Math.min(72,
-                Math.min(Math.max(24, this.width - 32), Math.max(24, this.height / 6))));
-    }
-
-    private int logoY(int logoSize) {
-        return Math.max(8, this.height / 4 - logoSize - UiTheme.SPACE_2);
     }
 
     @Override

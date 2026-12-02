@@ -5,6 +5,7 @@ import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
 import com.tanlauncher.tansclient.setting.ColorSetting;
 import com.tanlauncher.tansclient.setting.NumberSetting;
+import com.tanlauncher.tansclient.ui.UiTheme;
 import com.tanlauncher.tansclient.util.ClientInputState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,7 +16,7 @@ public final class KeyStrokesModule extends HudModule {
             new NumberSetting("key-size", "Key size", "", 20, 12, 32, 2)
     );
     private final ColorSetting pressedColor = addSetting(
-            new ColorSetting("pressed-color", "Pressed color", "", 0xFFB8A7E8)
+            new ColorSetting("pressed-color", "Pressed color", "", UiTheme.ACCENT)
     );
     private final ColorSetting unpressedColor = addSetting(
             new ColorSetting("unpressed-color", "Unpressed color", "", 0xBB1A1D24)

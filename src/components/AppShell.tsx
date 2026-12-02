@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -9,7 +9,29 @@ import { UpdatePrompt } from './UpdatePrompt';
 import { OnboardingOverlay } from './OnboardingOverlay';
 import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { DESIGN_TOKENS } from '../lib/themes';
+import { DESIGN_TOKENS, themeOptions } from '../lib/themes';
+import { StartupSplash } from './StartupSplash';
+import { getStartupReadiness, subscribeStartupReadiness } from '../lib/startupReadiness';
+
+function isHexColor(value: string | undefined): value is string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+}
+
+function relativeLuminance(color: string) {
+  const channels = color.slice(1).match(/.{2}/g)?.map((channel) => {
+    const value = Number.parseInt(channel, 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  if (!channels) return 0;
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+}
+
+function getAccentTextColor(colors: string[]) {
+  const luminances = colors.map(relativeLuminance);
+  const whiteContrast = Math.min(...luminances.map((luminance) => 1.05 / (luminance + 0.05)));
+  const darkContrast = Math.min(...luminances.map((luminance) => (luminance + 0.05) / 0.0058));
+  return whiteContrast >= darkContrast ? '#FFFFFF' : '#111318';
+}
 
 const screens = {
   play: lazy(() => import('../screens/PlayScreen').then((module) => ({ default: module.PlayScreen }))),
@@ -27,6 +49,56 @@ const screens = {
 export function AppShell() {
   const { activeTab, settings, onboarding, addLog } = useAppStore();
   const ScreenComponent = screens[activeTab];
+  const startupReadiness = useSyncExternalStore(
+    subscribeStartupReadiness,
+    getStartupReadiness,
+    getStartupReadiness,
+  );
+  const [startupComplete, setStartupComplete] = useState(!settings.showStartupAnimation);
+  const [startupToast, setStartupToast] = useState<string[] | null>(null);
+  const showStartupSplash = settings.showStartupAnimation && !startupComplete;
+  const startupTasksSettled = Object.values(startupReadiness.tasks).every((status) => status !== 'pending');
+  const contentEntranceClass = !settings.showStartupAnimation
+    ? 'startup-content--plain'
+    : showStartupSplash
+      ? 'startup-content--covered'
+      : 'startup-content--entered';
+
+  const completeStartup = (errors: string[]) => {
+    setStartupComplete(true);
+    if (errors.length > 0) setStartupToast(errors);
+  };
+
+  useEffect(() => {
+    const errors = Object.values(startupReadiness.errors);
+    if (!settings.showStartupAnimation && startupTasksSettled && errors.length > 0) {
+      setStartupToast(errors);
+    }
+  }, [settings.showStartupAnimation, startupTasksSettled, startupReadiness.errors]);
+
+  useEffect(() => {
+    if (!startupToast) return;
+    const timeout = window.setTimeout(() => setStartupToast(null), 6500);
+    return () => window.clearTimeout(timeout);
+  }, [startupToast]);
+
+  const startupElements = (
+    <>
+      <UpdatePrompt showPrompt={onboarding.step === 'complete'} />
+      {showStartupSplash && <StartupSplash onComplete={completeStartup} />}
+      {startupToast && (
+        <div className="startup-error-toast" role="alert" aria-live="assertive">
+          <div className="startup-error-toast__heading">
+            <span>Launcher started with a warning</span>
+            <button type="button" onClick={() => setStartupToast(null)} aria-label="Dismiss startup warning">×</button>
+          </div>
+          <ul>
+            {startupToast.map((error) => <li key={error}>{error}</li>)}
+          </ul>
+        </div>
+      )}
+    </>
+  );
 
   useEffect(() => {
     try {
@@ -75,6 +147,38 @@ export function AppShell() {
     root.style.setProperty('--ui-scale', String(settings.uiScale / 100));
     root.style.setProperty('--page-gutter', settings.density === 'compact' ? '16px' : '24px');
 
+    const selectedTheme = themeOptions.find((theme) => theme.id === settings.theme) ?? themeOptions[0];
+    const customGradient = settings.background.type === 'custom';
+    const accent = customGradient && isHexColor(settings.background.startColor)
+      ? settings.background.startColor
+      : selectedTheme.primaryColor;
+    const accentEnd = customGradient && isHexColor(settings.background.endColor)
+      ? settings.background.endColor
+      : selectedTheme.accentColor;
+    const accentMiddle = customGradient && isHexColor(settings.background.middleColor)
+      ? settings.background.middleColor
+      : accentEnd;
+    const gradientAngle = Number.isFinite(settings.background.angle)
+      ? Math.min(360, Math.max(0, settings.background.angle ?? 135))
+      : 135;
+    const accentGradient = customGradient
+      ? `linear-gradient(${gradientAngle}deg, ${accent}, ${accentMiddle} 50%, ${accentEnd})`
+      : `linear-gradient(135deg, ${accent}, ${accentEnd})`;
+    root.style.setProperty('--accent', accent);
+    root.style.setProperty('--accent-2', accentEnd);
+    root.style.setProperty('--accent-contrast', getAccentTextColor([accent, accentMiddle, accentEnd]));
+    root.style.setProperty('--gradient', accentGradient);
+    root.style.setProperty('--color-primary', 'var(--accent)');
+    root.style.setProperty('--color-primary-hover', 'color-mix(in srgb, var(--accent) 78%, white)');
+    root.style.setProperty('--color-primary-muted', 'color-mix(in srgb, var(--accent) 17%, transparent)');
+    root.style.setProperty('--color-accent', 'var(--accent-2)');
+    root.style.setProperty('--color-accent-hover', 'color-mix(in srgb, var(--accent-2) 78%, white)');
+    root.style.setProperty('--bg', 'var(--color-bg)');
+    root.style.setProperty('--panel', 'var(--glass-bg)');
+    root.style.setProperty('--border', 'var(--glass-border)');
+    root.style.setProperty('--text', 'var(--color-text)');
+    root.style.setProperty('--muted', 'var(--color-text-muted)');
+
     const tokens = DESIGN_TOKENS;
     Object.values(tokens.spacing).forEach((value, index) => {
       root.style.setProperty(`--space-${index + 1}`, `${value}px`);
@@ -122,43 +226,45 @@ export function AppShell() {
     settings.reduceMotion,
     settings.glassIntensity,
     settings.solidMode,
+    settings.theme,
     settings.background.type,
+    settings.background.startColor,
+    settings.background.middleColor,
+    settings.background.endColor,
+    settings.background.angle,
     settings.density,
     settings.uiScale,
   ]);
 
-  if (onboarding.step !== 'complete') {
-    return (
-      <div className="app-window-frame relative flex h-full w-full bg-bg" data-maximized="false">
-        <AnimatedBackground />
-        <OnboardingOverlay />
-      </div>
-    );
-  }
-
   return (
-    <div className="app-window-frame relative flex h-full w-full overflow-hidden" data-maximized="false">
+    <div className={`app-window-frame relative flex h-full w-full overflow-hidden ${onboarding.step !== 'complete' ? 'bg-bg' : ''}`} data-maximized="false">
       <AnimatedBackground />
-      <div className="relative z-[var(--z-content)] flex h-full w-full overflow-hidden">
-        <Sidebar />
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <TopBar />
-          <div className="flex-1 overflow-hidden relative">
-            <main id="app-page-scroll" className="app-page-scroll h-full w-full overflow-y-auto" role="main">
-              <div key={activeTab} className="min-h-full page-transition">
-                <Suspense fallback={<div className="grid min-h-full place-items-center text-caption text-text-muted" role="status">Loading page…</div>}>
-                  <ScreenComponent />
-                </Suspense>
+      <div className={`startup-content ${contentEntranceClass}`} aria-hidden={showStartupSplash}>
+        {onboarding.step !== 'complete' ? (
+          <OnboardingOverlay />
+        ) : (
+          <div className="relative z-[var(--z-content)] flex h-full w-full overflow-hidden">
+            <Sidebar />
+            <div className="flex flex-1 flex-col overflow-hidden">
+              <TopBar />
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                <main id="app-page-scroll" className="app-page-scroll min-h-0 w-full flex-1 overflow-y-auto" role="main">
+                  <div key={activeTab} className="min-h-full page-transition">
+                    <Suspense fallback={<div className="grid min-h-full place-items-center text-caption text-text-muted" role="status">Loading page…</div>}>
+                      <ScreenComponent />
+                    </Suspense>
+                  </div>
+                </main>
+                <LaunchLog />
               </div>
-            </main>
-            <LaunchLog />
+              <div className={settings.music.showPlayer ? 'shrink-0' : 'hidden'}>
+                <MusicPlayer />
+              </div>
+            </div>
           </div>
-          <div className={settings.music.showPlayer ? 'shrink-0' : 'hidden'}>
-            <MusicPlayer />
-          </div>
-        </div>
+        )}
       </div>
-      <UpdatePrompt />
+      {startupElements}
     </div>
   );
 }

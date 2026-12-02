@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { UserRound } from 'lucide-react';
 import type { Account } from '../types';
 import { getMinecraftTextureUrl } from '../lib/minecraftSkin';
+import { createDefaultSkin } from '../lib/defaultMinecraftSkin';
 
 const PIXEL_SCALE = 8;
 
@@ -22,66 +23,6 @@ interface SkinPieceProps {
   height: number;
   base: [number, number];
   overlay?: [number, number];
-}
-
-const defaultSkinCache = new Map<'classic' | 'slim', string>();
-
-function createDefaultSkin(variant: 'classic' | 'slim'): string {
-  const cached = defaultSkinCache.get(variant);
-  if (cached) return cached;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Could not create the default skin preview.');
-
-  const fill = (x: number, y: number, width: number, height: number, color: string) => {
-    context.fillStyle = color;
-    context.fillRect(x, y, width, height);
-  };
-  const skin = variant === 'slim' ? '#e7b894' : '#d9a47f';
-  const shirt = variant === 'slim' ? '#2e8a68' : '#287e65';
-  const pants = '#344b91';
-  fill(8, 8, 8, 8, skin);
-  fill(8, 8, 8, 2, '#4b3022');
-  fill(8, 10, 1, 3, '#4b3022');
-  fill(15, 10, 1, 3, '#4b3022');
-  fill(10, 12, 1, 1, '#ffffff');
-  fill(13, 12, 1, 1, '#ffffff');
-  fill(10, 12, 1, 1, '#395a76');
-  fill(13, 12, 1, 1, '#395a76');
-  fill(11, 14, 2, 1, '#865c48');
-  fill(40, 8, 8, 8, '#4b3022');
-  fill(20, 20, 8, 12, shirt);
-  fill(20, 20, 8, 2, '#285a52');
-  fill(20, 32, 8, 4, '#244c43');
-  fill(44, 20, variant === 'slim' ? 3 : 4, 12, skin);
-  fill(44, 20, variant === 'slim' ? 3 : 4, 2, '#4b3022');
-  fill(36, 52, variant === 'slim' ? 3 : 4, 12, skin);
-  fill(36, 52, variant === 'slim' ? 3 : 4, 2, '#4b3022');
-  fill(4, 20, 4, 12, pants);
-  fill(4, 20, 4, 2, '#273a71');
-  fill(20, 52, 4, 12, pants);
-  fill(20, 52, 4, 2, '#273a71');
-  fill(24, 8, 8, 8, skin);
-  fill(24, 8, 8, 2, '#4b3022');
-  fill(56, 8, 8, 8, '#4b3022');
-  fill(32, 20, 8, 12, shirt);
-  fill(32, 20, 8, 2, '#285a52');
-  fill(32, 32, 8, 4, '#244c43');
-  fill(52, 20, variant === 'slim' ? 3 : 4, 12, skin);
-  fill(52, 20, variant === 'slim' ? 3 : 4, 2, '#4b3022');
-  fill(44, 52, variant === 'slim' ? 3 : 4, 12, skin);
-  fill(44, 52, variant === 'slim' ? 3 : 4, 2, '#4b3022');
-  fill(12, 20, 4, 12, pants);
-  fill(12, 20, 4, 2, '#273a71');
-  fill(28, 52, 4, 12, pants);
-  fill(28, 52, 4, 2, '#273a71');
-
-  const dataUrl = canvas.toDataURL('image/png');
-  defaultSkinCache.set(variant, dataUrl);
-  return dataUrl;
 }
 
 function SkinPiece({ skinUrl, textureHeight, width, height, base, overlay }: SkinPieceProps) {
@@ -204,6 +145,7 @@ function SkinAvatar({ skinUrl, variant }: { skinUrl: string; variant: 'classic' 
 
 export function SkinPreview({
   playerName,
+  accountType,
   skinUrl,
   variant = 'classic',
   defaultVariant = 'classic',
@@ -233,13 +175,28 @@ export function SkinPreview({
   const displayedVariant = showingDefault ? defaultVariant : variant;
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-4">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div>
+    <section className="skin-preview-panel rounded-lg border border-border bg-surface p-4">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="sidebar-account-avatar">
+            <UserRound className="h-5 w-5" aria-hidden="true" />
+            {secureSkinUrl && (
+              <span
+                className="minecraft-skin-head absolute inset-0"
+                style={{ backgroundImage: `url("${secureSkinUrl}")` }}
+                aria-hidden="true"
+              />
+            )}
+          </span>
+          <span className="min-w-0">
           <h2 className="text-title font-semibold">Skin Preview</h2>
           <p className="mt-1 truncate text-caption text-text-muted" title={playerName || 'No account selected'}>
             {playerName || 'No account selected'}
           </p>
+          <p className="truncate text-small text-text-subtle">
+            {accountType === 'microsoft' ? 'Microsoft account' : accountType === 'offline' ? 'Offline account' : 'Account'}
+          </p>
+          </span>
         </div>
         {fallbackSkinUrl && <span className="badge shrink-0">{displayedVariant}</span>}
       </div>

@@ -49,10 +49,10 @@ public final class ThemeEditorScreen extends Screen {
                     radius = Math.max(2, radius - 1);
                     radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
                 })
-                .bounds(contentLeft + contentWidth - 180, 304, 34, 22)
+                .bounds(contentLeft + contentWidth - 180, 304, 34, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                 .build());
         radiusLabel = Button.builder(UiTheme.text("Radius: " + radius), button -> {})
-                .bounds(contentLeft + contentWidth - 140, 304, 100, 22)
+                .bounds(contentLeft + contentWidth - 140, 304, 100, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         radiusLabel.active = false;
         addRenderableWidget(radiusLabel);
@@ -60,17 +60,19 @@ public final class ThemeEditorScreen extends Screen {
                     radius = Math.min(20, radius + 1);
                     radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
                 })
-                .bounds(contentLeft + contentWidth - 34, 304, 34, 22)
+                .bounds(contentLeft + contentWidth - 34, 304, 34, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                 .build());
 
         addRenderableWidget(Button.builder(UiTheme.text("Use launcher theme"), button -> resetToLauncherTheme())
-                .bounds(contentLeft, this.height - 44, 170, 22)
+                .bounds(contentLeft, this.height - 44, 170, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(UiTheme.text("Apply"), button -> applyTheme())
-                .bounds(contentLeft + contentWidth - 166, this.height - 44, 76, 22)
+                .bounds(contentLeft + contentWidth - 166, this.height - 44,
+                        76, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
-                .bounds(contentLeft + contentWidth - 82, this.height - 44, 82, 22)
+                .bounds(contentLeft + contentWidth - 82, this.height - 44,
+                        82, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
 

@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -81,7 +82,7 @@ public final class WaypointStore {
         if (client.player == null) {
             throw new IllegalStateException("A player is not available in the current world.");
         }
-        return addAt(client, name, client.player.blockPosition(), 0xFFB8A7E8, "star")
+        return addAt(client, name, client.player.blockPosition(), UiTheme.ACCENT, "star")
                 .orElseThrow(() -> new IllegalStateException("Join a world before adding a waypoint."));
     }
 

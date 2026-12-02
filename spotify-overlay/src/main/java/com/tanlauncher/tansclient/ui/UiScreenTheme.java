@@ -1,6 +1,7 @@
 package com.tanlauncher.tansclient.ui;
 
 import com.tanlauncher.tansclient.TansClient;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,31 +25,59 @@ public final class UiScreenTheme {
     }
 
     public static void applyBackground(GuiGraphics graphics) {
-        if (!TansClient.preferences().vanillaUiEnabled().value()) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.screen instanceof ModuleMenuScreen) {
             return;
         }
-        if (UiTheme.BLUR_ENABLED && TansClient.preferences().vanillaUiBlurEnabled().value()
-                && claimBlurForCurrentFrame()) {
-            try {
-                graphics.blurBeforeThisStratum();
-            } catch (IllegalStateException error) {
-                if (!blurFailureLogged) {
-                    LOGGER.warn("Screen blur was unavailable for this frame; rendering without blur.", error);
-                    blurFailureLogged = true;
-                }
+        if (!UiButtonRenderer.supportsThemedScreenChrome(client.screen)) {
+            return;
+        }
+        boolean htrClientUi = UiButtonRenderer.isHtrClientUi(client.screen);
+        if (UiButtonRenderer.usesFlatMenuButtons(client.screen)) {
+            blurBackgroundIfEnabled(graphics);
+            int alpha = (int) Math.round(TansClient.preferences().menuOpacity().value() * 255);
+            drawThemeBackground(graphics, 0, 0, graphics.guiWidth(), graphics.guiHeight(), alpha);
+            return;
+        }
+        if (!TansClient.preferences().vanillaUiEnabled().value() && !htrClientUi) {
+            return;
+        }
+        blurBackgroundIfEnabled(graphics);
+        double opacity = htrClientUi
+                ? TansClient.preferences().menuOpacity().value()
+                : TansClient.preferences().vanillaUiOpacity().value();
+        int alpha = (int) Math.round(opacity * 255);
+        drawThemeBackground(graphics, 0, 0, graphics.guiWidth(), graphics.guiHeight(), alpha);
+    }
+
+    public static void drawThemeBackground(
+            GuiGraphics graphics,
+            int left,
+            int top,
+            int right,
+            int bottom,
+            int alpha
+    ) {
+        if (TansClient.preferences().animatedBackground().value()) {
+            UiShape.animatedThemeGradient(graphics, left, top, right, bottom, alpha);
+        } else {
+            UiShape.themeGradient(graphics, left, top, right, bottom, alpha);
+        }
+    }
+
+    private static void blurBackgroundIfEnabled(GuiGraphics graphics) {
+        if (!UiTheme.BLUR_ENABLED || !TansClient.preferences().vanillaUiBlurEnabled().value()
+                || !claimBlurForCurrentFrame()) {
+            return;
+        }
+        try {
+            graphics.blurBeforeThisStratum();
+        } catch (IllegalStateException error) {
+            if (!blurFailureLogged) {
+                LOGGER.warn("Screen blur was unavailable for this frame; rendering without blur.", error);
+                blurFailureLogged = true;
             }
         }
-        int alpha = (int) Math.round(TansClient.preferences().vanillaUiOpacity().value() * 255);
-        UiShape.gradient(
-                graphics,
-                0,
-                0,
-                graphics.guiWidth(),
-                graphics.guiHeight(),
-                UiTheme.GRADIENT_START,
-                UiTheme.GRADIENT_END,
-                alpha
-        );
     }
 
     private UiScreenTheme() {}

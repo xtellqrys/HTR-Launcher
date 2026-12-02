@@ -13,7 +13,7 @@ import java.util.Objects;
 
 public final class ColorPickerScreen extends Screen {
     private static final int[] PALETTE = {
-            0xFFF0F0F2, 0xFFB8A7E8, 0xFF72C99B, 0xFFE3B341,
+            0xFFF0F0F2, UiTheme.ACCENT, 0xFF72C99B, 0xFFE3B341,
             0xFFEA6A6A, 0xFF6EB9E8, 0xFF8F9DAF, 0xFF4A4D55
     };
 
@@ -47,18 +47,19 @@ public final class ColorPickerScreen extends Screen {
             int x = left + 18 + column * 48;
             int y = top + 82 + row * 34;
             int color = PALETTE[index];
-            addRenderableWidget(new ColorSwatchButton(x, y, color, button -> apply(color)));
+            addRenderableWidget(new ColorSwatchButton(x, y, color, color == setting.value(),
+                    button -> apply(color)));
         }
 
         addRenderableWidget(Button.builder(Component.literal("Apply"), button -> applyHex())
-                .bounds(left + 18, top + 174, 70, 22)
+                .bounds(left + 18, top + 174, 70, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(Component.literal("Reset"), button ->
                         apply(setting.defaultValue()))
-                .bounds(left + 96, top + 174, 82, 22)
+                .bounds(left + 96, top + 174, 82, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(Component.literal("Cancel"), button -> onClose())
-                .bounds(left + panelWidth - 88, top + 174, 70, 22)
+                .bounds(left + panelWidth - 88, top + 174, 70, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
 
@@ -118,22 +119,35 @@ public final class ColorPickerScreen extends Screen {
         Minecraft.getInstance().setScreen(parent);
     }
 
-    private static final class ColorSwatchButton extends Button {
+    private static final class ColorSwatchButton extends Button implements ThemedButtonContent {
         private final int color;
+        private final boolean selected;
 
-        private ColorSwatchButton(int x, int y, int color, OnPress onPress) {
-            super(x, y, 40, 26, Component.literal(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF)),
+        private ColorSwatchButton(int x, int y, int color, boolean selected, OnPress onPress) {
+            super(x, y, 40, UiButtonRenderer.SMALL_BUTTON_HEIGHT,
+                    Component.literal(String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF)),
                     onPress, DEFAULT_NARRATION);
             this.color = color;
+            this.selected = selected;
         }
 
         @Override
         protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            UiShape.rounded(graphics, getX(), getY(), getX() + width, getY() + height,
-                    isHoveredOrFocused() ? UiTheme.CARD_HOVER : UiTheme.CARD, 4);
-            graphics.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1,
-                    UiTheme.BORDER);
-            graphics.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, color);
+            renderThemedContent(graphics, mouseX, mouseY, delta);
+        }
+
+        @Override
+        public void renderThemedContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        }
+
+        @Override
+        public int buttonFillColor() {
+            return color;
+        }
+
+        @Override
+        public boolean isSelected() {
+            return selected;
         }
     }
 }
