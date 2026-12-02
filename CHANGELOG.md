@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.28
+
+### Onboarding
+- Select a supported Fabric profile immediately; Fabric installation runs during game launch instead of blocking version selection.
+
 ## 1.0.27
 
 ### Minecraft font packaging
