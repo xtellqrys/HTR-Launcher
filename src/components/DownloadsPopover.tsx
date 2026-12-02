@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { isTauri } from '@tauri-apps/api/core';
-import { AlertCircle, CheckCircle2, Download, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, Pause, Play, RotateCcw, Trash2, X } from 'lucide-react';
 import { AnchoredPopover } from './AnchoredPopover';
 import { useAppStore } from '../stores/appStore';
 import type { DownloadItem } from '../types';
-import { cancelDownload, listDownloads, pauseDownload, resumeDownload, retryDownload } from '../tauri-commands';
+import { cancelDownload, clearFinishedDownloads, listDownloads, pauseDownload, resumeDownload, retryDownload } from '../tauri-commands';
 
 function formatBytes(bytes: number | null | undefined): string {
   if (!bytes || bytes < 0) return '—';
@@ -38,6 +38,7 @@ export function DownloadsPopover() {
     () => items.filter((item) => item.status === 'queued' || item.status === 'downloading').length,
     [items],
   );
+  const clearableCount = items.length - activeCount - items.filter((item) => item.status === 'paused').length;
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -95,6 +96,15 @@ export function DownloadsPopover() {
     }
   };
 
+  const clearFinished = async () => {
+    await runAction('clear completed downloads', async () => {
+      await clearFinishedDownloads();
+      setItems((current) => current.filter(
+        (item) => item.status === 'queued' || item.status === 'downloading' || item.status === 'paused',
+      ));
+    });
+  };
+
   return (
     <>
       <button
@@ -131,9 +141,21 @@ export function DownloadsPopover() {
             {activeCount ? `${activeCount} active` : 'No active downloads'}
           </p>
         </div>
-        <button type="button" className="btn-icon" aria-label="Close downloads" onClick={onClose}>
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            className="btn-icon"
+            aria-label="Clear recent downloads"
+            title="Clear recent downloads"
+            disabled={clearableCount <= 0}
+            onClick={() => void clearFinished()}
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+          <button type="button" className="btn-icon" aria-label="Close downloads" onClick={onClose}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
       {items.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface-elevated p-5 text-center">

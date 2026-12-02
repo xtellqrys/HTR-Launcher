@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.hud.HudModuleStyleTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T05:27:34.086Z" hostname="TRISTAN" time="0.002">
+<testsuite name="com.tanlauncher.tansclient.hud.HudModuleStyleTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:10.363Z" hostname="TRISTAN" time="0.002">
   <properties/>
-  <testcase name="zeroOpacityMakesHudContentTransparent()" classname="com.tanlauncher.tansclient.hud.HudModuleStyleTest" time="0.0"/>
+  <testcase name="zeroOpacityMakesHudContentTransparent()" classname="com.tanlauncher.tansclient.hud.HudModuleStyleTest" time="0.001"/>
   <testcase name="appliesTintAndOpacityToHudColors()" classname="com.tanlauncher.tansclient.hud.HudModuleStyleTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

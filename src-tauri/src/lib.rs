@@ -33,7 +33,7 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Emitter, Manager,
+    Emitter, Manager, WindowEvent,
 };
 
 #[derive(Default)]
@@ -446,6 +446,12 @@ fn list_downloads(
 }
 
 #[tauri::command]
+fn clear_finished_downloads(app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    download_manager::clear_finished_downloads()
+}
+
+#[tauri::command]
 fn pause_download(id: String, app: tauri::AppHandle) -> Result<(), String> {
     require_access(&app)?;
     download_manager::pause_download(&id)
@@ -806,6 +812,16 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    if let Err(error) = window.hide() {
+                        eprintln!("Could not hide HTR Launcher to the system tray: {error}");
+                    }
+                }
+            }
+        })
         .setup(|app| {
             download_manager::initialize(app.handle().clone());
             if let Err(error) = secrets::remove_legacy_media_credential() {
@@ -862,6 +878,7 @@ pub fn run() {
             is_game_running,
             set_discord_presence_enabled,
             list_downloads,
+            clear_finished_downloads,
             pause_download,
             resume_download,
             cancel_download,

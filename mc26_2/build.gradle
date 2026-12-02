@@ -25,10 +25,6 @@ sourceSets {
     }
 }
 
-repositories {
-    mavenCentral()
-}
-
 configurations {
     fabricApiBundle
 }
@@ -38,6 +34,19 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_26_2}"
     implementation "net.fabricmc:fabric-loader:${project.loader_26_2}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_26_2}"
+    implementation "org.lwjgl:lwjgl-tinyfd:3.3.3"
+    include "org.lwjgl:lwjgl-tinyfd:3.3.3"
+    [
+            "natives-linux",
+            "natives-linux-arm64",
+            "natives-macos",
+            "natives-macos-arm64",
+            "natives-windows",
+            "natives-windows-arm64",
+            "natives-windows-x86"
+    ].each { classifier ->
+        include "org.lwjgl:lwjgl-tinyfd:3.3.3:${classifier}"
+    }
     fabricApiBundle "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_26_2}"
     testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"

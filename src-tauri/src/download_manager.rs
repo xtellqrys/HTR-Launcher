@@ -155,6 +155,56 @@ pub fn list_downloads() -> Result<Vec<DownloadSnapshot>, String> {
     manager().snapshot()
 }
 
+pub fn clear_finished_downloads() -> Result<(), String> {
+    let manager = manager();
+    let removed = {
+        let mut jobs = manager
+            .jobs
+            .lock()
+            .map_err(|_| "Download manager is unavailable.".to_string())?;
+        let finished_ids = jobs
+            .iter()
+            .map(|(id, job)| {
+                let snapshot = job
+                    .snapshot
+                    .lock()
+                    .map_err(|_| "Download status is unavailable.".to_string())?;
+                Ok::<_, String>(
+                    matches!(
+                        snapshot.status.as_str(),
+                        "completed" | "failed" | "cancelled"
+                    )
+                    .then(|| id.clone()),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
+        finished_ids
+            .into_iter()
+            .filter_map(|id| jobs.remove(&id))
+            .collect::<Vec<_>>()
+    };
+
+    let mut cleanup_errors = Vec::new();
+    for job in removed {
+        if let Err(error) = fs::remove_file(&job.partial_path) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                cleanup_errors.push(error.to_string());
+            }
+        }
+    }
+    if cleanup_errors.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Could not clear temporary download data: {}",
+            cleanup_errors.join("; ")
+        ))
+    }
+}
+
 pub fn pause_download(id: &str) -> Result<(), String> {
     let job = find_job(id)?;
     let mut control = job

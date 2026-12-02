@@ -53,7 +53,7 @@ public final class ModuleMenuScreen extends Screen {
     private final Map<Module, String> moduleTitles = new LinkedHashMap<>();
     private final Map<Module, String> moduleDescriptions = new LinkedHashMap<>();
     private final Map<Module, Integer> filteredModuleIndices = new LinkedHashMap<>();
-    private final Map<Module, Float> cardHoverStrength = new LinkedHashMap<>();
+    private float[] cardHoverStrength = new float[0];
     private final Map<String, WaypointWidgets> waypointWidgets = new LinkedHashMap<>();
     private final List<Module> filteredModules = new ArrayList<>();
     private final List<WidgetPosition> tabWidgets = new ArrayList<>();
@@ -961,10 +961,10 @@ public final class ModuleMenuScreen extends Screen {
             int cardTop = top + rowIndex * stride - (int) Math.round(displayedScrollOffset);
             boolean hovered = mouseX >= left && mouseX < left + cardWidth
                     && mouseY >= cardTop && mouseY < cardTop + cardHeight;
-            float previousHover = cardHoverStrength.getOrDefault(module, 0.0F);
+            float previousHover = cardHoverStrength[index];
             float targetHover = hovered ? 1.0F : 0.0F;
             float hoverStrength = previousHover + (targetHover - previousHover) * hoverStep;
-            cardHoverStrength.put(module, hoverStrength);
+            cardHoverStrength[index] = hoverStrength;
             UiButtonRenderer.drawCardSurface(graphics, left, cardTop, cardWidth, cardHeight, hoverStrength);
 
             int cardPadding = cardHorizontalPadding(cardWidth);
@@ -1359,6 +1359,7 @@ public final class ModuleMenuScreen extends Screen {
         for (int index = 0; index < filteredModules.size(); index++) {
             filteredModuleIndices.put(filteredModules.get(index), index);
         }
+        cardHoverStrength = new float[filteredModules.size()];
         for (CardWidgets widgets : cardWidgets.values()) {
             widgets.status.setMessage(UiTheme.text(statusText(widgets.module)));
             widgets.favorite.setTooltip(Tooltip.create(UiTheme.text(
@@ -1412,7 +1413,9 @@ public final class ModuleMenuScreen extends Screen {
                 widgets.status.setHeight(controlHeight);
             }
             if (!fullyVisible) {
-                cardHoverStrength.remove(widgets.module);
+                if (index >= 0 && index < cardHoverStrength.length) {
+                    cardHoverStrength[index] = 0.0F;
+                }
             }
             widgets.status.visible = fullyVisible;
             widgets.gear.visible = fullyVisible;

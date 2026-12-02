@@ -32,6 +32,7 @@ public final class BackgroundEditorScreen extends Screen {
     private final List<Button> typeButtons = new ArrayList<>();
     private final List<Button> fitButtons = new ArrayList<>();
     private final List<Button> animationButtons = new ArrayList<>();
+    private Button removeImageButton;
     private BackgroundConfig displayedConfig;
     private String folderError = "";
     private int page;
@@ -120,8 +121,8 @@ public final class BackgroundEditorScreen extends Screen {
                 .bounds(imageListLeft + (folderButtonWidth + 6) * 2, folderY,
                         imageListWidth - (folderButtonWidth + 6) * 2, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                 .build());
-        addRenderableWidget(Button.builder(UiTheme.text("Remove image"), button ->
-                        BackgroundManager.update(BackgroundManager.config().withoutImage()))
+        removeImageButton = addRenderableWidget(Button.builder(UiTheme.text("Remove image"), button ->
+                        removeSelectedImage())
                 .bounds(imageListLeft, folderY + 22, imageListWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                 .build());
 
@@ -189,10 +190,33 @@ public final class BackgroundEditorScreen extends Screen {
 
     private void updateImageButtons() {
         String selected = BackgroundManager.config().imageFile();
+        removeImageButton.active = !selected.isBlank() && imageFiles.contains(selected);
         for (int row = 0; row < imageButtons.size(); row++) {
             String name = imageFiles.get(page * visibleRows + row);
             imageButtons.get(row).setMessage(UiTheme.text(
                     name.equals(selected) ? "[" + name + "]" : name));
+        }
+    }
+
+    private void removeSelectedImage() {
+        String selected = BackgroundManager.config().imageFile();
+        if (selected.isBlank() || !imageFiles.contains(selected)) {
+            folderError = "Select an image to remove.";
+            return;
+        }
+        try {
+            BackgroundManager.removeImage(selected);
+            imageFiles.clear();
+            imageFiles.addAll(BackgroundManager.imageFiles());
+            page = Math.min(page, Math.max(0, (imageFiles.size() - 1) / Math.max(1, visibleRows)));
+            folderError = "";
+            reopen(page);
+        } catch (IOException | RuntimeException error) {
+            LOGGER.error("Could not remove the selected HTR background image.", error);
+            String message = error.getMessage();
+            folderError = message == null || message.isBlank()
+                    ? "Could not remove the selected image."
+                    : "Could not remove image: " + message;
         }
     }
 

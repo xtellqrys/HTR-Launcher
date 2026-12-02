@@ -1,5 +1,6 @@
 package com.tanlauncher.tansclient.ui;
 
+import com.tanlauncher.tansclient.TansClient;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 public final class HtrScreenChrome {
@@ -20,7 +21,9 @@ public final class HtrScreenChrome {
         int top = panel.top();
         int width = panel.width();
         int height = panel.height();
-        UiScreenTheme.drawThemeBackground(graphics, 0, 0, screenWidth, screenHeight, 255);
+        int backgroundAlpha = (int) Math.round(
+                TansClient.preferences().menuOpacity().value() * 255);
+        UiScreenTheme.drawThemeBackground(graphics, 0, 0, screenWidth, screenHeight, backgroundAlpha);
         UiShape.rounded(graphics, left, top, left + width, top + height,
                 UiTheme.PANEL, UiTheme.RADIUS_PANEL);
         graphics.fill(left + 16, top + 64, left + width - 16, top + 65, UiTheme.ACCENT);

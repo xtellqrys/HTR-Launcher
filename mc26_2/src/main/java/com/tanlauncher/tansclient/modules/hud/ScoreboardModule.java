@@ -15,8 +15,10 @@ import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.Scoreboard;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
 
 public final class ScoreboardModule extends HudModule {
     private static ScoreboardModule instance;
@@ -133,19 +135,42 @@ public final class ScoreboardModule extends HudModule {
             return;
         }
         title = objective.getDisplayName().getString();
-        scoreboard.listPlayerScores(objective).stream()
-                .filter(entry -> !entry.isHidden())
-                .sorted(Comparator.comparingInt(PlayerScoreEntry::value).reversed())
-                .limit(15)
-                .forEach(entry -> {
-                    String text = entry.ownerName().getString();
-                    if (!hideNumbers.value()) {
-                        text += "  " + entry.value();
-                    }
-                    lines.add(new ScoreLine(text));
-                    cachedWidth = Math.max(cachedWidth, client.font.width(text));
-                });
+        Collection<PlayerScoreEntry> scoreEntries = scoreboard.listPlayerScores(objective);
+        Comparator<RankedScore> heapOrder = Comparator
+                .comparingInt((RankedScore ranked) -> ranked.entry().value())
+                .thenComparing(Comparator.comparingInt(RankedScore::index).reversed());
+        PriorityQueue<RankedScore> topScores = new PriorityQueue<>(16, heapOrder);
+        int index = 0;
+        for (PlayerScoreEntry entry : scoreEntries) {
+            if (entry.isHidden()) {
+                index++;
+                continue;
+            }
+            RankedScore candidate = new RankedScore(entry, index);
+            if (topScores.size() < 15) {
+                topScores.add(candidate);
+            } else if (heapOrder.compare(candidate, topScores.peek()) > 0) {
+                topScores.poll();
+                topScores.add(candidate);
+            }
+            index++;
+        }
+        List<RankedScore> orderedScores = new ArrayList<>(topScores);
+        orderedScores.sort(Comparator
+                .comparingInt((RankedScore ranked) -> ranked.entry().value()).reversed()
+                .thenComparingInt(RankedScore::index));
+        for (RankedScore ranked : orderedScores) {
+            PlayerScoreEntry entry = ranked.entry();
+            String text = entry.ownerName().getString();
+            if (!hideNumbers.value()) {
+                text += "  " + entry.value();
+            }
+            lines.add(new ScoreLine(text));
+            cachedWidth = Math.max(cachedWidth, client.font.width(text));
+        }
     }
+
+    private record RankedScore(PlayerScoreEntry entry, int index) {}
 
     private record ScoreLine(String text) {}
 }

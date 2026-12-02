@@ -6,6 +6,7 @@ import com.tanlauncher.tansclient.setting.NumberSetting;
 import com.tanlauncher.tansclient.setting.StringListSetting;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,6 +59,13 @@ public final class ParticleChangerModule extends Module {
         return module == null || !module.isEnabled() || module.allowParticleInternal(particle);
     }
 
+    public static void tick(Minecraft client) {
+        ParticleChangerModule module = instance;
+        if (module != null && module.isEnabled()) {
+            module.refreshOverrides();
+        }
+    }
+
     @Override
     protected void onDisable() {
         densityRemainders.clear();
@@ -65,7 +73,6 @@ public final class ParticleChangerModule extends Module {
 
     private boolean allowParticleInternal(ParticleOptions particle) {
         String id = BuiltInRegistries.PARTICLE_TYPE.getKey(particle.getType()).toString();
-        refreshOverrides();
         if (cachedHiddenTypes.contains(id)) {
             return false;
         }

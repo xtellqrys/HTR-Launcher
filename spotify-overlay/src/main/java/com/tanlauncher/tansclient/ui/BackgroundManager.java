@@ -124,6 +124,39 @@ public final class BackgroundManager {
         return imagesDirectory;
     }
 
+    public static synchronized void removeImage(String fileName) throws IOException {
+        Path directory = imagesDirectory;
+        if (directory == null) {
+            throw new IOException("The HTR background image folder is not ready.");
+        }
+        if (fileName == null || fileName.isBlank()
+                || fileName.contains("/") || fileName.contains("\\")
+                || !isSupportedFile(fileName)) {
+            throw new IOException("Select a valid PNG or JPG image to remove.");
+        }
+        Path normalizedDirectory = directory.toAbsolutePath().normalize();
+        Path image = normalizedDirectory.resolve(fileName).normalize();
+        if (!image.startsWith(normalizedDirectory)) {
+            throw new IOException("The selected image is outside the backgrounds folder.");
+        }
+        Files.delete(image);
+        if (config.imageFile().equals(fileName)) {
+            update(config.withoutImage());
+            Minecraft client = Minecraft.getInstance();
+            Runnable releaseTexture = () -> {
+                client.getTextureManager().release(IMAGE_TEXTURE);
+                imageWidth = 0;
+                imageHeight = 0;
+                loadedKey = "";
+            };
+            if (client.isSameThread()) {
+                releaseTexture.run();
+            } else {
+                client.execute(releaseTexture);
+            }
+        }
+    }
+
     public static CompletableFuture<String> importImage(Path source) {
         return CompletableFuture.supplyAsync(() -> {
             try {

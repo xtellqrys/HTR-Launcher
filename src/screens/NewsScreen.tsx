@@ -24,6 +24,11 @@ export function NewsScreen() {
           <p className="text-caption text-text-muted">A quick summary of the latest updates.</p>
         </div>
         <ul className="list-disc space-y-2 pl-5 text-small text-text-muted">
+          <li>Closing the launcher window now keeps it running in the system tray, with an explicit tray-menu quit action.</li>
+          <li>Recent downloads can be cleared without interrupting active or paused downloads.</li>
+          <li>Mod installation dialogs now size their scrollable content to fit the available screen height.</li>
+          <li>In-game background images can be uploaded and removed from the image library, and HTR settings keep the game visible behind the theme.</li>
+          <li>Module hover rendering avoids per-frame boxed hover-state allocations, and particle overrides are refreshed once per tick.</li>
           <li>Minecraft 26.2 now has its own Fabric client build alongside the preserved 1.21.11 build.</li>
           <li>Profiles use version-specific game folders, so 26.2 mods stay separate from the Default 1.21.11 mods.</li>
           <li>The Mods page follows the active profile and filters Modrinth and CurseForge results for its Minecraft version.</li>

@@ -8,7 +8,8 @@ export function AnimatedBackground() {
   const [isWindowActive, setIsWindowActive] = useState(() => document.hasFocus());
   const [isGameRunning, setIsGameRunning] = useState(false);
   const isAnimated = settings.animatedBackground && !settings.reduceMotion && !settings.lowPowerMode;
-  const isRunning = isAnimated && isWindowActive && !isLaunching && !isGameRunning;
+  const shouldCheckGame = isAnimated && isWindowActive && !isLaunching;
+  const isRunning = shouldCheckGame && !isGameRunning;
   const backgroundStyle = settings.background.type === 'black'
     ? { backgroundImage: `linear-gradient(${settings.background.angle ?? 135}deg, #000000, #202020)` }
     : settings.background.type === 'custom'
@@ -31,7 +32,10 @@ export function AnimatedBackground() {
   }, []);
 
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!isTauri() || !shouldCheckGame) {
+      setIsGameRunning(false);
+      return;
+    }
     let active = true;
     let errorLogged = false;
 
@@ -58,7 +62,7 @@ export function AnimatedBackground() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [addLog]);
+  }, [addLog, shouldCheckGame]);
 
   return (
     <div

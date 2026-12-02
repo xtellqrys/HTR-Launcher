@@ -113,6 +113,10 @@ export async function listDownloads(): Promise<DownloadItem[]> {
   return invokeNative('list_downloads');
 }
 
+export async function clearFinishedDownloads(): Promise<void> {
+  return invokeNative('clear_finished_downloads');
+}
+
 export async function pauseDownload(id: string): Promise<void> {
   return invokeNative('pause_download', { id });
 }

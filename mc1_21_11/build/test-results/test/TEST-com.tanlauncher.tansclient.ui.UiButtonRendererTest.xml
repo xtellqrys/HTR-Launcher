@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.ui.UiButtonRendererTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-02T05:27:34.157Z" hostname="TRISTAN" time="0.007">
+<testsuite name="com.tanlauncher.tansclient.ui.UiButtonRendererTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:10.444Z" hostname="TRISTAN" time="0.007">
   <properties/>
   <testcase name="buttonBorderChangesOnlyForEnabledHoverAndSelection()" classname="com.tanlauncher.tansclient.ui.UiButtonRendererTest" time="0.005"/>
   <testcase name="buttonStateColorsAreOpaque()" classname="com.tanlauncher.tansclient.ui.UiButtonRendererTest" time="0.0"/>
-  <testcase name="roundedButtonHitAreaExcludesCornersButKeepsEdges()" classname="com.tanlauncher.tansclient.ui.UiButtonRendererTest" time="0.0"/>
+  <testcase name="roundedButtonHitAreaExcludesCornersButKeepsEdges()" classname="com.tanlauncher.tansclient.ui.UiButtonRendererTest" time="0.001"/>
   <testcase name="selectedAndCustomFillsRemainSolidAndOpaque()" classname="com.tanlauncher.tansclient.ui.UiButtonRendererTest" time="0.0"/>
-  <testcase name="buttonFillChangesAsOneOpaqueColorForEachState()" classname="com.tanlauncher.tansclient.ui.UiButtonRendererTest" time="0.001"/>
+  <testcase name="buttonFillChangesAsOneOpaqueColorForEachState()" classname="com.tanlauncher.tansclient.ui.UiButtonRendererTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

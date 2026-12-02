@@ -17,6 +17,7 @@ import com.tanlauncher.tansclient.modules.utility.FreelookModule;
 import com.tanlauncher.tansclient.modules.performance.PerformancePresetModule;
 import com.tanlauncher.tansclient.modules.visual.FullbrightModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
+import com.tanlauncher.tansclient.modules.visual.ParticleChangerModule;
 import com.tanlauncher.tansclient.modules.utility.WaypointModule;
 import com.tanlauncher.tansclient.ui.ModuleMenuScreen;
 import com.tanlauncher.tansclient.ui.BackgroundManager;
@@ -209,6 +210,7 @@ public final class TansClient implements ClientModInitializer {
                 cursor.tick(client);
             }
         });
+        ClientTickEvents.END_CLIENT_TICK.register(ParticleChangerModule::tick);
         ClientTickEvents.END_CLIENT_TICK.register(WaypointModule::tick);
         WorldRenderEvents.AFTER_ENTITIES.register(WaypointModule::render);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

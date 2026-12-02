@@ -1969,7 +1969,7 @@ function ModsManager({ view }: { view: ModsView }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="install-mod-title"
-            className="card-elevated flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden animate-in"
+            className="card-elevated flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden animate-in"
             onKeyDown={(event) => {
               trapTabFocus(event);
               if (event.key === 'Escape') closeInstallDialog();
@@ -1999,7 +1999,7 @@ function ModsManager({ view }: { view: ModsView }) {
               </button>
             </header>
 
-            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-2">
                   <span className="label">Select game version</span>

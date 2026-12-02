@@ -27,16 +27,25 @@ sourceSets {
     }
 }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     implementation project(":common")
     minecraft "com.mojang:minecraft:${project.minecraft_1_21_11}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_1_21_11}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_1_21_11}"
+    modImplementation "org.lwjgl:lwjgl-tinyfd:3.3.3"
+    include "org.lwjgl:lwjgl-tinyfd:3.3.3"
+    [
+            "natives-linux",
+            "natives-linux-arm64",
+            "natives-macos",
+            "natives-macos-arm64",
+            "natives-windows",
+            "natives-windows-arm64",
+            "natives-windows-x86"
+    ].each { classifier ->
+        include "org.lwjgl:lwjgl-tinyfd:3.3.3:${classifier}"
+    }
     testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }

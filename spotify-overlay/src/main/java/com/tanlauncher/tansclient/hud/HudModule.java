@@ -28,7 +28,7 @@ public abstract class HudModule extends Module {
     private int y = 8;
     private float scale = 1.0f;
     private final NumberSetting opacity = addSetting(
-            new NumberSetting("hud-opacity", "HUD opacity", "", 1.0, 0.0, 1.0, 0.05)
+            new NumberSetting("hud-opacity", "HUD opacity", "", 0.85, 0.0, 1.0, 0.05)
     );
     private final ColorSetting tint = addSetting(
             new ColorSetting("hud-tint", "HUD color tint", "", 0xFFFFFFFF)
