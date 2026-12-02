@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.29
+
+### Java setup
+- Detect installed Java runtimes automatically when Settings opens, recognize equivalent Windows extended paths, and clarify automatic runtime installation.
+
 ## 1.0.28
 
 ### Onboarding

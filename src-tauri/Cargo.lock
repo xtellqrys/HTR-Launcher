@@ -1731,7 +1731,7 @@ dependencies = [
 
 [[package]]
 name = "htr-launcher"
-version = "1.0.28"
+version = "1.0.29"
 dependencies = [
  "base64 0.22.1",
  "dirs 6.0.0",

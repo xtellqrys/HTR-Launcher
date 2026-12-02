@@ -69,6 +69,13 @@ const isAppSettings = (value: unknown): value is AppSettings => {
   );
 };
 
+const normalizeJavaPath = (path: string) => {
+  const withoutExtendedPrefix = path.replace(/^\\\\\?\\/, '');
+  return /^[a-z]:[\\/]/i.test(withoutExtendedPrefix)
+    ? withoutExtendedPrefix.replace(/\//g, '\\').toLowerCase()
+    : withoutExtendedPrefix;
+};
+
 export function SettingsScreen() {
   const {
     settings,
@@ -85,6 +92,7 @@ export function SettingsScreen() {
   const activeProfile = profiles.find((profile) => profile.id === activeProfileId);
   const [javaPaths, setJavaPaths] = useState<string[]>([]);
   const [isDetectingJava, setIsDetectingJava] = useState(false);
+  const [javaDetectionError, setJavaDetectionError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
@@ -181,28 +189,47 @@ export function SettingsScreen() {
     setSettingsSaved(true);
   };
 
-  const handleDetectJava = async () => {
+  const handleDetectJava = useCallback(async (showNotFound: boolean) => {
     setIsDetectingJava(true);
+    setJavaDetectionError(null);
     try {
       const paths = await detectJava();
       setJavaPaths(paths);
-      if (paths.length > 0) {
-        updateSettings({ game: { ...settings.game, javaPath: paths[0] } });
-      } else {
-        showMessage({ title: 'Java Not Found', message: 'Install a supported Java runtime or select javaw.exe manually.', kind: 'warning' });
+      const currentPath = useAppStore.getState().settings.game.javaPath;
+      const matchingPath = paths.find((path) =>
+        normalizeJavaPath(path) === normalizeJavaPath(currentPath),
+      );
+      if (matchingPath && matchingPath !== currentPath) {
+        updateSettings({ game: { ...useAppStore.getState().settings.game, javaPath: matchingPath } });
+      } else if (!currentPath && paths.length > 0) {
+        updateSettings({ game: { ...useAppStore.getState().settings.game, javaPath: paths[0] } });
+      } else if (paths.length === 0 && showNotFound) {
+        await showMessage({
+          title: 'Java Not Found',
+          message: 'No installed Java runtime was detected. The launcher can install the required runtime automatically when you launch a supported profile.',
+          kind: 'warning',
+        });
       }
       addLog({ level: 'info', message: `Detected ${paths.length} Java installation(s)` });
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setJavaDetectionError(message);
       addLog({ level: 'error', message: 'Failed to detect Java', context: { error } });
-      showMessage({
-        title: 'Java Detection Failed',
-        message: error instanceof Error ? error.message : 'Could not scan for Java installations.',
-        kind: 'error',
-      });
+      if (showNotFound) {
+        await showMessage({
+          title: 'Java Detection Failed',
+          message,
+          kind: 'error',
+        });
+      }
     } finally {
       setIsDetectingJava(false);
     }
-  };
+  }, [addLog, updateSettings]);
+
+  useEffect(() => {
+    void handleDetectJava(false);
+  }, [handleDetectJava]);
 
   const handleSelectGameDir = async () => {
     try {
@@ -894,7 +921,7 @@ export function SettingsScreen() {
                 options={[
                   ...(javaPaths.length > 0
                     ? javaPaths.map((path) => ({ value: path, label: path }))
-                    : [{ value: '', label: 'Click "Detect Java" to find installations' }]),
+                    : [{ value: '', label: isDetectingJava ? 'Searching for Java installations...' : 'No installed Java detected' }]),
                   ...(settings.game.javaPath && !javaPaths.includes(settings.game.javaPath)
                     ? [{ value: settings.game.javaPath, label: `${settings.game.javaPath} (custom)` }]
                     : []),
@@ -902,7 +929,7 @@ export function SettingsScreen() {
               />
               <button
                 type="button"
-                onClick={handleDetectJava}
+                onClick={() => void handleDetectJava(true)}
                 disabled={isDetectingJava}
                 className="btn-icon p-1"
                 aria-label="Detect Java installations"
@@ -910,6 +937,11 @@ export function SettingsScreen() {
                 {isDetectingJava ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               </button>
             </div>
+            <p className={javaDetectionError ? 'text-caption text-danger' : 'text-caption text-text-muted'}>
+              {javaDetectionError
+                ? `Java detection failed: ${javaDetectionError}`
+                : 'Java is detected automatically. If a supported profile needs a different version, the launcher installs it on first launch.'}
+            </p>
           </div>
 
           <div className="space-y-2">
