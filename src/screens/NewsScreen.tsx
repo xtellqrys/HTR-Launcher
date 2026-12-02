@@ -14,10 +14,22 @@ export function NewsScreen() {
         <div>
           <h1 className="text-heading font-semibold">News</h1>
           <p className="mt-1 text-caption text-text-muted">
-            Updates and announcements from your configured feed.
+            Recent launcher and client changes, plus announcements from your configured feed.
           </p>
         </div>
       </header>
+      <section className="space-y-3" aria-labelledby="recent-changes-title">
+        <div>
+          <h2 id="recent-changes-title" className="text-title font-semibold">Recent changes</h2>
+          <p className="text-caption text-text-muted">A quick summary of the latest updates.</p>
+        </div>
+        <ul className="list-disc space-y-2 pl-5 text-small text-text-muted">
+          <li>Minecraft 26.2 now has its own Fabric client build alongside the preserved 1.21.11 build.</li>
+          <li>Profiles use version-specific game folders, so 26.2 mods stay separate from the Default 1.21.11 mods.</li>
+          <li>The Mods page follows the active profile and filters Modrinth and CurseForge results for its Minecraft version.</li>
+          <li>Updated 26.2 menus, fonts, and loading behavior, and fixed crashes in the Mods and keybind screens.</li>
+        </ul>
+      </section>
       <LauncherNews feedUrl={settings.newsFeedUrl} maxItems={12} />
     </div>
   );

@@ -67,7 +67,7 @@ public final class PerformanceBenchmarkScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, this.width, this.height, 0x99070A10);
+        graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, 0x99));
         UiShape.rounded(graphics, panelLeft - 12, 38, panelLeft + panelWidth + 12,
                 this.height - 30, UiTheme.BORDER, UiTheme.RADIUS_LARGE);
         UiShape.rounded(graphics, panelLeft - 11, 39, panelLeft + panelWidth + 11,
@@ -113,7 +113,7 @@ public final class PerformanceBenchmarkScreen extends Screen {
         }
         if (!status.isBlank()) {
             graphics.drawString(this.font, status, panelLeft, this.height - 72,
-                    status.startsWith("Could not") ? 0xFFFF7777 : UiTheme.TEXT_SECONDARY);
+                    status.startsWith("Could not") ? UiTheme.DANGER : UiTheme.TEXT_SECONDARY);
         }
         super.render(graphics, mouseX, mouseY, delta);
     }

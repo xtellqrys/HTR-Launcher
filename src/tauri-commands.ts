@@ -5,7 +5,9 @@ import { readTextFile, writeTextFile, BaseDirectory } from '@tauri-apps/plugin-f
 import { open as shellOpen } from '@tauri-apps/plugin-shell';
 import type {
   Account,
+  DownloadItem,
   GameVersion,
+  IntegrityReport,
   MediaBridgeConfig,
   SystemMediaState,
 } from './types/index';
@@ -103,6 +105,30 @@ export async function isMinecraftRunning(): Promise<boolean> {
   return invokeNative('is_game_running');
 }
 
+export async function setDiscordPresenceEnabled(enabled: boolean): Promise<void> {
+  return invokeNative('set_discord_presence_enabled', { enabled });
+}
+
+export async function listDownloads(): Promise<DownloadItem[]> {
+  return invokeNative('list_downloads');
+}
+
+export async function pauseDownload(id: string): Promise<void> {
+  return invokeNative('pause_download', { id });
+}
+
+export async function resumeDownload(id: string): Promise<void> {
+  return invokeNative('resume_download', { id });
+}
+
+export async function cancelDownload(id: string): Promise<void> {
+  return invokeNative('cancel_download', { id });
+}
+
+export async function retryDownload(id: string): Promise<void> {
+  return invokeNative('retry_download', { id });
+}
+
 export async function cancelGameLaunch(): Promise<void> {
   return invokeNative('cancel_launch');
 }
@@ -113,6 +139,14 @@ export async function openVersionsFolder(gameDir: string): Promise<void> {
 
 export async function listLocalVersions(gameDir: string): Promise<string[]> {
   return invokeNative('list_local_versions', { gameDir });
+}
+
+export async function verifyMinecraftFiles(versionId: string, gameDir: string): Promise<IntegrityReport> {
+  return invokeNative('verify_minecraft_files', { versionId, gameDir });
+}
+
+export async function repairMinecraftFiles(versionId: string, gameDir: string): Promise<void> {
+  return invokeNative('repair_minecraft_files', { versionId, gameDir });
 }
 
 export async function getMediaGameBridge(
@@ -210,6 +244,8 @@ export interface InstalledMod {
   modName?: string;
   description?: string;
   iconBase64?: string;
+  minecraftDependency?: string;
+  minecraftBreaks?: string;
 }
 
 // [FIX] List enabled and disabled JARs from their native instance directories.
@@ -231,6 +267,10 @@ export async function uninstallMod(gameDir: string, filename: string): Promise<v
 
 export async function installFabricLoader(gameDir: string, mcVersion: string, loaderVersion: string): Promise<string> {
   return invokeNative('install_fabric_loader', { gameDir, mcVersion, loaderVersion });
+}
+
+export async function installHtrClient(gameDir: string, versionId: string): Promise<void> {
+  return invokeNative('install_htr_client', { gameDir, versionId });
 }
 
 export interface CurseForgeMod {

@@ -5,13 +5,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 public final class HtrOptionsScreen extends Screen {
     private final Screen parent;
 
     public HtrOptionsScreen(Screen parent) {
-        super(Component.literal("HTR settings"));
+        super(UiTheme.text("HTR settings"));
         this.parent = parent;
     }
 
@@ -50,6 +49,9 @@ public final class HtrOptionsScreen extends Screen {
                             button.setMessage(UiTheme.text(loadingScreenLabel()));
                             TansClient.saveModuleConfig();
                         })
+                        .bounds(0, 0, buttonWidth, buttonHeight).build(),
+                Button.builder(UiTheme.text("Title/loading background"), button ->
+                                client.setScreen(new BackgroundEditorScreen(this)))
                         .bounds(0, 0, buttonWidth, buttonHeight).build()
         };
         for (int index = 0; index < buttons.length; index++) {

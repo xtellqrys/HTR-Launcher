@@ -8,8 +8,56 @@ use std::{
 };
 
 pub const TAN_CLIENT_FILE_NAME: &str = "tansclient-0.1.0+mc1.21.11.jar";
+pub const TAN_CLIENT_26_2_FILE_NAME: &str = "tansclient-0.1.0+mc26.2.jar";
+const TAN_CLIENT_SHA1: &str = "7c44850dceee8836d48fdea1220c42fec0ddf461";
+const TAN_CLIENT_26_2_SHA1: &str = "99c7c62bc80d6da8d5116fb1d338ff80c118804d";
+const TAN_CLIENT_SIZE: u64 = 1_380_479;
+const TAN_CLIENT_26_2_SIZE: u64 = 1_382_746;
 const LEGACY_OVERLAY_FILE_NAME: &str = "tans-spotify-overlay-1.0.0.jar";
 const TAN_CLIENT_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc1.21.11.jar");
+const TAN_CLIENT_26_2_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc26.2.jar");
+
+#[derive(Clone, Copy)]
+struct SupportedClient {
+    pub minecraft_version: &'static str,
+    minimum_loader_version: &'static str,
+    pub java_major: u32,
+    file_name: &'static str,
+    jar: &'static [u8],
+    sha1: &'static str,
+    size: u64,
+}
+
+pub struct SupportedVersion {
+    pub minecraft_version: &'static str,
+    pub loader_version: String,
+    pub java_major: u32,
+    file_name: &'static str,
+    jar: &'static [u8],
+    pub expected_sha1: &'static str,
+    pub expected_size: u64,
+}
+
+const SUPPORTED_VERSIONS: [SupportedClient; 2] = [
+    SupportedClient {
+        minecraft_version: "1.21.11",
+        minimum_loader_version: "0.20.1",
+        java_major: 21,
+        file_name: TAN_CLIENT_FILE_NAME,
+        jar: TAN_CLIENT_JAR,
+        sha1: TAN_CLIENT_SHA1,
+        size: TAN_CLIENT_SIZE,
+    },
+    SupportedClient {
+        minecraft_version: "26.2",
+        minimum_loader_version: "0.20.1",
+        java_major: 25,
+        file_name: TAN_CLIENT_26_2_FILE_NAME,
+        jar: TAN_CLIENT_26_2_JAR,
+        sha1: TAN_CLIENT_26_2_SHA1,
+        size: TAN_CLIENT_26_2_SIZE,
+    },
+];
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -65,20 +113,71 @@ fn default_design_tokens() -> Value {
     })
 }
 
-pub fn install_overlay(game_dir: &str, version_id: &str) -> Result<(), String> {
-    if !version_id.starts_with("fabric-loader-") || !version_id.ends_with("-1.21.11") {
-        return Err(
-            "HTR Client Mod requires a Fabric Loader profile for Minecraft 1.21.11.".into(),
-        );
+pub fn required_java_for_minecraft(minecraft_version: &str) -> Option<u32> {
+    SUPPORTED_VERSIONS
+        .iter()
+        .find(|version| version.minecraft_version == minecraft_version)
+        .map(|version| version.java_major)
+}
+
+pub fn version_for_profile(version_id: &str) -> Option<SupportedVersion> {
+    let profile = version_id.strip_prefix("fabric-loader-")?;
+    let (loader_version, minecraft_version) = profile.rsplit_once('-')?;
+    SUPPORTED_VERSIONS
+        .iter()
+        .find(|version| {
+            version.minecraft_version == minecraft_version
+                && loader_version_at_least(loader_version, version.minimum_loader_version)
+        })
+        .map(|version| SupportedVersion {
+            minecraft_version: version.minecraft_version,
+            loader_version: loader_version.to_string(),
+            java_major: version.java_major,
+            file_name: version.file_name,
+            jar: version.jar,
+            expected_sha1: version.sha1,
+            expected_size: version.size,
+        })
+}
+
+pub fn expected_managed_client(version_id: &str) -> Option<(&'static str, &'static str, u64)> {
+    let client = version_for_profile(version_id)?;
+    Some((client.file_name, client.expected_sha1, client.expected_size))
+}
+
+fn loader_version_at_least(actual: &str, minimum: &str) -> bool {
+    fn components(version: &str) -> Option<[u32; 3]> {
+        let mut parts = version.split('.');
+        let mut next = || {
+            parts
+                .next()?
+                .split(|character: char| !character.is_ascii_digit())
+                .next()?
+                .parse::<u32>()
+                .ok()
+        };
+        Some([next()?, next()?, next()?])
     }
+
+    match (components(actual), components(minimum)) {
+        (Some(actual), Some(minimum)) => actual >= minimum,
+        _ => false,
+    }
+}
+
+pub fn install_overlay(game_dir: &str, version_id: &str) -> Result<(), String> {
+    let client = version_for_profile(version_id).ok_or_else(|| {
+        "HTR Client Mod requires a supported Fabric Loader profile for Minecraft 1.21.11 or 26.2."
+            .to_string()
+    })?;
     let mods_dir = Path::new(game_dir).join("mods");
     fs::create_dir_all(&mods_dir).map_err(|_| {
         "Could not create the Minecraft mods folder for HTR Client Mod.".to_string()
     })?;
-    let client_path = mods_dir.join(TAN_CLIENT_FILE_NAME);
+    let client_path = mods_dir.join(client.file_name);
     let replace_existing;
     match fs::read(&client_path) {
-        Ok(existing) if existing == TAN_CLIENT_JAR => {
+        Ok(existing) if existing == client.jar => {
             remove_legacy_overlay(&mods_dir)?;
             return Ok(());
         }
@@ -101,7 +200,7 @@ pub fn install_overlay(game_dir: &str, version_id: &str) -> Result<(), String> {
     let mut file = options
         .open(&client_path)
         .map_err(|_| "Could not install HTR Client Mod.".to_string())?;
-    if file.write_all(TAN_CLIENT_JAR).is_err() {
+    if file.write_all(client.jar).is_err() {
         drop(file);
         let _ = fs::remove_file(&client_path);
         return Err("Could not finish installing HTR Client Mod.".into());
@@ -148,6 +247,7 @@ pub fn write_launcher_config(
     launcher_version: &str,
     account_name: &str,
     default_profile: &str,
+    apply_launcher_theme: bool,
     theme: &HtrThemeConfig,
 ) -> Result<(), String> {
     validate_theme_config(theme)?;
@@ -158,6 +258,7 @@ pub fn write_launcher_config(
         "launcherVersion": launcher_version,
         "accountName": account_name,
         "defaultProfile": default_profile,
+        "applyLauncherTheme": apply_launcher_theme,
         "lockedModules": []
     });
     let contents = serde_json::to_vec_pretty(&config)
@@ -294,16 +395,32 @@ fn write_theme_config(game_dir: &str, theme: &HtrThemeConfig) -> Result<(), Stri
 #[cfg(test)]
 mod tests {
     use super::{
-        install_overlay, write_launcher_config, HtrThemeConfig, TAN_CLIENT_FILE_NAME,
-        TAN_CLIENT_JAR,
+        install_overlay, write_launcher_config, HtrThemeConfig, TAN_CLIENT_26_2_FILE_NAME,
+        TAN_CLIENT_26_2_JAR, TAN_CLIENT_26_2_SHA1, TAN_CLIENT_26_2_SIZE, TAN_CLIENT_FILE_NAME,
+        TAN_CLIENT_JAR, TAN_CLIENT_SHA1, TAN_CLIENT_SIZE,
     };
     use serde_json::json;
+    use sha1::{Digest, Sha1};
     use std::{
         fs,
         io::Write,
         path::PathBuf,
         time::{SystemTime, UNIX_EPOCH},
     };
+
+    #[test]
+    fn embedded_client_manifest_matches_both_jars() {
+        assert_eq!(TAN_CLIENT_JAR.len() as u64, TAN_CLIENT_SIZE);
+        assert_eq!(
+            format!("{:x}", Sha1::digest(TAN_CLIENT_JAR)),
+            TAN_CLIENT_SHA1
+        );
+        assert_eq!(TAN_CLIENT_26_2_JAR.len() as u64, TAN_CLIENT_26_2_SIZE);
+        assert_eq!(
+            format!("{:x}", Sha1::digest(TAN_CLIENT_26_2_JAR)),
+            TAN_CLIENT_26_2_SHA1
+        );
+    }
     use zip::{write::SimpleFileOptions, ZipWriter};
 
     fn test_theme() -> HtrThemeConfig {
@@ -357,6 +474,19 @@ mod tests {
     }
 
     #[test]
+    fn installs_the_26_2_client_jar_only_for_a_compatible_fabric_profile() {
+        let game_dir = temporary_directory("tans-client-26-2-test");
+        let game_dir_string = game_dir.to_string_lossy().to_string();
+        assert!(install_overlay(&game_dir_string, "fabric-loader-0.20.0-26.2").is_err());
+        install_overlay(&game_dir_string, "fabric-loader-0.20.1-26.2").expect("install client");
+        let installed = fs::read(game_dir.join("mods").join(TAN_CLIENT_26_2_FILE_NAME))
+            .expect("read installed 26.2 jar");
+        assert_eq!(installed, TAN_CLIENT_26_2_JAR);
+        assert!(!game_dir.join("mods").join(TAN_CLIENT_FILE_NAME).exists());
+        fs::remove_dir_all(game_dir).expect("remove test directory");
+    }
+
+    #[test]
     fn replaces_only_the_legacy_client_overlay_and_preserves_unrelated_mods() {
         let game_dir = temporary_directory("tans-client-upgrade-test");
         let mods_dir = game_dir.join("mods");
@@ -403,6 +533,7 @@ mod tests {
             "1.0.8",
             "Tan",
             "Survival",
+            false,
             &test_theme(),
         )
         .expect("write launcher config");
@@ -413,6 +544,7 @@ mod tests {
         assert_eq!(config["launcherVersion"], "1.0.8");
         assert_eq!(config["accountName"], "Tan");
         assert_eq!(config["defaultProfile"], "Survival");
+        assert_eq!(config["applyLauncherTheme"], false);
         assert_eq!(config["lockedModules"], json!([]));
         assert!(config.get("accessToken").is_none());
         let theme: serde_json::Value = serde_json::from_slice(
@@ -440,6 +572,7 @@ mod tests {
             "1.0.8",
             "Tan",
             "Default",
+            true,
             &theme,
         )
         .is_err());

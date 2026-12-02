@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MicrosoftMark } from '../components/MicrosoftMark';
 import { MinecraftSkinHead } from '../components/MinecraftSkinHead';
 import { TypingWordmark } from '../components/TypingWordmark';
@@ -18,6 +19,15 @@ import { LauncherNews } from '../components/LauncherNews';
 import { getPerformanceJvmArgs } from '../lib/performance';
 import { createHtrThemeConfig } from '../lib/themes';
 import { getMinecraftTextureUrl } from '../lib/minecraftSkin';
+import {
+  getProfileVersionId,
+  getMinecraftVersion,
+  getSupportedHtrVersion,
+  getVersionedGameDirectory,
+  isVersionAtLeast120,
+  HTR_CLIENT_VERSIONS,
+} from '../lib/htrVersions';
+import { ensureHtrFabricProfile } from '../lib/htrClientSetup';
 import {
   authenticateOffline,
   authenticateMicrosoft,
@@ -58,11 +68,27 @@ export function PlayScreen() {
     setLaunchLogExpanded,
   } = useAppStore();
   const { accounts, activeAccountId, addAccount, setActiveAccount, updateAccount, refreshAccount: refreshAccountStore } = useAccountStore();
-  const { versions, manifest, selectedVersionId, setSelectedVersion, fetchVersions, filter, setFilter, search, setSearch, isLoading: versionsLoading } = useVersionStore();
+  const {
+    versions,
+    manifest,
+    selectedVersionId: storedSelectedVersionId,
+    setSelectedVersion,
+    fetchVersions,
+    filter,
+    setFilter,
+    search,
+    setSearch,
+    isLoading: versionsLoading,
+  } = useVersionStore();
   const { profiles, activeProfileId, createProfile, updateProfile, setActiveProfile } = useProfileStore();
   const { packs } = useTexturePackStore();
 
   const activeProfile = profiles.find(p => p.id === activeProfileId);
+  const selectedVersionId = getProfileVersionId(
+    activeProfile?.versionId,
+    manifest?.latest.release,
+    storedSelectedVersionId,
+  );
   // A profile-level account selection takes precedence over the global selection.
   const activeAccount = accounts.find((account) => account.id === (activeProfile?.accountId || activeAccountId));
   const activeSkin = activeAccount?.profile?.skins[0];
@@ -94,6 +120,7 @@ export function PlayScreen() {
   const showVersionMenu = activePopoverId === 'play-version';
   const showProfileMenu = activePopoverId === 'play-profile';
   const [isPreparingVersion, setIsPreparingVersion] = useState(false);
+  const [recommendedSetupVersion, setRecommendedSetupVersion] = useState<string | null>(null);
   const [isAuthenticatingMicrosoft, setIsAuthenticatingMicrosoft] = useState(false);
   const [isSkinBusy, setIsSkinBusy] = useState(false);
   const [skinVariant, setSkinVariant] = useState<'classic' | 'slim'>('classic');
@@ -140,7 +167,9 @@ export function PlayScreen() {
     };
   }, [addLog, setLaunchProgress]);
 
+  const visibleLocalVersions = localVersions.filter(isVersionAtLeast120);
   const filteredVersions = versions
+    .filter((version) => isVersionAtLeast120(version.id))
     .filter(v => {
       if (filter === 'release') return v.type === 'release';
       if (filter === 'snapshot') return v.type === 'snapshot';
@@ -153,7 +182,11 @@ export function PlayScreen() {
   const refreshLocalVersions = async () => {
     setIsLoadingLocalVersions(true);
     try {
-      const gameDir = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const gameDir = getVersionedGameDirectory(
+        baseDirectory,
+        getMinecraftVersion(selectedVersionId || ''),
+      );
       const discoveredVersions = await listLocalVersions(gameDir);
       setLocalVersions(discoveredVersions);
       return discoveredVersions;
@@ -258,11 +291,16 @@ export function PlayScreen() {
       }
 
       const configuredGameDir = activeProfile?.gameDir || settings.game.gameDirectory;
-      const gameDir = configuredGameDir || await getMinecraftDirectory();
+      const baseDirectory = configuredGameDir || await getMinecraftDirectory();
+      const minecraftVersion = getMinecraftVersion(selectedVersionId);
+      const gameDir = getVersionedGameDirectory(baseDirectory, minecraftVersion);
       throwIfLaunchCancelled();
-      const javaPath = settings.game.javaPath || (await detectJava())[0];
+      const supportedHtrVersion = getSupportedHtrVersion(selectedVersionId);
+      const javaPath = supportedHtrVersion
+        ? settings.game.javaPath || ''
+        : settings.game.javaPath || (await detectJava())[0] || '';
       throwIfLaunchCancelled();
-      if (!javaPath) {
+      if (!javaPath && !supportedHtrVersion) {
         throw new Error('Java was not found. Open Settings and use Detect Java to configure a runtime.');
       }
       const userJvmArgs = [
@@ -509,7 +547,11 @@ export function PlayScreen() {
 
   const handleOpenVersionsFolder = async () => {
     try {
-      const gameDir = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const gameDir = getVersionedGameDirectory(
+        baseDirectory,
+        getMinecraftVersion(selectedVersionId || FEATURED_VERSION_ID),
+      );
       await openVersionsFolder(gameDir);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -565,7 +607,8 @@ export function PlayScreen() {
         throw new Error(`Minecraft ${FEATURED_VERSION_ID} was not found in Mojang's official version manifest.`);
       }
 
-      const gameDir = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const gameDir = getVersionedGameDirectory(baseDirectory, FEATURED_VERSION_ID);
       const clientJarDownloaded = await prepareMinecraftVersion(FEATURED_VERSION_ID, gameDir);
       setSelectedVersion(FEATURED_VERSION_ID);
       if (activeProfile) updateProfile(activeProfile.id, { versionId: FEATURED_VERSION_ID });
@@ -588,6 +631,39 @@ export function PlayScreen() {
       showMessage({ title: 'Version Preparation Failed', message, kind: 'error' });
     } finally {
       setIsPreparingVersion(false);
+    }
+  };
+
+  const handleRecommendedFabricSetup = async (minecraftVersion: string) => {
+    if (recommendedSetupVersion !== null) return;
+    setRecommendedSetupVersion(minecraftVersion);
+    try {
+      const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const profile = await ensureHtrFabricProfile(baseDirectory, minecraftVersion);
+      setSelectedVersion(profile.versionId);
+      if (activeProfile) updateProfile(activeProfile.id, { versionId: profile.versionId });
+      closeSelectors(true);
+      addLog({
+        level: 'info',
+        message: `Prepared recommended Fabric profile for Minecraft ${minecraftVersion}`,
+        context: {
+          gameDir: profile.gameDirectory,
+          versionId: profile.versionId,
+          loaderVersion: profile.loaderVersion,
+          loaderInstalled: profile.installed,
+        },
+      });
+      setActiveTab('find-mods');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addLog({
+        level: 'error',
+        message: `Could not prepare Fabric for Minecraft ${minecraftVersion}`,
+        context: { error: message },
+      });
+      showMessage({ title: 'Fabric Setup Failed', message, kind: 'error' });
+    } finally {
+      setRecommendedSetupVersion(null);
     }
   };
 
@@ -628,14 +704,14 @@ export function PlayScreen() {
 
   // [FIXED] Reflect profile changes made on the Profiles page when returning to Play.
   React.useEffect(() => {
-    if (activeProfile?.versionId && activeProfile.versionId !== 'latest-release' && selectedVersionId !== activeProfile.versionId) {
-      setSelectedVersion(activeProfile.versionId);
+    if (selectedVersionId && storedSelectedVersionId !== selectedVersionId) {
+      setSelectedVersion(selectedVersionId);
     }
-  }, [activeProfile?.versionId]);
+  }, [selectedVersionId, setSelectedVersion, storedSelectedVersionId]);
 
   return (
     <div className="play-screen max-w-7xl mx-auto space-y-5 animate-in">
-      {isLaunching && launchProgress && (
+      {isLaunching && launchProgress && createPortal(
         <div className="launch-experience-overlay" role="status" aria-live="polite">
           <div className="launch-experience-card">
             <div
@@ -676,7 +752,8 @@ export function PlayScreen() {
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       <section className="play-hero relative isolate overflow-hidden rounded-xl p-6 sm:p-8">
         <div className="relative z-10">
@@ -751,6 +828,37 @@ export function PlayScreen() {
                     <span className="bg-surface px-2">or</span>
                   </div>
                 </div>
+
+                <section className="mb-3 space-y-2 rounded-lg border border-border p-3">
+                  <div>
+                    <p className="text-caption font-medium text-text-muted">HTR Client versions</p>
+                    <p className="text-caption text-text-subtle">Each version uses its own Fabric profile and game folder.</p>
+                  </div>
+                  {HTR_CLIENT_VERSIONS.map(({ minecraftVersion, loaderVersion }) => {
+                    const versionId = `fabric-loader-${loaderVersion}-${minecraftVersion}`;
+                    return (
+                      <button
+                        key={minecraftVersion}
+                        type="button"
+                        data-popover-item="true"
+                        onClick={() => handleSelectVersion(versionId)}
+                        className={`w-full rounded-lg p-3 text-left transition-colors ${
+                          selectedVersionId === versionId
+                            ? 'border border-primary/30 bg-primary/10'
+                            : 'hover:bg-surface-elevated'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <span className="badge-primary">HTR Client</span>
+                            <span className="ml-2 font-mono text-body">Minecraft {minecraftVersion}</span>
+                          </div>
+                          {selectedVersionId === versionId && <CheckCircle className="h-5 w-5 shrink-0 text-primary" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </section>
 
                 <div className="space-y-3">
                   <label htmlFor="offline-username" className="label">Offline Username</label>
@@ -912,6 +1020,41 @@ export function PlayScreen() {
                   />
                 </div>
 
+                <section className="space-y-2 rounded-lg border border-primary/20 p-3">
+                  <div>
+                    <p className="text-caption font-medium text-text-muted">Recommended for HTR Client</p>
+                    <p className="text-caption text-text-subtle">
+                      Install a stable Fabric Loader profile, then choose which HTR Client jar to install.
+                    </p>
+                  </div>
+                  {HTR_CLIENT_VERSIONS.map(({ minecraftVersion, javaVersion }) => (
+                    <button
+                      key={minecraftVersion}
+                      type="button"
+                      data-popover-item="true"
+                      onClick={() => void handleRecommendedFabricSetup(minecraftVersion)}
+                      disabled={recommendedSetupVersion !== null || isPreparingVersion}
+                      aria-busy={recommendedSetupVersion === minecraftVersion}
+                      className="w-full rounded-lg border border-primary/20 bg-primary/5 p-3 text-left transition-colors hover:bg-primary/10 disabled:opacity-60"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="badge-primary">Recommended</span>
+                            <span className="font-mono text-body">Minecraft {minecraftVersion}</span>
+                          </div>
+                          <p className="mt-1 text-caption text-text-muted">
+                            Stable Fabric Loader · Java {javaVersion}
+                          </p>
+                        </div>
+                        {recommendedSetupVersion === minecraftVersion
+                          ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
+                          : <span className="text-small text-primary">Install + Find Mods</span>}
+                      </div>
+                    </button>
+                  ))}
+                </section>
+
                 <button
                   type="button"
                   data-popover-item="true"
@@ -963,9 +1106,9 @@ export function PlayScreen() {
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Checking versions folder…
                       </div>
-                    ) : localVersions.length > 0 ? (
+                    ) : visibleLocalVersions.length > 0 ? (
                       <div className="space-y-1">
-                        {localVersions.map((versionId) => (
+                        {visibleLocalVersions.map((versionId) => (
                           <button
                             key={versionId}
                             type="button"
@@ -989,12 +1132,12 @@ export function PlayScreen() {
                       </div>
                     ) : (
                       <p className="py-2 text-caption text-text-subtle">
-                        No installed profiles found. Open the versions folder, add a profile, then refresh.
+                        No installed profiles for Minecraft 1.20 or newer. Open the versions folder, add one, then refresh.
                       </p>
                     )}
                     {manifest && (
                       <div className="space-y-1">
-                        <button
+                        {isVersionAtLeast120(manifest.latest.release) && <button
                           data-popover-item="true"
                           onClick={() => handleSelectVersion(manifest.latest.release)}
                           className={`w-full text-left p-3 rounded-lg transition-colors ${
@@ -1008,8 +1151,8 @@ export function PlayScreen() {
                             </div>
                             {selectedVersionId === manifest.latest.release && <CheckCircle className="h-5 w-5 text-primary" />}
                           </div>
-                        </button>
-                        <button
+                        </button>}
+                        {isVersionAtLeast120(manifest.latest.snapshot) && <button
                           data-popover-item="true"
                           onClick={() => handleSelectVersion(manifest.latest.snapshot)}
                           className={`w-full text-left p-3 rounded-lg transition-colors ${
@@ -1023,7 +1166,7 @@ export function PlayScreen() {
                             </div>
                             {selectedVersionId === manifest.latest.snapshot && <CheckCircle className="h-5 w-5 text-primary" />}
                           </div>
-                        </button>
+                        </button>}
                       </div>
                     )}
 

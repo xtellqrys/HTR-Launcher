@@ -1,8 +1,8 @@
 // [ADDED] Install verified Fabric profiles through the official Fabric installer and Meta API.
-use crate::{java, manifest, paths};
+use crate::{manifest, paths};
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
-use std::{path::Path, process::Command};
+use std::{fs, path::Path};
 
 #[derive(Deserialize)]
 struct LoaderVersion {
@@ -21,13 +21,17 @@ struct InstallerVersion {
     stable: bool,
 }
 
-pub fn install(game_dir: &str, mc_version: &str, loader_version: &str) -> Result<String, String> {
-    if !Path::new(game_dir).is_dir() {
-        return Err("Game directory must already exist before installing Fabric.".into());
-    }
+pub fn install(
+    game_dir: &str,
+    mc_version: &str,
+    loader_version: &str,
+    java_path: &str,
+) -> Result<String, String> {
     if !safe_version(mc_version) || !safe_version(loader_version) {
         return Err("Minecraft and Fabric versions must be plain version identifiers.".into());
     }
+    let game_path = Path::new(game_dir);
+    paths::ensure_directory(game_path)?;
 
     let available: Vec<LoaderVersion> = read_meta(&format!(
         "https://meta.fabricmc.net/v2/versions/loader/{mc_version}"
@@ -67,11 +71,9 @@ pub fn install(game_dir: &str, mc_version: &str, loader_version: &str) -> Result
         return Err("Fabric installer failed SHA-1 validation.".into());
     }
 
-    let java = java::detect_java()?.into_iter().next()
-        .ok_or_else(|| "Java was not found. Install a supported Java runtime or configure JAVA_HOME before installing Fabric.".to_string())?;
-    let installer_path = Path::new(game_dir).join(".tanlauncher-fabric-installer.jar");
+    let installer_path = game_path.join(".tanlauncher-fabric-installer.jar");
     fs_write(&installer_path, &jar)?;
-    let result = Command::new(java)
+    let result = crate::java::hidden_java(Path::new(java_path))
         .arg("-jar")
         .arg(&installer_path)
         .args([
@@ -82,6 +84,7 @@ pub fn install(game_dir: &str, mc_version: &str, loader_version: &str) -> Result
             mc_version,
             "-loader",
             loader_version,
+            "-noprofile",
         ])
         .output();
     let _ = std::fs::remove_file(&installer_path);
@@ -115,6 +118,59 @@ pub fn install(game_dir: &str, mc_version: &str, loader_version: &str) -> Result
     }
     paths::ensure_directory(&Path::new(game_dir).join("mods"))?;
     Ok(installed_id)
+}
+
+pub fn install_api(game_dir: &str, mc_version: &str) -> Result<(), String> {
+    let api_version = match mc_version {
+        "1.21.11" => "0.141.6+1.21.11",
+        "26.2" => "0.161.0+26.2",
+        _ => {
+            return Err(format!(
+                "HTR Client has no pinned Fabric API build for Minecraft {mc_version}."
+            ))
+        }
+    };
+    let file_name = format!("fabric-api-{api_version}.jar");
+    let base_url = format!(
+        "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/{api_version}/{file_name}"
+    );
+    let checksum = String::from_utf8(manifest::download(&format!("{base_url}.sha1"))?)
+        .map_err(|_| "Fabric Maven returned an invalid Fabric API checksum.".to_string())?;
+    let expected = checksum.split_whitespace().next().unwrap_or("").trim();
+    if expected.len() != 40
+        || !expected
+            .chars()
+            .all(|character| character.is_ascii_hexdigit())
+    {
+        return Err("Fabric Maven returned a malformed Fabric API SHA-1 checksum.".into());
+    }
+    let mods_dir = Path::new(game_dir).join("mods");
+    paths::ensure_directory(&mods_dir)?;
+    let destination = mods_dir.join(&file_name);
+    match fs::read(&destination) {
+        Ok(existing) if format!("{:x}", Sha1::digest(&existing)).eq_ignore_ascii_case(expected) => {
+            return Ok(());
+        }
+        Ok(_) => {
+            return Err(
+                "A different file already uses the managed Fabric API filename. Move it before launching."
+                    .into(),
+            );
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(format!(
+                "Could not inspect the installed Fabric API: {error}"
+            ))
+        }
+    }
+    let jar = manifest::download(&base_url)
+        .map_err(|error| format!("Could not download Fabric API {api_version}: {error}"))?;
+    let actual = format!("{:x}", Sha1::digest(&jar));
+    if !actual.eq_ignore_ascii_case(expected) {
+        return Err(format!("Fabric API {api_version} failed SHA-1 validation."));
+    }
+    paths::atomic_write(&destination, &jar)
 }
 
 fn locked_library_error(detail: &str) -> Option<String> {

@@ -19,6 +19,7 @@ import com.tanlauncher.tansclient.modules.visual.FullbrightModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
 import com.tanlauncher.tansclient.modules.utility.WaypointModule;
 import com.tanlauncher.tansclient.ui.ModuleMenuScreen;
+import com.tanlauncher.tansclient.ui.BackgroundManager;
 import com.tanlauncher.tansclient.ui.PerformanceBenchmarkScreen;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import com.tanlauncher.tansclient.util.LoadingTracker;
@@ -30,6 +31,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.KeyMapping;
@@ -79,6 +81,8 @@ public final class TansClient implements ClientModInitializer {
         Path configDirectory = Minecraft.getInstance().gameDirectory.toPath()
                 .resolve("config")
                 .resolve("tansclient");
+        BackgroundManager.initialize(configDirectory);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BackgroundManager.close());
         launcherConfig = LauncherConfig.load(
                 configDirectory.resolve("launcher.json"),
                 LOGGER
@@ -329,7 +333,7 @@ public final class TansClient implements ClientModInitializer {
 
     public static void applyConfiguredTheme() {
         ThemeConfig theme;
-        if (PREFERENCES.useLauncherTheme().value()) {
+        if (PREFERENCES.useLauncherTheme().value() && launcherConfig.applyLauncherTheme()) {
             theme = launcherTheme;
         } else if (themeOverridePath != null && Files.isRegularFile(themeOverridePath)) {
             theme = ThemeConfig.load(themeOverridePath, LOGGER);
@@ -345,10 +349,14 @@ public final class TansClient implements ClientModInitializer {
             throw new IOException("HTR Client Mod theme configuration path is not initialized.");
         }
         theme.save(themeOverridePath);
+        previewThemeOverride(theme);
+        saveModuleConfig();
+    }
+
+    public static void previewThemeOverride(ThemeConfig theme) {
         PREFERENCES.useLauncherTheme().setValue(false);
         UiTheme.apply(theme);
         PREFERENCES.themeColor().setValue(theme.accentColor());
-        saveModuleConfig();
     }
 
     public static void resetThemeOverride() throws IOException {
@@ -357,8 +365,7 @@ public final class TansClient implements ClientModInitializer {
         }
         Files.deleteIfExists(themeOverridePath);
         PREFERENCES.useLauncherTheme().setValue(true);
-        UiTheme.apply(launcherTheme);
-        PREFERENCES.themeColor().setValue(launcherTheme.accentColor());
+        applyConfiguredTheme();
         saveModuleConfig();
     }
 

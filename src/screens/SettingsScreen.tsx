@@ -40,6 +40,7 @@ const isAppSettings = (value: unknown): value is AppSettings => {
       (typeof settings.backgroundSpeed === 'number' && settings.backgroundSpeed >= 0 && settings.backgroundSpeed <= 100)) &&
     (settings.lowPowerMode === undefined || typeof settings.lowPowerMode === 'boolean') &&
     (settings.showStartupAnimation === undefined || typeof settings.showStartupAnimation === 'boolean') &&
+    (settings.discordRichPresenceEnabled === undefined || typeof settings.discordRichPresenceEnabled === 'boolean') &&
     (settings.newsFeedUrl === undefined || typeof settings.newsFeedUrl === 'string') &&
     !!background && ['theme', 'image', 'black', 'custom'].includes(String(background.type)) &&
     typeof background.value === 'string' &&
@@ -283,6 +284,7 @@ export function SettingsScreen() {
         backgroundSpeed: 45,
         lowPowerMode: false,
         showStartupAnimation: true,
+        discordRichPresenceEnabled: true,
         newsFeedUrl: '',
         background: { type: 'theme', value: 'midnight' },
         music: { enabled: true, showPlayer: true, volume: 0.5, trackId: 'default', autoPauseOnLaunch: true, autoPauseOnHidden: true },
@@ -703,6 +705,29 @@ export function SettingsScreen() {
               Save feed
             </button>
           </div>
+        </section>
+
+        <section className="scroll-mt-6 space-y-4 border-b border-border pb-7 last:border-0 last:pb-0">
+          <div>
+            <h2 className="text-title font-semibold">Discord Rich Presence</h2>
+            <p className="text-caption text-text-muted">
+              Show your HTR Client game status and elapsed play time in Discord.
+            </p>
+          </div>
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={settings.discordRichPresenceEnabled}
+              onChange={(event) => updateSettings({ discordRichPresenceEnabled: event.target.checked })}
+              className="mt-1 h-4 w-4 rounded accent-primary"
+            />
+            <span>
+              <span className="block font-medium">Enable Discord Rich Presence</span>
+              <span className="text-caption text-text-muted">
+                Presence reconnects automatically when Discord starts. Discord must be running to display it.
+              </span>
+            </span>
+          </label>
         </section>
 
         <section id="settings-audio" className="scroll-mt-6 space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">

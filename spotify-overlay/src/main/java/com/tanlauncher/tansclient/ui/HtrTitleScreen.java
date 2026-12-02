@@ -19,14 +19,6 @@ import java.util.function.Supplier;
 public final class HtrTitleScreen extends Screen {
     private static final int TITLE_LOGO_BUTTON_GAP = 12;
     private static final int TITLE_LOGO_HEIGHT = 40;
-    private static final int TITLE_BACKGROUND_COLUMN_WIDTH = 2;
-    private static final long TITLE_BACKGROUND_LOOP_NANOS = 16_000_000_000L;
-    private static final double TITLE_BACKGROUND_RADIANS_PER_NANO =
-            Math.PI * 2.0 / TITLE_BACKGROUND_LOOP_NANOS;
-    private static final double TITLE_BACKGROUND_HORIZONTAL_FREQUENCY = 0.004;
-    private static final double TITLE_BACKGROUND_VERTICAL_FREQUENCY = 0.0025;
-    private static final double TITLE_BACKGROUND_HORIZONTAL_AMPLITUDE = 0.34;
-    private static final double TITLE_BACKGROUND_VERTICAL_AMPLITUDE = 0.16;
     private static final FontDescription TITLE_WORDMARK_FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath("tansclient", "fraktur"));
     private static final Component TITLE_WORDMARK = Component.literal(".gg/htrdx")
@@ -138,56 +130,7 @@ public final class HtrTitleScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        drawAnimatedTitleBackground(graphics);
-    }
-
-    private void drawAnimatedTitleBackground(GuiGraphics graphics) {
-        int width = this.width;
-        int height = this.height;
-        if (width <= 0 || height <= 0) {
-            return;
-        }
-
-        long loopPosition = Math.floorMod(System.nanoTime(), TITLE_BACKGROUND_LOOP_NANOS);
-        double phase = loopPosition * TITLE_BACKGROUND_RADIANS_PER_NANO;
-        double centeredHeight = height / 2.0;
-        double topWave = Math.sin(-centeredHeight * TITLE_BACKGROUND_VERTICAL_FREQUENCY - phase);
-        double bottomWave = Math.sin(centeredHeight * TITLE_BACKGROUND_VERTICAL_FREQUENCY - phase);
-        for (int left = 0; left < width; left += TITLE_BACKGROUND_COLUMN_WIDTH) {
-            int right = Math.min(width, left + TITLE_BACKGROUND_COLUMN_WIDTH);
-            double centeredX = left + (right - left) / 2.0 - width / 2.0;
-            double horizontalWave = Math.sin(
-                    centeredX * TITLE_BACKGROUND_HORIZONTAL_FREQUENCY + phase);
-            double topPosition = 0.5
-                    + TITLE_BACKGROUND_HORIZONTAL_AMPLITUDE * horizontalWave
-                    + TITLE_BACKGROUND_VERTICAL_AMPLITUDE * topWave;
-            double bottomPosition = 0.5
-                    + TITLE_BACKGROUND_HORIZONTAL_AMPLITUDE * horizontalWave
-                    + TITLE_BACKGROUND_VERTICAL_AMPLITUDE * bottomWave;
-            graphics.fillGradient(left, 0, right, height,
-                    sampleTitleGradient(topPosition),
-                    sampleTitleGradient(bottomPosition));
-        }
-    }
-
-    private static int sampleTitleGradient(double position) {
-        double bounded = Math.max(0.0, Math.min(1.0, position));
-        if (bounded < 0.5) {
-            return blendTitleColors(UiTheme.GRADIENT_START, UiTheme.GRADIENT_MIDDLE, bounded * 2.0);
-        }
-        return blendTitleColors(UiTheme.GRADIENT_MIDDLE, UiTheme.GRADIENT_END,
-                (bounded - 0.5) * 2.0);
-    }
-
-    private static int blendTitleColors(int first, int second, double amount) {
-        int red = blendTitleChannel((first >>> 16) & 0xFF, (second >>> 16) & 0xFF, amount);
-        int green = blendTitleChannel((first >>> 8) & 0xFF, (second >>> 8) & 0xFF, amount);
-        int blue = blendTitleChannel(first & 0xFF, second & 0xFF, amount);
-        return 0xFF000000 | red << 16 | green << 8 | blue;
-    }
-
-    private static int blendTitleChannel(int first, int second, double amount) {
-        return (int) Math.round(first + (second - first) * amount);
+        BackgroundManager.renderTitleBackground(graphics, this.width, this.height);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.tanlauncher.tansclient.mixin;
 
 import com.tanlauncher.tansclient.TansClient;
+import com.tanlauncher.tansclient.ui.BackgroundManager;
 import com.tanlauncher.tansclient.ui.UiShape;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import com.tanlauncher.tansclient.util.LoadingTracker;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LoadingOverlay.class)
@@ -62,6 +64,7 @@ public abstract class LoadingOverlayMixin {
             return;
         }
         if (htr$renderFailed || !TansClient.preferences().htrLoadingScreen().value()) {
+            BackgroundManager.renderLoadingBackground(graphics, graphics.guiWidth(), graphics.guiHeight());
             return;
         }
         try {
@@ -95,7 +98,10 @@ public abstract class LoadingOverlayMixin {
                     ? 255
                     : (int) Math.round(255.0 * Math.min(1.0, (now - htr$openedAt) / 200_000_000.0));
 
-            graphics.fill(0, 0, width, height, UiTheme.withAlpha(UiTheme.GRADIENT_START, fade));
+            BackgroundManager.renderLoadingBackground(graphics, width, height);
+            if (fade < 255) {
+                graphics.fill(0, 0, width, height, UiTheme.withAlpha(UiTheme.BG, 255 - fade));
+            }
             UiShape.rounded(graphics, left, top, left + panelWidth, top + panelHeight,
                     UiTheme.withAlpha(UiTheme.PANEL, fade), UiTheme.RADIUS_PANEL);
             Font font = Minecraft.getInstance().font;
@@ -133,6 +139,28 @@ public abstract class LoadingOverlayMixin {
         } catch (RuntimeException error) {
             htr$renderFailed = true;
             HTR_LOGGER.error("HTR loading overlay failed; falling back to Minecraft's loading screen.", error);
+        }
+    }
+
+    @Redirect(
+            method = "render",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIII)V"
+            )
+    )
+    private void htr$replaceVanillaBackgroundFill(
+            GuiGraphics graphics,
+            int left,
+            int top,
+            int right,
+            int bottom,
+            int color
+    ) {
+        if (htr$renderFailed || !TansClient.preferences().htrLoadingScreen().value()) {
+            BackgroundManager.renderLoadingBackground(graphics, graphics.guiWidth(), graphics.guiHeight());
+        } else {
+            graphics.fill(left, top, right, bottom, color);
         }
     }
 

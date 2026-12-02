@@ -64,7 +64,7 @@ public final class CooldownsModule extends HudModule {
         graphics.fill(48, y + 2, 108, y + 10, styledColor(0xFF303541));
         int filled = Math.round(60 * progress);
         if (filled > 0) {
-            graphics.fill(48, y + 2, 48 + filled, y + 10, styledColor(color.value()));
+            graphics.fill(48, y + 2, 48 + filled, y + 10, styledColor(themeAwareColor(color)));
         }
     }
 

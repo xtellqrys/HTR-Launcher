@@ -6,6 +6,7 @@ import { AnchoredPopover } from './AnchoredPopover';
 import { QuickSearch } from './QuickSearch';
 import { MicrosoftMark } from './MicrosoftMark';
 import { MinecraftSkinHead } from './MinecraftSkinHead';
+import { DownloadsPopover } from './DownloadsPopover';
 import { Check, ChevronDown, Copy, Maximize, Minus, MoreHorizontal, User, X } from 'lucide-react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauri } from '@tauri-apps/api/core';
@@ -145,6 +146,7 @@ export function TopBar() {
           <span aria-hidden="true" />
           <span>{isOnline ? 'Online' : 'Offline'} · {appPackage.version}</span>
         </div>
+        <DownloadsPopover />
         <button
           type="button"
           ref={accountButtonRef}

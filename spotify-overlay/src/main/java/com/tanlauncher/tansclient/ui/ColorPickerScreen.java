@@ -1,6 +1,7 @@
 package com.tanlauncher.tansclient.ui;
 
 import com.tanlauncher.tansclient.setting.ColorSetting;
+import com.tanlauncher.tansclient.config.ThemeRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -12,11 +13,6 @@ import java.util.Locale;
 import java.util.Objects;
 
 public final class ColorPickerScreen extends Screen {
-    private static final int[] PALETTE = {
-            0xFFF0F0F2, UiTheme.ACCENT, 0xFF72C99B, 0xFFE3B341,
-            0xFFEA6A6A, 0xFF6EB9E8, 0xFF8F9DAF, 0xFF4A4D55
-    };
-
     private final Screen parent;
     private final ColorSetting setting;
     private final Runnable save;
@@ -41,12 +37,13 @@ public final class ColorPickerScreen extends Screen {
         hexInput.setValue(String.format(Locale.ROOT, "#%08X", setting.value()));
         addRenderableWidget(hexInput);
 
-        for (int index = 0; index < PALETTE.length; index++) {
+        int[] palette = palette();
+        for (int index = 0; index < palette.length; index++) {
             int row = index / 4;
             int column = index % 4;
             int x = left + 18 + column * 48;
             int y = top + 82 + row * 34;
-            int color = PALETTE[index];
+            int color = palette[index];
             addRenderableWidget(new ColorSwatchButton(x, y, color, color == setting.value(),
                     button -> apply(color)));
         }
@@ -65,7 +62,7 @@ public final class ColorPickerScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, this.width, this.height, 0xB80B0D12);
+        graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, 0xB8));
         int panelWidth = Math.min(420, this.width - 24);
         int left = (this.width - panelWidth) / 2;
         int top = (this.height - 220) / 2;
@@ -77,7 +74,7 @@ public final class ColorPickerScreen extends Screen {
         graphics.drawString(this.font, String.format(Locale.ROOT, "#%08X", setting.value()),
                 left + panelWidth - 112, top + 50, UiTheme.TEXT_SECONDARY);
         if (!errorMessage.isBlank()) {
-            graphics.drawString(this.font, errorMessage, left + 18, top + 151, 0xFFFF7777);
+            graphics.drawString(this.font, errorMessage, left + 18, top + 151, UiTheme.DANGER);
         }
         super.render(graphics, mouseX, mouseY, delta);
     }
@@ -117,6 +114,19 @@ public final class ColorPickerScreen extends Screen {
         setting.setValue(color);
         save.run();
         Minecraft.getInstance().setScreen(parent);
+    }
+
+    private static int[] palette() {
+        return new int[] {
+                UiTheme.TEXT,
+                UiTheme.ACCENT,
+                UiTheme.SUCCESS,
+                ThemeRegistry.preset("sunset").accent(),
+                ThemeRegistry.preset("ocean").accent(),
+                ThemeRegistry.preset("forest").accent(),
+                ThemeRegistry.preset("mono").accent(),
+                UiTheme.TEXT_MUTED
+        };
     }
 
     private static final class ColorSwatchButton extends Button implements ThemedButtonContent {

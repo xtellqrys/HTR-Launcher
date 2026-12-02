@@ -1,5 +1,5 @@
 // [ADDED] Validate HTTPS downloads and install mods/resource packs into the selected game directory.
-use crate::{paths, texture};
+use crate::{download_manager, paths, texture};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 use sha1::{Digest, Sha1};
@@ -31,10 +31,15 @@ pub struct InstalledMod {
     pub mod_name: Option<String>,
     pub description: Option<String>,
     pub icon_base64: Option<String>,
+    pub minecraft_dependency: Option<String>,
+    pub minecraft_breaks: Option<String>,
 }
 
 pub fn list_installed_mods(game_dir: &str) -> Result<Vec<InstalledMod>, String> {
     let game = Path::new(game_dir);
+    if !game.exists() {
+        return Ok(Vec::new());
+    }
     if !game.is_dir() {
         return Err("Game directory does not exist or is not a directory.".into());
     }
@@ -65,7 +70,8 @@ pub fn list_installed_mods(game_dir: &str) -> Result<Vec<InstalledMod>, String> 
                 .file_name()
                 .and_then(|name| name.to_str())
                 .ok_or_else(|| format!("Mod filename is not valid Unicode: {}", path.display()))?;
-            let (sha1, mod_name, description, icon_base64) = read_mod_metadata(&path);
+            let (sha1, mod_name, description, icon_base64, minecraft_dependency, minecraft_breaks) =
+                read_mod_metadata(&path);
             mods.push(InstalledMod {
                 file_name: file_name.to_string(),
                 enabled,
@@ -73,6 +79,8 @@ pub fn list_installed_mods(game_dir: &str) -> Result<Vec<InstalledMod>, String> 
                 mod_name,
                 description,
                 icon_base64,
+                minecraft_dependency,
+                minecraft_breaks,
             });
         }
     }
@@ -87,20 +95,24 @@ fn read_mod_metadata(
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
+    Option<String>,
 ) {
     let mut sha = Sha1::new();
     let Ok(bytes) = fs::read(path) else {
-        return (None, None, None, None);
+        return (None, None, None, None, None, None);
     };
     sha.update(&bytes);
     let sha1 = format!("{:x}", sha.finalize());
 
     let Ok(mut archive) = ZipArchive::new(Cursor::new(bytes.clone())) else {
-        return (Some(sha1), None, None, None);
+        return (Some(sha1), None, None, None, None, None);
     };
     let mut mod_name = None;
     let mut description = None;
     let mut icon_path = None;
+    let mut minecraft_dependency = None;
+    let mut minecraft_breaks = None;
 
     let has_fabric_metadata = archive.by_name("fabric.mod.json").is_ok();
     let has_forge_metadata = archive.by_name("META-INF/mods.toml").is_ok();
@@ -122,6 +134,16 @@ fn read_mod_metadata(
                 icon_path = json
                     .get("icon")
                     .and_then(|value| value.as_str())
+                    .map(str::to_string);
+                minecraft_dependency = json
+                    .get("depends")
+                    .and_then(|value| value.get("minecraft"))
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_string);
+                minecraft_breaks = json
+                    .get("breaks")
+                    .and_then(|value| value.get("minecraft"))
+                    .and_then(serde_json::Value::as_str)
                     .map(str::to_string);
             }
         }
@@ -145,7 +167,14 @@ fn read_mod_metadata(
             .then(|| format!("data:image/png;base64,{}", STANDARD.encode(icon_bytes)))
     });
 
-    (Some(sha1), mod_name, description, icon_base64)
+    (
+        Some(sha1),
+        mod_name,
+        description,
+        icon_base64,
+        minecraft_dependency,
+        minecraft_breaks,
+    )
 }
 
 fn parse_toml_string(text: &str, key: &str) -> Option<String> {
@@ -160,9 +189,7 @@ fn parse_toml_string(text: &str, key: &str) -> Option<String> {
 
 pub fn ensure_mod_directory(game_dir: &str) -> Result<String, String> {
     let game = Path::new(game_dir);
-    if !game.is_dir() {
-        return Err("Game directory does not exist or is not a directory.".into());
-    }
+    paths::ensure_directory(game)?;
     let mods_dir = game.join("mods");
     validate_mod_directory(&mods_dir, true)?;
     Ok(mods_dir.to_string_lossy().into_owned())
@@ -302,10 +329,8 @@ pub fn install_mod(
     if !valid_mod_filename(filename) {
         return Err("Mod filename must be a plain .jar filename with no path separators.".into());
     }
-    if !Path::new(game_dir).is_dir() {
-        return Err("Game directory does not exist or is not a directory.".into());
-    }
     let game = Path::new(game_dir);
+    paths::ensure_directory(game)?;
     let destination_dir = game.join("mods");
     let disabled_dir = game.join("disabled_mods");
     validate_mod_directory(&destination_dir, false)?;
@@ -368,10 +393,8 @@ fn verify_mod_sha512(bytes: &[u8], expected: &str) -> Result<(), String> {
 
 // [ADDED] Validate dropped JARs and copy them without overwriting existing mods.
 pub fn install_local_mods(game_dir: &str, source_paths: &[String]) -> Result<Vec<String>, String> {
-    if !Path::new(game_dir).is_dir() {
-        return Err("Game directory does not exist or is not a directory.".into());
-    }
     let game = Path::new(game_dir);
+    paths::ensure_directory(game)?;
     let destination_dir = game.join("mods");
     let disabled_dir = game.join("disabled_mods");
     validate_mod_directory(&destination_dir, false)?;
@@ -592,55 +615,28 @@ struct Downloaded {
 }
 
 fn download_https(url: &str, mod_hosts_only: bool) -> Result<Downloaded, String> {
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("HTRLauncher/1.0.13")
-        .timeout(std::time::Duration::from_secs(180))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| format!("Could not initialize secure download client: {e}"))?;
-    let mut current = reqwest::Url::parse(url).map_err(|_| "Invalid download URL.".to_string())?;
-    for redirects in 0..=5 {
-        validate_download_url(&current, mod_hosts_only)?;
-        let response = client
-            .get(current.clone())
-            .send()
-            .map_err(|e| format!("Download failed: {e}"))?;
-        if response.status().is_redirection() {
-            if redirects == 5 {
-                return Err("Download exceeded the redirect limit.".into());
-            }
-            let location = response
-                .headers()
-                .get(reqwest::header::LOCATION)
-                .and_then(|value| value.to_str().ok())
-                .ok_or_else(|| "Download redirect did not include a valid location.".to_string())?;
-            current = current
-                .join(location)
-                .map_err(|_| "Download redirect URL was invalid.".to_string())?;
-            continue;
-        }
-        let response = response
-            .error_for_status()
-            .map_err(|e| format!("Download request failed: {e}"))?;
-        if response
-            .content_length()
-            .map(|n| n > MAX_FILE_SIZE)
-            .unwrap_or(false)
-        {
-            return Err("Download exceeds the 512 MiB safety limit.".into());
-        }
-        let filename = filename_from_url(&current);
-        let mut bytes = Vec::new();
-        response
-            .take(MAX_FILE_SIZE + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|e| format!("Could not read downloaded file: {e}"))?;
-        if bytes.len() as u64 > MAX_FILE_SIZE {
-            return Err("Download exceeds the 512 MiB safety limit.".into());
-        }
-        return Ok(Downloaded { bytes, filename });
-    }
-    Err("Download redirect handling failed.".into())
+    let parsed = reqwest::Url::parse(url).map_err(|_| "Invalid download URL.".to_string())?;
+    validate_download_url(&parsed, mod_hosts_only)?;
+    let initial_filename = filename_from_url(&parsed);
+    let transfer = download_manager::download_with_url_scoped(
+        url,
+        initial_filename.as_deref().unwrap_or("Download"),
+        MAX_FILE_SIZE,
+        if mod_hosts_only {
+            "mod"
+        } else {
+            "texture-pack"
+        },
+        move |current| validate_download_url(current, mod_hosts_only),
+    )?;
+    let filename = reqwest::Url::parse(&transfer.final_url)
+        .ok()
+        .and_then(|final_url| filename_from_url(&final_url))
+        .or(initial_filename);
+    Ok(Downloaded {
+        bytes: transfer.bytes,
+        filename,
+    })
 }
 
 fn validate_download_url(url: &reqwest::Url, mod_hosts_only: bool) -> Result<(), String> {
@@ -748,16 +744,35 @@ mod tests {
             "tan-launcher-open-mod-folder-test-{}-{nonce}",
             std::process::id()
         ));
-        fs::create_dir_all(&game).expect("create game directory");
         let game_dir = game.to_str().expect("game path is valid Unicode");
 
         let result = ensure_mod_directory(game_dir);
         let mods_dir = game.join("mods");
         let created = mods_dir.is_dir();
+        let game_created = game.is_dir();
         let _ = fs::remove_dir_all(&game);
 
         assert!(result.expect("create mods folder").ends_with("mods"));
+        assert!(game_created);
         assert!(created);
+    }
+
+    #[test]
+    fn lists_no_mods_for_a_not_yet_created_instance() {
+        let nonce = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .expect("system clock should be after Unix epoch")
+            .as_nanos();
+        let game = std::env::temp_dir().join(format!(
+            "tan-launcher-empty-instance-test-{}-{nonce}",
+            std::process::id()
+        ));
+        let game_dir = game.to_str().expect("game path is valid Unicode");
+
+        let listed = list_installed_mods(game_dir).expect("missing instance starts with no mods");
+
+        assert!(listed.is_empty());
+        assert!(!game.exists());
     }
 
     #[test]

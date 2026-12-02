@@ -79,7 +79,7 @@ class ThemeConfigTest {
 
         ThemeConfig theme = ThemeConfig.load(themeFile, LoggerFactory.getLogger(ThemeConfigTest.class));
 
-        assertEquals(0xFF79A9E8, theme.primaryColor());
+        assertEquals(ThemeConfig.defaults().primaryColor(), theme.primaryColor());
         assertEquals(12, theme.cornerRadius());
         assertEquals(18, theme.designTokens().glass().blurRadius());
     }
@@ -116,5 +116,40 @@ class ThemeConfigTest {
 
         ThemeConfig actual = ThemeConfig.load(themeFile, LoggerFactory.getLogger(ThemeConfigTest.class));
         assertEquals(expected, actual);
+        assertEquals("custom", actual.presetId());
+    }
+
+    @Test
+    void appliesAndPersistsThemePresets() throws Exception {
+        Path themeFile = tempDirectory.resolve("theme-override.json");
+        ThemeConfig ocean = ThemeConfig.defaults().withPreset("ocean");
+
+        ocean.save(themeFile);
+
+        ThemeConfig loaded = ThemeConfig.load(themeFile, LoggerFactory.getLogger(ThemeConfigTest.class));
+        assertEquals("ocean", loaded.presetId());
+        assertEquals(ThemeRegistry.preset("ocean").accent(), loaded.accentColor());
+        assertEquals(ThemeRegistry.preset("ocean").gradientStart(), loaded.gradientStartColor());
+        assertEquals(ThemeRegistry.preset("ocean").gradientEnd(), loaded.gradientEndColor());
+    }
+
+    @Test
+    void customAccentUpdatesAccentAndGradientAndHsvConversion() {
+        ThemeConfig custom = ThemeConfig.defaults().withCustomAccent(0xFF12ABEF);
+
+        assertEquals("custom", custom.presetId());
+        assertEquals(0xFF12ABEF, custom.accentColor());
+        assertEquals(custom.accentColor(), custom.gradientMiddleColor());
+        assertEquals(0xFFFF0000, ThemeRegistry.hsvToColor(0, 1, 1));
+        assertEquals(0xFF00FF00, ThemeRegistry.hsvToColor(120, 1, 1));
+        assertEquals(0xFF0000FF, ThemeRegistry.hsvToColor(240, 1, 1));
+    }
+
+    @Test
+    void rejectsUnknownThemePresetIds() {
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> ThemeConfig.defaults().withPreset("not-a-preset")
+        );
     }
 }

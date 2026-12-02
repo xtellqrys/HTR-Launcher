@@ -1,6 +1,7 @@
 mod access;
 mod accounts;
 mod curseforge;
+mod download_manager;
 mod downloads;
 mod fabric;
 mod game;
@@ -10,12 +11,14 @@ mod manifest;
 mod media;
 mod microsoft;
 mod paths;
+mod presence;
 mod resource_packs;
 mod secrets;
 mod skins;
 mod system_info;
 mod texture;
 mod theme_pack;
+mod updater;
 
 // [FIXED] Keep long-running native work off the WebView thread and retain game children for shutdown.
 use serde::{Deserialize, Serialize};
@@ -39,11 +42,13 @@ struct LauncherState {
     launch_cancelled: Arc<AtomicBool>,
     shutting_down: Arc<AtomicBool>,
     media_bridge: Arc<Mutex<Option<media::MediaBridgeSession>>>,
+    presence: Arc<presence::PresenceManager>,
 }
 
 impl Drop for LauncherState {
     fn drop(&mut self) {
         self.shutting_down.store(true, Ordering::SeqCst);
+        self.presence.shutdown();
         if let Ok(mut bridge) = self.media_bridge.lock() {
             bridge.take();
         }
@@ -84,6 +89,14 @@ pub struct Account {
 struct LaunchProgress {
     stage: String,
     progress: u8,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct IntegrityProgress {
+    version_id: String,
+    completed_files: usize,
+    total_files: usize,
 }
 
 fn emit_launch_progress(app: &tauri::AppHandle, stage: &str, progress: u8) {
@@ -148,6 +161,11 @@ async fn fetch_version_manifest(
 ) -> Result<manifest::VersionManifest, String> {
     require_access(&app)?;
     run_blocking(manifest::fetch_manifest).await?
+}
+
+#[tauri::command]
+async fn check_launcher_update() -> Option<updater::UpdateInfo> {
+    run_blocking(updater::check_for_update).await.ok().flatten()
 }
 
 #[tauri::command]
@@ -252,6 +270,7 @@ async fn launch_game(
         .path()
         .app_data_dir()
         .map_err(|error| format!("Could not locate the launcher data folder: {error}"))?;
+    let app_data_dir_for_skins = app_data_dir.clone();
     let account_id = account.id.clone();
     let account_type = account.account_type.clone();
     let theme_for_pack = htr_theme.clone();
@@ -262,7 +281,7 @@ async fn launch_game(
             if let Some(variant) = offline_skin_variant {
                 skins::apply_offline_skin(
                     &game_dir_for_packs,
-                    &app_data_dir,
+                    &app_data_dir_for_skins,
                     &account_id,
                     &variant,
                     &version_for_packs,
@@ -271,29 +290,56 @@ async fn launch_game(
                 skins::disable_offline_skin(&game_dir_for_packs)?;
             }
         }
-        if apply_launcher_theme {
+        let theme_pack_supported =
+            version_for_packs != "26.2" && !version_for_packs.ends_with("-26.2");
+        if theme_pack_supported && apply_launcher_theme {
             theme_pack::regenerate(
                 &game_dir_for_packs,
                 &version_for_packs,
                 &theme_for_pack,
                 true,
             )?;
-        } else {
+        } else if theme_pack_supported {
             theme_pack::disable(&game_dir_for_packs)?;
         }
         Ok::<(), String>(())
     })
     .await??;
     let children = Arc::clone(&state.children);
+    let presence = Arc::clone(&state.presence);
+    let presence_version = version_id.clone();
     let launch_cancelled = Arc::clone(&state.launch_cancelled);
     let shutting_down = Arc::clone(&state.shutting_down);
     launch_cancelled.store(false, Ordering::SeqCst);
-    run_blocking(move || {
+    let launch_result = run_blocking(move || {
         let mut report_progress = |stage: &str, progress: u8| {
             emit_launch_progress(&app, stage, progress);
         };
         report_progress("Preparing launch", 2);
-        if version_id.starts_with("fabric-loader-") && version_id.ends_with("-1.21.11") {
+        let mut java_path_for_launch = java_path;
+        if let Some(htr_version) = htr_client::version_for_profile(&version_id) {
+            paths::ensure_directory(std::path::Path::new(&game_dir))?;
+            report_progress("Checking Java runtime", 5);
+            java_path_for_launch = java::ensure_runtime(
+                htr_version.java_major,
+                &app_data_dir,
+                Some(&java_path_for_launch),
+            )?;
+            let profile_path = std::path::Path::new(&game_dir)
+                .join("versions")
+                .join(&version_id)
+                .join(format!("{version_id}.json"));
+            if !profile_path.is_file() {
+                report_progress("Installing Fabric Loader", 5);
+                fabric::install(
+                    &game_dir,
+                    htr_version.minecraft_version,
+                    &htr_version.loader_version,
+                    &java_path_for_launch,
+                )?;
+            }
+            report_progress("Installing Fabric API", 5);
+            fabric::install_api(&game_dir, htr_version.minecraft_version)?;
             report_progress("Preparing the HTR Client mod", 5);
             htr_client::install_overlay(&game_dir, &version_id)?;
             htr_client::write_launcher_config(
@@ -301,6 +347,7 @@ async fn launch_game(
                 env!("CARGO_PKG_VERSION"),
                 &account.username,
                 &profile_name,
+                apply_launcher_theme,
                 &htr_theme,
             )?;
         }
@@ -308,7 +355,7 @@ async fn launch_game(
             account,
             &version_id,
             &game_dir,
-            &java_path,
+            &java_path_for_launch,
             &jvm_args,
             &memory,
             &resource_packs,
@@ -327,7 +374,20 @@ async fn launch_game(
         }
         result
     })
-    .await?
+    .await?;
+    let result = match launch_result {
+        Ok(result) => result,
+        Err(error) => {
+            presence.set_idle();
+            return Err(error);
+        }
+    };
+    if result.success {
+        state.presence.set_game(&presence_version);
+    } else {
+        presence.set_idle();
+    }
+    Ok(result)
 }
 
 #[tauri::command]
@@ -358,7 +418,55 @@ fn is_game_running(
         children.remove(&pid);
     }
 
-    Ok(!children.is_empty())
+    let is_running = !children.is_empty();
+    drop(children);
+    if !is_running {
+        state.presence.set_idle();
+    }
+    Ok(is_running)
+}
+
+#[tauri::command]
+fn set_discord_presence_enabled(
+    enabled: bool,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, LauncherState>,
+) -> Result<(), String> {
+    require_access(&app)?;
+    state.presence.set_enabled(enabled);
+    Ok(())
+}
+
+#[tauri::command]
+fn list_downloads(
+    app: tauri::AppHandle,
+) -> Result<Vec<download_manager::DownloadSnapshot>, String> {
+    require_access(&app)?;
+    download_manager::list_downloads()
+}
+
+#[tauri::command]
+fn pause_download(id: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    download_manager::pause_download(&id)
+}
+
+#[tauri::command]
+fn resume_download(id: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    download_manager::resume_download(&id)
+}
+
+#[tauri::command]
+fn cancel_download(id: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    download_manager::cancel_download(&id)
+}
+
+#[tauri::command]
+fn retry_download(id: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    download_manager::retry_download(&id)
 }
 
 #[tauri::command]
@@ -392,6 +500,43 @@ async fn prepare_minecraft_version(
 ) -> Result<bool, String> {
     require_access(&app)?;
     run_blocking(move || game::prepare(&version_id, &game_dir)).await?
+}
+
+#[tauri::command]
+async fn verify_minecraft_files(
+    version_id: String,
+    game_dir: String,
+    app: tauri::AppHandle,
+) -> Result<game::IntegrityReport, String> {
+    require_access(&app)?;
+    run_blocking(move || {
+        let version_for_progress = version_id.clone();
+        let progress_app = app.clone();
+        let mut report_progress = move |completed_files, total_files| {
+            if let Err(error) = progress_app.emit(
+                "htr-integrity-progress",
+                IntegrityProgress {
+                    version_id: version_for_progress.clone(),
+                    completed_files,
+                    total_files,
+                },
+            ) {
+                eprintln!("Could not report integrity scan progress: {error}");
+            }
+        };
+        game::verify_installed_files(&version_id, &game_dir, &mut report_progress)
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn repair_minecraft_files(
+    version_id: String,
+    game_dir: String,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    require_access(&app)?;
+    run_blocking(move || game::repair_installed_files(&version_id, &game_dir)).await?
 }
 
 #[tauri::command]
@@ -552,7 +697,32 @@ async fn install_fabric_loader(
     app: tauri::AppHandle,
 ) -> Result<String, String> {
     require_access(&app)?;
-    run_blocking(move || fabric::install(&game_dir, &mc_version, &loader_version)).await?
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not locate the launcher data folder: {error}"))?;
+    run_blocking(move || {
+        let java_path = if let Some(major) = htr_client::required_java_for_minecraft(&mc_version) {
+            java::ensure_runtime(major, &app_data_dir, None)?
+        } else {
+            java::detect_java()?.into_iter().next().ok_or_else(|| {
+                "Java was not found. Install a supported Java runtime or configure JAVA_HOME before installing Fabric."
+                    .to_string()
+            })?
+        };
+        fabric::install(&game_dir, &mc_version, &loader_version, &java_path)
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn install_htr_client(
+    game_dir: String,
+    version_id: String,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    require_access(&app)?;
+    run_blocking(move || htr_client::install_overlay(&game_dir, &version_id)).await?
 }
 
 #[tauri::command]
@@ -637,6 +807,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            download_manager::initialize(app.handle().clone());
             if let Err(error) = secrets::remove_legacy_media_credential() {
                 eprintln!("Could not clear obsolete media credential: {error}");
             }
@@ -677,6 +848,7 @@ pub fn run() {
             request_access,
             check_access,
             fetch_version_manifest,
+            check_launcher_update,
             authenticate_microsoft,
             authenticate_mojang,
             authenticate_offline,
@@ -688,9 +860,17 @@ pub fn run() {
             regenerate_launcher_theme_pack,
             launch_game,
             is_game_running,
+            set_discord_presence_enabled,
+            list_downloads,
+            pause_download,
+            resume_download,
+            cancel_download,
+            retry_download,
             cancel_launch,
             open_versions_folder,
             prepare_minecraft_version,
+            verify_minecraft_files,
+            repair_minecraft_files,
             list_local_versions,
             detect_java,
             get_system_info,
@@ -706,6 +886,7 @@ pub fn run() {
             set_mod_enabled,
             uninstall_mod,
             install_fabric_loader,
+            install_htr_client,
             download_texture_pack_from_url,
             search_curseforge,
             curseforge_get_mod_details,

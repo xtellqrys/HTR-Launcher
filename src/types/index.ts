@@ -147,6 +147,7 @@ export interface AppSettings {
   backgroundSpeed: number;
   lowPowerMode: boolean;
   showStartupAnimation: boolean;
+  discordRichPresenceEnabled: boolean;
   newsFeedUrl?: string;
   background: ThemeBackground;
   music: {
@@ -171,6 +172,29 @@ export interface AppSettings {
     isMaximized: boolean;
     afterLaunch: 'stay' | 'minimize' | 'tray';
   };
+}
+
+export interface DownloadItem {
+  id: string;
+  name: string;
+  url: string;
+  status: 'queued' | 'downloading' | 'paused' | 'completed' | 'failed' | 'cancelled';
+  downloadedBytes: number;
+  totalBytes: number | null;
+  bytesPerSecond: number;
+  error: string | null;
+}
+
+export interface IntegrityReport {
+  versionId: string;
+  checkedFiles: number;
+  corruptFiles: string[];
+}
+
+export interface IntegrityProgress {
+  versionId: string;
+  completedFiles: number;
+  totalFiles: number;
 }
 
 export interface LaunchLogEntry {

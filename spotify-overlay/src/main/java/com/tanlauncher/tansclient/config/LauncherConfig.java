@@ -18,10 +18,11 @@ public record LauncherConfig(
         String launcherVersion,
         String accountName,
         String defaultProfile,
-        List<String> lockedModules
+        List<String> lockedModules,
+        boolean applyLauncherTheme
 ) {
     public static LauncherConfig defaults() {
-        return new LauncherConfig("unknown", "", "Default", List.of());
+        return new LauncherConfig("unknown", "", "Default", List.of(), true);
     }
 
     public static LauncherConfig load(Path path, Logger logger) {
@@ -39,7 +40,8 @@ public record LauncherConfig(
                     stringValue(root, "launcherVersion", "unknown"),
                     stringValue(root, "accountName", ""),
                     stringValue(root, "defaultProfile", "Default"),
-                    stringList(root, "lockedModules")
+                    stringList(root, "lockedModules"),
+                    booleanValue(root, "applyLauncherTheme", true)
             );
         } catch (IOException | JsonParseException | IllegalStateException error) {
             logger.warn("Could not read HTR Client Mod launcher configuration; defaults will be used.", error);
@@ -70,5 +72,12 @@ public record LauncherConfig(
             }
         }
         return new ArrayList<>(unique);
+    }
+
+    private static boolean booleanValue(JsonObject root, String key, boolean fallback) {
+        JsonElement element = root.get(key);
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean()
+                ? element.getAsBoolean()
+                : fallback;
     }
 }

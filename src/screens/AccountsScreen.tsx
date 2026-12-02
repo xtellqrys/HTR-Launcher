@@ -171,13 +171,6 @@ export function AccountsScreen({ embedded = false }: { embedded?: boolean }) {
                   {account.type === 'offline' && (
                     <p className="mt-1 text-caption text-warning">Local-only account; online authentication is unavailable.</p>
                   )}
-                  {account.profile && (
-                    <div className="flex items-center gap-2 mt-1">
-                      {account.profile.skins.map((skin, i) => (
-                        <img key={i} src={skin.url} alt="" className="h-6 w-6 rounded" />
-                      ))}
-                    </div>
-                  )}
                   {account.expiresAt && (
                     <p className={`text-caption ${account.expiresAt <= Date.now() ? 'text-danger' : 'text-text-subtle'}`}>
                       {account.expiresAt <= Date.now() ? 'Token expired' : `Token expires ${new Date(account.expiresAt).toLocaleString()}`}

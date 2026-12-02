@@ -27,19 +27,19 @@ public final class UiButtonRenderer {
     public static final int SMALL_BUTTON_HEIGHT = 18;
     public static final float BUTTON_FONT_SIZE = 8.5F;
     public static final int BUTTON_LABEL_TRACKING = 1;
-    public static final int BUTTON_TEXT = 0xFFE8E4F5;
-    public static final int BUTTON_TEXT_HOVER = 0xFFFFFFFF;
-    public static final int BUTTON_TEXT_DISABLED = 0xFF8B82A8;
-    public static final int BUTTON_FILL = 0xFF211538;
-    public static final int BUTTON_FILL_HOVER = 0xFF2F1B5C;
-    public static final int BUTTON_FILL_PRESSED = 0xFF170D2E;
-    public static final int BUTTON_FILL_DISABLED = 0xFF171126;
-    public static final int BUTTON_FILL_SELECTED = 0xFF5B2FC9;
-    public static final int BUTTON_FILL_SELECTED_HOVER = 0xFF6D40E0;
-    public static final int BUTTON_BORDER = 0xFF3A2270;
-    public static final int BUTTON_BORDER_HOVER = 0xFF7C3AED;
-    public static final int BUTTON_BORDER_DISABLED = 0xFF302641;
-    public static final int BUTTON_BORDER_SELECTED = 0xFF6D40E0;
+    public static int BUTTON_TEXT = UiTheme.TEXT;
+    public static int BUTTON_TEXT_HOVER = UiTheme.TEXT;
+    public static int BUTTON_TEXT_DISABLED = UiTheme.TEXT_MUTED;
+    public static int BUTTON_FILL = UiTheme.BUTTON_FILL;
+    public static int BUTTON_FILL_HOVER = UiTheme.BUTTON_HOVER_FILL;
+    public static int BUTTON_FILL_PRESSED = UiTheme.BUTTON_PRESSED_FILL;
+    public static int BUTTON_FILL_DISABLED = UiTheme.BUTTON_DISABLED_FILL;
+    public static int BUTTON_FILL_SELECTED = UiTheme.BUTTON_SELECTED_FILL;
+    public static int BUTTON_FILL_SELECTED_HOVER = UiTheme.BUTTON_SELECTED_HOVER_FILL;
+    public static int BUTTON_BORDER = UiTheme.BUTTON_BORDER;
+    public static int BUTTON_BORDER_HOVER = UiTheme.BUTTON_HOVER_BORDER;
+    public static int BUTTON_BORDER_DISABLED = UiTheme.BUTTON_DISABLED_BORDER;
+    public static int BUTTON_BORDER_SELECTED = UiTheme.BUTTON_SELECTED_BORDER;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static final long HOVER_TRANSITION_NANOS = 120_000_000L;
@@ -58,6 +58,22 @@ public final class UiButtonRenderer {
     private static boolean buttonFontWarningLogged;
 
     private UiButtonRenderer() {}
+
+    static void applyThemeColors() {
+        BUTTON_TEXT = UiTheme.TEXT;
+        BUTTON_TEXT_HOVER = UiTheme.TEXT;
+        BUTTON_TEXT_DISABLED = UiTheme.TEXT_MUTED;
+        BUTTON_FILL = UiTheme.BUTTON_FILL;
+        BUTTON_FILL_HOVER = UiTheme.BUTTON_HOVER_FILL;
+        BUTTON_FILL_PRESSED = UiTheme.BUTTON_PRESSED_FILL;
+        BUTTON_FILL_DISABLED = UiTheme.BUTTON_DISABLED_FILL;
+        BUTTON_FILL_SELECTED = UiTheme.BUTTON_SELECTED_FILL;
+        BUTTON_FILL_SELECTED_HOVER = UiTheme.BUTTON_SELECTED_HOVER_FILL;
+        BUTTON_BORDER = UiTheme.BUTTON_BORDER;
+        BUTTON_BORDER_HOVER = UiTheme.BUTTON_HOVER_BORDER;
+        BUTTON_BORDER_DISABLED = UiTheme.BUTTON_DISABLED_BORDER;
+        BUTTON_BORDER_SELECTED = UiTheme.BUTTON_SELECTED_BORDER;
+    }
 
     public static void markMouseInput(Screen screen) {
         trackScreen(screen);
@@ -189,10 +205,15 @@ public final class UiButtonRenderer {
         int width = widget.getWidth();
         int height = widget.getHeight();
         int radius = cornerRadius(widget);
-        drawRoundedRect(graphics, x, y, width, height, radius, border);
+        boolean translucentPauseMenu = Minecraft.getInstance().screen instanceof HtrPauseScreen;
+        if (translucentPauseMenu) {
+            fill = withOpacity(fill, 0.80);
+            border = withOpacity(border, 0.72);
+        }
+        drawRoundedRect(graphics, x, y, width, height, radius, border, translucentPauseMenu);
         if (width > 2 && height > 2) {
             drawRoundedRect(graphics, x + 1, y + 1, width - 2, height - 2,
-                    Math.max(0, radius - 1), fill);
+                    Math.max(0, radius - 1), fill, translucentPauseMenu);
         }
     }
 
@@ -233,7 +254,7 @@ public final class UiButtonRenderer {
             return BUTTON_FILL_PRESSED;
         }
         int hovered = customFill != 0
-                ? opaque(blend(base, 0xFFFFFFFF, 0.12))
+                ? opaque(blend(base, UiTheme.ACCENT, 0.12))
                 : selected ? BUTTON_FILL_SELECTED_HOVER : BUTTON_FILL_HOVER;
         return opaque(blend(base, hovered, clamp01(hover)));
     }
@@ -259,15 +280,28 @@ public final class UiButtonRenderer {
             int radius,
             int color
     ) {
+        drawRoundedRect(graphics, x, y, width, height, radius, color, false);
+    }
+
+    private static void drawRoundedRect(
+            GuiGraphics graphics,
+            int x,
+            int y,
+            int width,
+            int height,
+            int radius,
+            int color,
+            boolean preserveAlpha
+    ) {
         if (width <= 0 || height <= 0) {
             return;
         }
         int boundedRadius = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
         if (boundedRadius == 0) {
-            graphics.fill(x, y, x + width, y + height, opaque(color));
+            graphics.fill(x, y, x + width, y + height, preserveAlpha ? color : opaque(color));
             return;
         }
-        int fillColor = opaque(color);
+        int fillColor = preserveAlpha ? color : opaque(color);
         double squaredRadius = (double) boundedRadius * boundedRadius;
         for (int row = 0; row < height; row++) {
             int distanceFromEdge = Math.min(row, height - 1 - row);

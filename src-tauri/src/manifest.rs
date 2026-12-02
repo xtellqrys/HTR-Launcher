@@ -1,4 +1,5 @@
 // [ADDED] Fetch and validate Mojang's official game version manifest and HTTPS downloads.
+use crate::download_manager::{self, MAX_DOWNLOAD_BYTES};
 use serde::{Deserialize, Serialize};
 
 const MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -30,18 +31,9 @@ pub struct VersionSummary {
 }
 
 pub fn fetch_manifest() -> Result<VersionManifest, String> {
-    let response = reqwest::blocking::Client::builder()
-        .user_agent("HTRLauncher/1.0.13")
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|e| format!("Could not initialize HTTPS client: {e}"))?
-        .get(MANIFEST_URL)
-        .send()
-        .map_err(|e| format!("Could not fetch Mojang version manifest: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("Mojang version manifest request failed: {e}"))?;
-    let manifest: VersionManifest = response
-        .json()
+    let bytes = download(MANIFEST_URL)
+        .map_err(|error| format!("Could not fetch Mojang version manifest: {error}"))?;
+    let manifest: VersionManifest = serde_json::from_slice(&bytes)
         .map_err(|e| format!("Mojang returned an invalid version manifest: {e}"))?;
     if manifest.versions.is_empty() {
         return Err("Mojang version manifest contained no versions.".into());
@@ -51,19 +43,9 @@ pub fn fetch_manifest() -> Result<VersionManifest, String> {
 
 pub fn download(url: &str) -> Result<Vec<u8>, String> {
     validate_https_url(url)?;
-    reqwest::blocking::Client::builder()
-        .user_agent("HTRLauncher/1.0.13")
-        .timeout(std::time::Duration::from_secs(300))
-        .build()
-        .map_err(|e| format!("Could not initialize HTTPS client: {e}"))?
-        .get(url)
-        .send()
-        .map_err(|e| format!("Download failed: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("Download request failed: {e}"))?
-        .bytes()
-        .map(|bytes| bytes.to_vec())
-        .map_err(|e| format!("Could not read download: {e}"))
+    download_manager::download_bytes(url, "", MAX_DOWNLOAD_BYTES, |url| {
+        validate_https_url(url.as_str())
+    })
 }
 
 pub fn validate_https_url(url: &str) -> Result<(), String> {

@@ -1,0 +1,7 @@
+plugins {
+    id "base"
+}
+
+tasks.named("build") {
+    dependsOn(":common:build", ":mc1_21_11:build", ":mc26_2:build")
+}

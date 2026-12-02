@@ -144,9 +144,23 @@ pub struct Memory {
 
 #[derive(Debug, Serialize)]
 pub struct LaunchResult {
-    success: bool,
+    pub success: bool,
     pid: Option<u32>,
     error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IntegrityReport {
+    pub version_id: String,
+    pub checked_files: usize,
+    pub corrupt_files: Vec<String>,
+}
+
+struct ExpectedFile {
+    path: PathBuf,
+    sha1: String,
+    size: Option<u64>,
 }
 
 struct PreparedVersion {
@@ -178,6 +192,245 @@ pub fn prepare(version_id: &str, game_dir: &str) -> Result<bool, String> {
     }
     let mut ignore_progress = |_: &str, _: u8| {};
     Ok(prepare_version_files(version_id, &game_dir, None, &mut ignore_progress)?.client_downloaded)
+}
+
+pub fn repair_installed_files(version_id: &str, game_dir: &str) -> Result<(), String> {
+    prepare(version_id, game_dir)?;
+    if crate::htr_client::version_for_profile(version_id).is_some() {
+        crate::htr_client::install_overlay(game_dir, version_id)?;
+    }
+    Ok(())
+}
+
+pub fn verify_installed_files(
+    version_id: &str,
+    game_dir: &str,
+    progress: &mut impl FnMut(usize, usize),
+) -> Result<IntegrityReport, String> {
+    validate_version_id(version_id)?;
+    let game_dir = PathBuf::from(game_dir);
+    if !game_dir.is_dir() {
+        return Err("The selected profile's game directory is not installed.".into());
+    }
+
+    let version_dir = game_dir.join("versions").join(version_id);
+    paths::ensure_directory(&version_dir)?;
+    let metadata_path = version_dir.join(format!("{version_id}.json"));
+    let meta = load_version_metadata(version_id, &metadata_path)?;
+    let mut expected = HashMap::<PathBuf, ExpectedFile>::new();
+
+    let client = meta
+        .downloads
+        .get("client")
+        .ok_or_else(|| "This Minecraft version does not publish a client download.".to_string())?;
+    let client_hash = client.sha1.as_deref().ok_or_else(|| {
+        "Mojang client metadata did not include a SHA-1 checksum; refusing to verify it."
+            .to_string()
+    })?;
+    add_expected_file(
+        &mut expected,
+        version_dir.join(format!("{version_id}.jar")),
+        client_hash,
+        client.size,
+    )?;
+
+    let libraries_dir = game_dir.join("libraries");
+    let os_name = current_os_name();
+    let arch = if cfg!(target_pointer_width = "64") {
+        "64"
+    } else {
+        "32"
+    };
+    for library in &meta.libraries {
+        if !allowed_by_rules(library.rules.as_deref()) {
+            continue;
+        }
+        if let Some(artifact) = library_artifact(library)? {
+            let checksum = match artifact.sha1.as_deref() {
+                Some(checksum) => checksum.to_string(),
+                None => fetch_fabric_library_checksum(&artifact.url).map_err(|error| {
+                    format!(
+                        "Could not verify library {} because its checksum is unavailable: {error}",
+                        library.name
+                    )
+                })?,
+            };
+            let relative = artifact
+                .path
+                .as_deref()
+                .ok_or_else(|| format!("Library {} has no artifact path.", library.name))?;
+            add_expected_file(
+                &mut expected,
+                safe_join(&libraries_dir, relative)?,
+                &checksum,
+                artifact.size,
+            )?;
+        }
+        if let Some(native_template) = library.natives.get(os_name) {
+            let classifier = native_template.replace("${arch}", arch);
+            let downloads = library.downloads.as_ref().ok_or_else(|| {
+                format!(
+                    "Minecraft library {} has no native classifier metadata.",
+                    library.name
+                )
+            })?;
+            let native = downloads.classifiers.get(&classifier).ok_or_else(|| {
+                format!("Minecraft library {} does not include native classifier {classifier} for this operating system.", library.name)
+            })?;
+            let checksum = native
+                .sha1
+                .as_deref()
+                .ok_or_else(|| format!("Native library {} has no SHA-1 checksum.", library.name))?;
+            let relative = native
+                .path
+                .as_deref()
+                .ok_or_else(|| format!("Native library {} has no artifact path.", library.name))?;
+            add_expected_file(
+                &mut expected,
+                safe_join(&libraries_dir, relative)?,
+                checksum,
+                native.size,
+            )?;
+        }
+    }
+
+    let asset_index = meta
+        .asset_index
+        .as_ref()
+        .ok_or_else(|| "This Minecraft version does not provide an asset index.".to_string())?;
+    let asset_index_id = asset_index
+        .id
+        .as_deref()
+        .or(meta.assets.as_deref())
+        .ok_or_else(|| "Minecraft version metadata omitted the asset index ID.".to_string())?;
+    if !safe_component(asset_index_id) {
+        return Err("Invalid Minecraft asset index ID.".into());
+    }
+    let index_hash = asset_index
+        .sha1
+        .as_deref()
+        .ok_or_else(|| "Mojang asset index metadata omitted its SHA-1 checksum.".to_string())?;
+    let index_bytes = manifest::download(&asset_index.url)?;
+    if let Some(size) = asset_index.size {
+        if index_bytes.len() as u64 != size {
+            return Err("Downloaded Minecraft asset index had an unexpected size.".into());
+        }
+    }
+    verify_sha1(&index_bytes, index_hash, "Minecraft asset index")?;
+    add_expected_file(
+        &mut expected,
+        game_dir
+            .join("assets")
+            .join("indexes")
+            .join(format!("{asset_index_id}.json")),
+        index_hash,
+        asset_index.size,
+    )?;
+    let index: AssetIndex = serde_json::from_slice(&index_bytes)
+        .map_err(|error| format!("Minecraft asset index is invalid: {error}"))?;
+    for (name, object) in &index.objects {
+        if object.hash.len() != 40 || !object.hash.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("Minecraft asset index contains an invalid object hash.".into());
+        }
+        add_expected_file(
+            &mut expected,
+            game_dir
+                .join("assets")
+                .join("objects")
+                .join(&object.hash[..2])
+                .join(&object.hash),
+            &object.hash,
+            Some(object.size),
+        )?;
+        if index.virtual_assets {
+            add_expected_file(
+                &mut expected,
+                safe_join(
+                    &game_dir.join("assets").join("virtual").join(asset_index_id),
+                    name,
+                )?,
+                &object.hash,
+                Some(object.size),
+            )?;
+        }
+        if index.map_to_resources {
+            add_expected_file(
+                &mut expected,
+                safe_join(&game_dir.join("resources"), name)?,
+                &object.hash,
+                Some(object.size),
+            )?;
+        }
+    }
+
+    if let Some((file_name, expected_sha1, expected_size)) =
+        crate::htr_client::expected_managed_client(version_id)
+    {
+        add_expected_file(
+            &mut expected,
+            game_dir.join("mods").join(file_name),
+            expected_sha1,
+            Some(expected_size),
+        )?;
+    }
+
+    let total = expected.len();
+    let mut corrupt_files = Vec::new();
+    progress(0, total);
+    for (completed, expected_file) in expected.values().enumerate() {
+        let matches = expected_file.path.is_file()
+            && expected_file
+                .size
+                .map(|size| {
+                    fs::metadata(&expected_file.path)
+                        .map(|metadata| metadata.len() == size)
+                        .unwrap_or(false)
+                })
+                .unwrap_or(true)
+            && file_matches(&expected_file.path, &expected_file.sha1)?;
+        if !matches {
+            corrupt_files.push(expected_file.path.to_string_lossy().into_owned());
+        }
+        progress(completed + 1, total);
+    }
+
+    Ok(IntegrityReport {
+        version_id: version_id.to_string(),
+        checked_files: total,
+        corrupt_files,
+    })
+}
+
+fn add_expected_file(
+    expected: &mut HashMap<PathBuf, ExpectedFile>,
+    path: PathBuf,
+    sha1: &str,
+    size: Option<u64>,
+) -> Result<(), String> {
+    if sha1.len() != 40 || !sha1.chars().all(|character| character.is_ascii_hexdigit()) {
+        return Err("Minecraft metadata contained an invalid SHA-1 checksum.".into());
+    }
+    if let Some(existing) = expected.get_mut(&path) {
+        if !existing.sha1.eq_ignore_ascii_case(sha1)
+            || matches!((existing.size, size), (Some(left), Some(right)) if left != right)
+        {
+            return Err(format!(
+                "Minecraft metadata contains conflicting integrity details for {}.",
+                path.display()
+            ));
+        }
+        existing.size = existing.size.or(size);
+        return Ok(());
+    }
+    expected.insert(
+        path.clone(),
+        ExpectedFile {
+            path,
+            sha1: sha1.to_string(),
+            size,
+        },
+    );
+    Ok(())
 }
 
 pub fn list_local_versions(game_dir: &str) -> Result<Vec<String>, String> {

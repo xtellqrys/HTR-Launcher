@@ -543,7 +543,7 @@ public final class ModuleOptionsScreen extends Screen {
         }
         if (!errorMessage.isBlank()) {
             graphics.drawString(this.font, UiTheme.text(trim(errorMessage, 70)), panelLeft + 150,
-                    this.height - 28, 0xFFFF7777);
+                    this.height - 28, UiTheme.DANGER);
         }
 
         super.render(

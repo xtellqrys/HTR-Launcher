@@ -31,7 +31,7 @@ export function AnimatedBackground() {
   }, []);
 
   useEffect(() => {
-    if (!isTauri() || !isWindowActive) return;
+    if (!isTauri()) return;
     let active = true;
     let errorLogged = false;
 
@@ -58,7 +58,7 @@ export function AnimatedBackground() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [isWindowActive, addLog]);
+  }, [addLog]);
 
   return (
     <div

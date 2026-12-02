@@ -423,14 +423,14 @@ public final class InstalledModsScreen extends Screen {
         animateScroll();
         renderBackground(graphics, mouseX, mouseY, delta);
         graphics.drawCenteredString(this.font, Component.literal("Mods"),
-                this.width / 2, compactLayout ? 2 : 12, 0xFFFFFFFF);
+                this.width / 2, compactLayout ? 2 : 12, UiTheme.TEXT);
         graphics.drawString(this.font,
                 Component.literal(folderError == null ? "Showing " + filteredMods.size() + " mods" : folderError),
-                contentLeft, listTop - 14, folderError == null ? 0xFFAAAAAA : 0xFFFF7777);
+                contentLeft, listTop - 14, folderError == null ? UiTheme.TEXT_SECONDARY : UiTheme.DANGER);
 
         int listRight = contentLeft + listWidth;
-        graphics.fill(contentLeft, listTop, listRight, listBottom, 0x80000000);
-        graphics.fill(detailLeft, listTop, detailLeft + detailWidth, listBottom, 0x80000000);
+        graphics.fill(contentLeft, listTop, listRight, listBottom, UiTheme.PANEL);
+        graphics.fill(detailLeft, listTop, detailLeft + detailWidth, listBottom, UiTheme.PANEL);
         renderModList(graphics, mouseX, mouseY);
         renderDetails(graphics, mouseX, mouseY);
         drawScrollbar(graphics, contentLeft + listWidth - 4, listTop, listBottom,
@@ -443,7 +443,7 @@ public final class InstalledModsScreen extends Screen {
             renderFilterMenu(graphics, mouseX, mouseY);
         }
         graphics.drawString(this.font, Component.literal("Minecraft " + SharedConstants.getCurrentVersion().name()),
-                8, this.height - 16, 0xFFAAAAAA);
+                8, this.height - 16, UiTheme.TEXT_SECONDARY);
     }
 
     private void renderModList(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -460,11 +460,11 @@ public final class InstalledModsScreen extends Screen {
                     && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT;
             if (selected || hovered) {
                 graphics.fill(contentLeft + 1, rowY + 1, rowRight, rowY + ROW_HEIGHT - 1,
-                        selected ? 0xC0404040 : 0x80404040);
+                        selected ? UiTheme.CARD_HOVER : UiTheme.CARD);
             }
             if (selected) {
                 graphics.renderOutline(contentLeft + 1, rowY + 1, rowRight - contentLeft - 1,
-                        ROW_HEIGHT - 2, 0xFFFFFFFF);
+                        ROW_HEIGHT - 2, UiTheme.ACCENT);
             }
             drawModIcon(graphics, entry, contentLeft + 7, rowY + 8);
 
@@ -472,13 +472,13 @@ public final class InstalledModsScreen extends Screen {
             int textWidth = Math.max(1, rowRight - textLeft - 2);
             int nameWidth = Math.max(1, textWidth - badgeWidth(entry));
             String name = clampText(this.font, entry.metadata().getName(), nameWidth);
-            graphics.drawString(this.font, Component.literal(name), textLeft, rowY + 7, 0xFFFFFFFF);
+            graphics.drawString(this.font, Component.literal(name), textLeft, rowY + 7, UiTheme.TEXT);
             drawBadges(graphics, entry, rowRight - 4, rowY + 7);
             List<String> description = wrapPlainText(this.font, entry.metadata().getDescription(),
                     textWidth, 2);
             int descriptionY = rowY + 22;
             for (String line : description) {
-                graphics.drawString(this.font, Component.literal(line), textLeft, descriptionY, 0xFFAAAAAA);
+                graphics.drawString(this.font, Component.literal(line), textLeft, descriptionY, UiTheme.TEXT_SECONDARY);
                 descriptionY += this.font.lineHeight;
             }
             if (hovered) {
@@ -501,8 +501,8 @@ public final class InstalledModsScreen extends Screen {
             String badge = badges.get(index);
             int width = this.font.width(badge) + 6;
             cursor -= width;
-            graphics.fill(cursor, y - 1, cursor + width, y + this.font.lineHeight, 0xFF414141);
-            graphics.drawString(this.font, Component.literal(badge), cursor + 3, y, 0xFFE0E0E0);
+            graphics.fill(cursor, y - 1, cursor + width, y + this.font.lineHeight, UiTheme.CARD_HOVER);
+            graphics.drawString(this.font, Component.literal(badge), cursor + 3, y, UiTheme.TEXT_SECONDARY);
             cursor -= 3;
         }
     }
@@ -532,7 +532,7 @@ public final class InstalledModsScreen extends Screen {
         ModEntry selected = selectedEntry();
         if (selected == null) {
             graphics.drawCenteredString(this.font, Component.literal("Select a mod to view details"),
-                    detailLeft + detailWidth / 2, listTop + 12, 0xFFAAAAAA);
+                    detailLeft + detailWidth / 2, listTop + 12, UiTheme.TEXT_SECONDARY);
             detailContentHeight = 0;
             return;
         }
@@ -543,13 +543,13 @@ public final class InstalledModsScreen extends Screen {
         drawBadges(graphics, selected, detailLeft + detailWidth - 6, listTop + 8);
         graphics.drawString(this.font, Component.literal(clampText(
                 this.font, selected.metadata().getName(), headerWidth)),
-                headerTextLeft, listTop + 8, 0xFFFFFFFF);
+                headerTextLeft, listTop + 8, UiTheme.TEXT);
         graphics.drawString(this.font, Component.literal("v" + selected.metadata().getVersion().getFriendlyString()),
-                headerTextLeft, listTop + 23, 0xFFAAAAAA);
+                headerTextLeft, listTop + 23, UiTheme.TEXT_SECONDARY);
         String authors = people(selected.metadata().getAuthors().stream()
                 .map(person -> person.getName()).toList());
         graphics.drawString(this.font, Component.literal(clampText(this.font,
-                "By " + authors, headerWidth)), headerTextLeft, listTop + 38, 0xFFAAAAAA);
+                "By " + authors, headerWidth)), headerTextLeft, listTop + 38, UiTheme.TEXT_SECONDARY);
 
         graphics.enableScissor(detailLeft, detailContentTop, detailLeft + detailWidth, listBottom);
         int textLeft = detailLeft + 6;
@@ -558,14 +558,14 @@ public final class InstalledModsScreen extends Screen {
         for (DetailItem item : detailItems(selected)) {
             if (item.heading()) {
                 y += 5;
-                graphics.drawString(this.font, Component.literal(item.text()), textLeft, y, 0xFFFFFFFF);
+                graphics.drawString(this.font, Component.literal(item.text()), textLeft, y, UiTheme.TEXT);
                 y += this.font.lineHeight + 2;
                 continue;
             }
             List<String> lines = wrapPlainText(this.font, item.text(), textWidth, 0);
             for (String line : lines) {
                 int lineWidth = this.font.width(line);
-                int color = item.url() == null ? 0xFFCCCCCC : 0xFF80BFFF;
+                int color = item.url() == null ? UiTheme.TEXT_SECONDARY : UiTheme.ACCENT;
                 graphics.drawString(this.font, Component.literal(line), textLeft, y, color);
                 if (item.url() != null) {
                     if (mouseX >= textLeft && mouseX < textLeft + lineWidth
@@ -644,13 +644,14 @@ public final class InstalledModsScreen extends Screen {
         TextureInfo texture = iconTextures.get(entry.metadata().getId());
         if (texture != null) {
             graphics.blit(RenderPipelines.GUI_TEXTURED, texture.id(), left, top,
-                    0, 0, ICON_TEXTURE_SIZE, ICON_TEXTURE_SIZE, texture.width(), texture.height());
+                    ICON_SIZE, ICON_SIZE, 0, 0, ICON_TEXTURE_SIZE, ICON_TEXTURE_SIZE,
+                    texture.width(), texture.height());
             return;
         }
-        graphics.fill(left, top, left + ICON_SIZE, top + ICON_SIZE, 0xFF3B3B3B);
-        graphics.renderOutline(left, top, ICON_SIZE, ICON_SIZE, 0xFF777777);
+        graphics.fill(left, top, left + ICON_SIZE, top + ICON_SIZE, UiTheme.CARD);
+        graphics.renderOutline(left, top, ICON_SIZE, ICON_SIZE, UiTheme.BORDER);
         graphics.drawCenteredString(this.font, Component.literal("?"),
-                left + ICON_SIZE / 2, top + (ICON_SIZE - this.font.lineHeight) / 2, 0xFFFFFFFF);
+                left + ICON_SIZE / 2, top + (ICON_SIZE - this.font.lineHeight) / 2, UiTheme.TEXT);
     }
 
     private void requestIcon(ModEntry entry) {
@@ -749,19 +750,19 @@ public final class InstalledModsScreen extends Screen {
         if (contentHeight <= viewportHeight || viewportHeight <= 0) {
             return;
         }
-        graphics.fill(x, top, x + 3, bottom, 0xFF353535);
+        graphics.fill(x, top, x + 3, bottom, UiTheme.BORDER);
         int handleHeight = Math.max(12, (int) (viewportHeight * viewportHeight / contentHeight));
         int trackHeight = bottom - top;
         int maxScroll = Math.max(1, (int) contentHeight - viewportHeight);
         int handleTop = top + (int) ((trackHeight - handleHeight) * scroll / maxScroll);
-        graphics.fill(x, handleTop, x + 3, handleTop + handleHeight, 0xFFAAAAAA);
+        graphics.fill(x, handleTop, x + 3, handleTop + handleHeight, UiTheme.TEXT_MUTED);
     }
 
     private void drawFilterIcon(GuiGraphics graphics) {
         int left = filterButton.getX();
         int top = filterButton.getY();
         int center = left + filterButton.getWidth() / 2;
-        int color = 0xFFFFFFFF;
+        int color = UiTheme.TEXT;
         graphics.fill(center - 6, top + 5, center + 7, top + 6, color);
         graphics.fill(center - 4, top + 7, center + 5, top + 8, color);
         graphics.fill(center - 2, top + 9, center + 3, top + 10, color);
@@ -776,8 +777,8 @@ public final class InstalledModsScreen extends Screen {
         filterPopupTop = filterButton.getY() + filterButton.getHeight() + 2;
         int height = rowHeight * 3 + 4;
         graphics.fill(filterPopupLeft, filterPopupTop,
-                filterPopupLeft + filterPopupWidth, filterPopupTop + height, 0xFF202020);
-        graphics.renderOutline(filterPopupLeft, filterPopupTop, filterPopupWidth, height, 0xFFAAAAAA);
+                filterPopupLeft + filterPopupWidth, filterPopupTop + height, UiTheme.PANEL);
+        graphics.renderOutline(filterPopupLeft, filterPopupTop, filterPopupWidth, height, UiTheme.BORDER);
         drawFilterOption(graphics, mouseX, mouseY, 0, "Show libraries", showLibraries);
         drawFilterOption(graphics, mouseX, mouseY, 1, "Client-only", clientOnly);
         drawFilterOption(graphics, mouseX, mouseY, 2, "Sort by ID", sortById);
@@ -795,10 +796,11 @@ public final class InstalledModsScreen extends Screen {
         boolean hovered = mouseX >= filterPopupLeft && mouseX < filterPopupLeft + filterPopupWidth
                 && mouseY >= y && mouseY < y + 20;
         if (hovered) {
-            graphics.fill(filterPopupLeft + 1, y, filterPopupLeft + filterPopupWidth - 1, y + 20, 0xFF404040);
+            graphics.fill(filterPopupLeft + 1, y, filterPopupLeft + filterPopupWidth - 1, y + 20,
+                    UiTheme.CARD_HOVER);
         }
         graphics.drawString(this.font, Component.literal((enabled ? "[x] " : "[ ] ") + label),
-                filterPopupLeft + 7, y + 6, 0xFFFFFFFF);
+                filterPopupLeft + 7, y + 6, UiTheme.TEXT);
     }
 
     private void animateScroll() {

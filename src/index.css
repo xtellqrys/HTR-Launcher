@@ -683,11 +683,12 @@ body {
 
 .launch-experience-overlay {
   position: fixed;
-  z-index: var(--z-launch);
+  z-index: 120;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 24px;
+  overflow-y: auto;
+  padding: 16px;
   background: rgba(5, 6, 10, 0.72);
   backdrop-filter: blur(16px) saturate(0.82);
   animation: fadeIn 180ms ease-out;
@@ -695,10 +696,12 @@ body {
 
 .launch-experience-card {
   width: min(100%, 420px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40px 32px 28px;
+  padding: clamp(20px, 4vh, 40px) 32px clamp(18px, 3vh, 28px);
   border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
   border-radius: var(--radius-2xl);
   background:
@@ -712,8 +715,8 @@ body {
 
 .launch-experience-ring {
   position: relative;
-  width: 136px;
-  height: 136px;
+  width: clamp(96px, 18vh, 136px);
+  height: clamp(96px, 18vh, 136px);
   display: grid;
   place-items: center;
   filter: drop-shadow(0 0 20px color-mix(in srgb, var(--color-primary) 42%, transparent));
@@ -2012,6 +2015,90 @@ html.dark {
   padding-left: 18px;
   color: var(--muted);
   font-size: 0.76rem;
+}
+
+.update-banner {
+  position: fixed;
+  z-index: var(--z-toast);
+  top: 62px;
+  left: clamp(240px, 20vw, 300px);
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 860px;
+  margin-inline: auto;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  border-radius: var(--radius-panel, 12px);
+  background: color-mix(in srgb, var(--color-surface-elevated) 94%, transparent);
+  box-shadow: var(--shadow-elevated);
+  color: var(--text);
+  backdrop-filter: blur(var(--glass-blur));
+  animation: fadeIn 160ms ease-out, slideDown 200ms ease-out;
+}
+
+.update-banner__icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--gradient);
+  color: var(--accent-contrast);
+}
+
+.update-banner__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.update-banner__title {
+  font-size: 0.84rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.update-banner__notes {
+  overflow: hidden;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.73rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.update-banner__action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.update-banner__dismiss {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .update-banner {
+    top: 58px;
+    left: 12px;
+    right: 12px;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .update-banner__icon {
+    display: none;
+  }
+
+  .update-banner__action {
+    padding: 8px 10px;
+    font-size: 0.72rem;
+  }
 }
 
 @keyframes startup-letter-in {

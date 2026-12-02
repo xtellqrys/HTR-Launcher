@@ -5,6 +5,7 @@ import com.tanlauncher.tansclient.core.ModuleCategory;
 import com.tanlauncher.tansclient.setting.ColorSetting;
 import com.tanlauncher.tansclient.setting.EnumSetting;
 import com.tanlauncher.tansclient.setting.NumberSetting;
+import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.FontDescription;
@@ -210,6 +211,10 @@ public abstract class HudModule extends Module {
         int green = (((color >>> 8) & 0xFF) * ((tintColor >>> 8) & 0xFF) + 127) / 255;
         int blue = ((color & 0xFF) * (tintColor & 0xFF) + 127) / 255;
         return (alpha << 24) | (red << 16) | (green << 8) | blue;
+    }
+
+    public final int themeAwareColor(ColorSetting setting) {
+        return setting.value().equals(setting.defaultValue()) ? UiTheme.ACCENT : setting.value();
     }
 
     public final int styledBackgroundColor() {

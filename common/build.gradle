@@ -1,0 +1,23 @@
+plugins {
+    id "java-library"
+}
+
+group = project.maven_group
+version = project.mod_version
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    api "com.google.code.gson:gson:2.13.2"
+    api "org.slf4j:slf4j-api:2.0.17"
+    compileOnly "org.lwjgl:lwjgl-tinyfd:3.3.3"
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    withSourcesJar()
+}

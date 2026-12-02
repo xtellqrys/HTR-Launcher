@@ -1,0 +1,255 @@
+package com.tanlauncher.tansclient.ui;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+
+import java.util.Map;
+
+public final class IconTexture {
+    private static final int COLUMNS = 8;
+    private static final int ROWS = 6;
+    private static final int FALLBACK_INDEX = 42;
+    private static final int OUTLINE_STAR_INDEX = 43;
+    private static final int FILLED_STAR_INDEX = 44;
+    private static final Identifier ICONS_24 = Identifier.fromNamespaceAndPath(
+            "tansclient", "textures/gui/module-icons-24.png");
+    private static final Identifier ICONS_48 = Identifier.fromNamespaceAndPath(
+            "tansclient", "textures/gui/module-icons-48.png");
+    private static final Map<String, Integer> MODULE_ICONS = Map.ofEntries(
+            Map.entry("fps", 0),
+            Map.entry("clock", 1),
+            Map.entry("memory", 2),
+            Map.entry("armor-status", 3),
+            Map.entry("cps", 4),
+            Map.entry("key-strokes", 5),
+            Map.entry("coordinates", 6),
+            Map.entry("day-counter", 7),
+            Map.entry("direction-hud", 8),
+            Map.entry("waypoints", 9),
+            Map.entry("potion-effects", 10),
+            Map.entry("potion-counter", 11),
+            Map.entry("item-counter", 12),
+            Map.entry("ping", 13),
+            Map.entry("media-player", 14),
+            Map.entry("server-address", 15),
+            Map.entry("reach-display", 16),
+            Map.entry("combo-counter", 17),
+            Map.entry("cooldowns", 18),
+            Map.entry("scoreboard", 19),
+            Map.entry("titles", 20),
+            Map.entry("attack-indicator", 21),
+            Map.entry("view-angles", 22),
+            Map.entry("saturation", 23),
+            Map.entry("crosshair", 24),
+            Map.entry("hit-color", 25),
+            Map.entry("particle-changer", 26),
+            Map.entry("time-changer", 27),
+            Map.entry("toggle-sneak-sprint", 28),
+            Map.entry("zoom", 29),
+            Map.entry("tab-editor", 30),
+            Map.entry("chat", 31),
+            Map.entry("nick-hider", 32),
+            Map.entry("custom-skies", 33),
+            Map.entry("nametags", 34),
+            Map.entry("fullbright", 35),
+            Map.entry("low-fire", 36),
+            Map.entry("screenshot-helper", 37),
+            Map.entry("performance-preset", 38),
+            Map.entry("freelook", 39),
+            Map.entry("hit-animation", 40),
+            Map.entry("cursor-scroll", 41)
+    );
+    private static final int[][] GEAR_DIRECTIONS = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
+
+    private IconTexture() {}
+
+    public enum Icon {
+        GEAR,
+        THEME,
+        SKINS,
+        MODULES,
+        ACCOUNT,
+        SINGLEPLAYER,
+        MULTIPLAYER,
+        QUIT
+    }
+
+    public static void drawIcon(GuiGraphicsExtractor graphics, Icon icon, int centerX, int centerY, int size) {
+        switch (icon) {
+            case GEAR -> drawGear(graphics, centerX, centerY, size);
+            case THEME -> drawTheme(graphics, centerX, centerY, size);
+            case SKINS -> drawSkin(graphics, centerX, centerY, size);
+            case MODULES -> drawModules(graphics, centerX, centerY, size);
+            case ACCOUNT -> drawAccount(graphics, centerX, centerY, size);
+            case SINGLEPLAYER -> drawPlayer(graphics, centerX, centerY, size);
+            case MULTIPLAYER -> drawPlayers(graphics, centerX, centerY, size);
+            case QUIT -> drawExit(graphics, centerX, centerY, size);
+        }
+    }
+
+    public static void drawModule(GuiGraphicsExtractor graphics, String id, int centerX, int centerY, int size) {
+        int iconSize = size > 32 ? 48 : 24;
+        int index = moduleIconIndex(id);
+        int x = centerX - iconSize / 2;
+        int y = centerY - iconSize / 2;
+        int u = (index % COLUMNS) * iconSize;
+        int v = (index / COLUMNS) * iconSize;
+        graphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                iconSize == 48 ? ICONS_48 : ICONS_24,
+                x,
+                y,
+                u,
+                v,
+                iconSize,
+                iconSize,
+                COLUMNS * iconSize,
+                ROWS * iconSize,
+                UiTheme.ACCENT
+        );
+    }
+
+    public static boolean hasModuleIcon(String id) {
+        return MODULE_ICONS.containsKey(id);
+    }
+
+    static int moduleIconIndex(String id) {
+        return MODULE_ICONS.getOrDefault(id, FALLBACK_INDEX);
+    }
+
+    public static void drawGear(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 8);
+        int color = UiTheme.TEXT;
+        graphics.fill(centerX - unit, centerY - unit, centerX + unit + 1, centerY + unit + 1, color);
+        for (int[] direction : GEAR_DIRECTIONS) {
+            int x = centerX + direction[0] * unit * 2;
+            int y = centerY + direction[1] * unit * 2;
+            graphics.fill(x - unit / 2, y - unit / 2, x + unit, y + unit, color);
+        }
+    }
+
+    public static void drawBack(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 6);
+        int color = UiTheme.TEXT;
+        graphics.fill(centerX - unit, centerY - unit * 3, centerX, centerY - unit * 2, color);
+        graphics.fill(centerX - unit * 2, centerY - unit * 2, centerX - unit, centerY - unit, color);
+        graphics.fill(centerX - unit * 3, centerY - unit, centerX - unit * 2, centerY + unit, color);
+        graphics.fill(centerX - unit * 2, centerY + unit, centerX - unit, centerY + unit * 2, color);
+        graphics.fill(centerX - unit, centerY + unit * 2, centerX, centerY + unit * 3, color);
+        graphics.fill(centerX, centerY - unit, centerX + unit * 3, centerY + unit, color);
+    }
+
+    public static void drawStar(GuiGraphicsExtractor graphics, int centerX, int centerY, boolean filled) {
+        int index = filled ? FILLED_STAR_INDEX : OUTLINE_STAR_INDEX;
+        int iconSize = 48;
+        int drawSize = 16;
+        int x = centerX - drawSize / 2;
+        int y = centerY - drawSize / 2;
+        int u = (index % COLUMNS) * iconSize;
+        int v = (index / COLUMNS) * iconSize;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        float scale = drawSize / (float) iconSize;
+        graphics.pose().scale(scale, scale);
+        graphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                ICONS_48,
+                0,
+                0,
+                u,
+                v,
+                iconSize,
+                iconSize,
+                COLUMNS * iconSize,
+                ROWS * iconSize,
+                filled ? UiTheme.ACCENT : UiTheme.TEXT
+        );
+        graphics.pose().popMatrix();
+    }
+
+    private static void drawTheme(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(2, size / 5);
+        graphics.fill(centerX - unit * 2, centerY - unit * 2, centerX + unit * 2, centerY + unit * 2,
+                UiTheme.ACCENT);
+        graphics.fill(centerX - unit, centerY - unit, centerX + unit, centerY + unit, UiTheme.PANEL);
+        graphics.fill(centerX + unit, centerY - unit * 2, centerX + unit * 2, centerY - unit, UiTheme.TEXT);
+        graphics.fill(centerX + unit, centerY - unit / 2, centerX + unit * 2, centerY + unit / 2,
+                UiTheme.TEXT_SECONDARY);
+        graphics.fill(centerX + unit, centerY + unit, centerX + unit * 2, centerY + unit * 2,
+                UiTheme.TEXT_MUTED);
+    }
+
+    private static void drawSkin(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(2, size / 5);
+        graphics.fill(centerX - unit, centerY - unit * 2, centerX + unit, centerY, UiTheme.TEXT);
+        graphics.fill(centerX - unit * 2, centerY + unit, centerX + unit * 2, centerY + unit * 2,
+                UiTheme.TEXT);
+        graphics.fill(centerX - unit * 2, centerY, centerX - unit, centerY + unit, UiTheme.TEXT);
+        graphics.fill(centerX + unit, centerY, centerX + unit * 2, centerY + unit, UiTheme.TEXT);
+    }
+
+    private static void drawModules(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(2, size / 5);
+        int gap = Math.max(1, unit / 2);
+        int left = centerX - unit - gap / 2;
+        int top = centerY - unit - gap / 2;
+        for (int row = 0; row < 2; row++) {
+            for (int column = 0; column < 2; column++) {
+                int x = left + column * (unit + gap);
+                int y = top + row * (unit + gap);
+                graphics.fill(x, y, x + unit, y + unit, UiTheme.ACCENT);
+            }
+        }
+    }
+
+    private static void drawAccount(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 7);
+        graphics.fill(centerX - unit * 2, centerY - unit * 3, centerX + unit * 2, centerY - unit,
+                UiTheme.ACCENT_2);
+        graphics.fill(centerX - unit * 2, centerY - unit, centerX + unit * 2, centerY + unit * 2,
+                UiTheme.TEXT_SECONDARY);
+        graphics.fill(centerX - unit * 3, centerY + unit, centerX + unit * 3, centerY + unit * 4,
+                UiTheme.TEXT_SECONDARY);
+    }
+
+    private static void drawPlayer(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 7);
+        graphics.fill(centerX - unit, centerY - unit * 3, centerX + unit + 1, centerY - unit,
+                UiTheme.ACCENT_2);
+        graphics.fill(centerX - unit * 2, centerY, centerX + unit * 2, centerY + unit * 3,
+                UiTheme.TEXT);
+        graphics.fill(centerX - unit * 3, centerY + unit, centerX - unit * 2, centerY + unit * 3,
+                UiTheme.TEXT);
+        graphics.fill(centerX + unit * 2, centerY + unit, centerX + unit * 3, centerY + unit * 3,
+                UiTheme.TEXT);
+    }
+
+    private static void drawPlayers(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 9);
+        graphics.fill(centerX - unit * 4, centerY - unit * 3, centerX - unit * 2, centerY - unit,
+                UiTheme.ACCENT_2);
+        graphics.fill(centerX + unit * 2, centerY - unit * 3, centerX + unit * 4, centerY - unit,
+                UiTheme.ACCENT_2);
+        graphics.fill(centerX - unit * 5, centerY, centerX - unit, centerY + unit * 3, UiTheme.TEXT);
+        graphics.fill(centerX + unit, centerY, centerX + unit * 5, centerY + unit * 3, UiTheme.TEXT);
+        graphics.fill(centerX - unit, centerY - unit, centerX + unit, centerY + unit * 3,
+                UiTheme.TEXT_SECONDARY);
+    }
+
+    private static void drawExit(GuiGraphicsExtractor graphics, int centerX, int centerY, int size) {
+        int unit = Math.max(1, size / 7);
+        graphics.fill(centerX - unit * 3, centerY - unit * 4, centerX - unit * 2, centerY + unit * 4,
+                UiTheme.TEXT);
+        graphics.fill(centerX - unit * 3, centerY - unit * 4, centerX + unit, centerY - unit * 3,
+                UiTheme.TEXT);
+        graphics.fill(centerX - unit * 3, centerY + unit * 3, centerX + unit, centerY + unit * 4,
+                UiTheme.TEXT);
+        graphics.fill(centerX, centerY - unit, centerX + unit * 4, centerY + unit,
+                UiTheme.ACCENT);
+        graphics.fill(centerX + unit * 2, centerY - unit * 3, centerX + unit * 4, centerY - unit,
+                UiTheme.ACCENT);
+        graphics.fill(centerX + unit * 2, centerY + unit, centerX + unit * 4, centerY + unit * 3,
+                UiTheme.ACCENT);
+    }
+}

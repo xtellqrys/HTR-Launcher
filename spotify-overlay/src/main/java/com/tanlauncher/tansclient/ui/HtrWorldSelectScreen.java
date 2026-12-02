@@ -24,10 +24,12 @@ import java.util.Map;
 public final class HtrWorldSelectScreen extends SelectWorldScreen {
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static SortMode sortMode = SortMode.LAST_PLAYED;
+    private final Screen parent;
     private Button sortButton;
 
     public HtrWorldSelectScreen(Screen parent) {
         super(parent);
+        this.parent = parent;
     }
 
     @Override
@@ -47,6 +49,11 @@ public final class HtrWorldSelectScreen extends SelectWorldScreen {
                 .bounds(controlsLeft + searchWidth + 8, 22, sortWidth, 20)
                 .build();
         addRenderableWidget(sortButton);
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().setScreen(parent);
     }
 
     @Override

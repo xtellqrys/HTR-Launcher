@@ -5,7 +5,16 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { useAppStore, useProfileStore, useVersionStore } from '../stores/appStore';
 import { trapTabFocus } from '../lib/focus';
 import {
+  getMinecraftVersion,
+  getProfileVersionId,
+  getSupportedHtrVersion,
+  getVersionedGameDirectory,
+  HTR_CLIENT_VERSIONS,
+} from '../lib/htrVersions';
+import { ensureHtrFabricProfile } from '../lib/htrClientSetup';
+import {
   getMinecraftDirectory,
+  installHtrClient,
   installLocalMods,
   installFabricLoader,
   installModFromUrl,
@@ -107,6 +116,7 @@ const POPULAR_MODS_CACHE_TTL = 5 * 60 * 1000;
 const modrinthGameVersionTagsCache = new Map<string, GameVersionTag[]>();
 const modInstallVersionsCache = new Map<string, { cachedAt: number; versions: ModInstallVersion[] }>();
 const MOD_INSTALL_CACHE_TTL = 3 * 60 * 1000;
+type HtrMinecraftVersion = (typeof HTR_CLIENT_VERSIONS)[number]['minecraftVersion'];
 
 const modLoaderOptions = ['fabric', 'forge', 'neoforge', 'quilt'] as const;
 type ModLoader = typeof modLoaderOptions[number];
@@ -292,15 +302,79 @@ interface TrackedMod {
   updateAvailable?: boolean;
 }
 
-function getMinecraftVersion(versionId: string): string {
-  const prefix = 'fabric-loader-';
-  if (!versionId.startsWith(prefix)) return versionId;
-  const parts = versionId.slice(prefix.length).split('-');
-  return parts.length > 1 ? parts.slice(1).join('-') : versionId;
-}
-
 function normalizeModFileName(fileName: string): string {
   return fileName.toLowerCase().replace(/\.temp(?=\.jar$)/, '');
+}
+
+function compareMinecraftVersions(left: string, right: string): number | undefined {
+  const parse = (version: string) => {
+    if (!/^\d+(?:\.\d+){0,3}$/.test(version)) return undefined;
+    return version.split('.').map(Number);
+  };
+  const leftParts = parse(left);
+  const rightParts = parse(right);
+  if (!leftParts || !rightParts) return undefined;
+  for (let index = 0; index < Math.max(leftParts.length, rightParts.length); index += 1) {
+    const difference = (leftParts[index] || 0) - (rightParts[index] || 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+function minecraftConstraintMatches(constraint: string, minecraftVersion: string): boolean | undefined {
+  if (constraint.trim() === '*') return true;
+  const clauses = constraint.trim().split(/[\s,]+/).filter(Boolean);
+  if (clauses.length === 0) return undefined;
+  for (const clause of clauses) {
+    const match = clause.match(/^(>=|<=|>|<|=|\^|~)?(\d+(?:\.\d+){0,3})$/);
+    if (!match) return undefined;
+    const operator = match[1] || '=';
+    const comparison = compareMinecraftVersions(minecraftVersion, match[2]);
+    if (comparison === undefined) return undefined;
+    const rangeParts = match[2].split('.').map(Number);
+    const major = rangeParts[0] || 0;
+    const minor = rangeParts[1] || 0;
+    const patch = rangeParts[2] || 0;
+    const belowCaretUpperBound = major > 0
+      ? compareMinecraftVersions(minecraftVersion, `${major + 1}.0.0`)! < 0
+      : minor > 0
+        ? compareMinecraftVersions(minecraftVersion, `0.${minor + 1}.0`)! < 0
+        : compareMinecraftVersions(minecraftVersion, `0.0.${patch + 1}`)! < 0;
+    const matches = operator === '>=' ? comparison >= 0
+      : operator === '<=' ? comparison <= 0
+        : operator === '>' ? comparison > 0
+          : operator === '<' ? comparison < 0
+            : operator === '^' ? comparison >= 0 && belowCaretUpperBound
+              : operator === '~'
+                ? comparison >= 0 && compareMinecraftVersions(minecraftVersion, `${major}.${minor + 1}.0`)! < 0
+                : comparison === 0;
+    if (!matches) return false;
+  }
+  return true;
+}
+
+function getMinecraftCompatibilityWarning(mod: InstalledMod, minecraftVersion: string): string | undefined {
+  if (!minecraftVersion) return undefined;
+  if (mod.minecraftBreaks) {
+    const breaksSelectedVersion = minecraftConstraintMatches(mod.minecraftBreaks, minecraftVersion);
+    if (breaksSelectedVersion === true) {
+      return `This mod declares that it breaks on Minecraft ${minecraftVersion}.`;
+    }
+  }
+  if (!mod.minecraftDependency) {
+    return 'This mod does not declare Minecraft version support; compatibility is unknown.';
+  }
+  const supportsSelectedVersion = minecraftConstraintMatches(mod.minecraftDependency, minecraftVersion);
+  if (supportsSelectedVersion === false) {
+    return `This mod requires Minecraft ${mod.minecraftDependency}; it may not support ${minecraftVersion}.`;
+  }
+  if (supportsSelectedVersion === undefined) {
+    return `Could not verify this mod's Minecraft version constraint (${mod.minecraftDependency}).`;
+  }
+  if (minecraftVersion.startsWith('26.') && mod.minecraftDependency !== '*' && !mod.minecraftDependency.includes(minecraftVersion)) {
+    return `This mod's metadata does not explicitly confirm support for Minecraft ${minecraftVersion}.`;
+  }
+  return undefined;
 }
 
 type ModResult =
@@ -340,11 +414,46 @@ interface ModInstallTarget {
   existing?: TrackedMod;
 }
 
+interface CuratedModReview {
+  minecraftVersion: string;
+  mods: Array<{
+    target: ModResult;
+    versionNumber: string;
+    licenseName: string;
+    licenseId: string;
+    purpose: string;
+  }>;
+  skipped: Array<{ projectId: string; reason: string }>;
+}
+
+interface ModNotice {
+  title: string;
+  message: string;
+  kind: 'success' | 'warning' | 'error';
+}
+
+interface ModInstallConfirmation {
+  title: string;
+  message: string;
+  details: string[];
+  confirmLabel: string;
+  onConfirm: () => void;
+}
+
 function ModsManager({ view }: { view: ModsView }) {
   const { settings, addLog, setActiveTab } = useAppStore();
-  const { selectedVersionId, setSelectedVersion } = useVersionStore();
+  const {
+    selectedVersionId: storedSelectedVersionId,
+    manifest,
+    setSelectedVersion,
+  } = useVersionStore();
   const { profiles, activeProfileId, updateProfile } = useProfileStore();
   const activeProfile = profiles.find((profile) => profile.id === activeProfileId);
+  const selectedVersionId = getProfileVersionId(
+    activeProfile?.versionId,
+    manifest?.latest.release,
+    storedSelectedVersionId,
+  );
   const mcVersion = selectedVersionId ? getMinecraftVersion(selectedVersionId) : '';
   const [gameDir, setGameDir] = useState('');
   const [installedMods, setInstalledMods] = useState<InstalledMod[]>([]);
@@ -363,6 +472,9 @@ function ModsManager({ view }: { view: ModsView }) {
   const [installing, setInstalling] = useState<string | null>(null);
   const [installTarget, setInstallTarget] = useState<ModInstallTarget | null>(null);
   const [curatedInstallQueue, setCuratedInstallQueue] = useState<ModResult[]>([]);
+  const [curatedModReview, setCuratedModReview] = useState<CuratedModReview | null>(null);
+  const [modNotice, setModNotice] = useState<ModNotice | null>(null);
+  const [installConfirmation, setInstallConfirmation] = useState<ModInstallConfirmation | null>(null);
   const [installGameVersionOptions, setInstallGameVersionOptions] = useState<string[]>([]);
   const [releaseGameVersionSet, setReleaseGameVersionSet] = useState<Set<string>>(new Set());
   const [installLoaders, setInstallLoaders] = useState<string[]>([]);
@@ -389,11 +501,16 @@ function ModsManager({ view }: { view: ModsView }) {
   const uninstallTriggerRef = useRef<HTMLButtonElement | null>(null);
   const uninstallCloseButtonRef = useRef<HTMLButtonElement>(null);
   const installCloseButtonRef = useRef<HTMLButtonElement>(null);
+  const modalFocusRef = useRef<HTMLElement>(null);
+  const installedModsRequestRef = useRef(0);
   const installDialogRef = useRef<HTMLElement>(null);
   const wasUninstallDialogOpenRef = useRef(false);
   const lastSearchKeyRef = useRef('');
   const enabledModCount = installedMods.filter((mod) => mod.enabled).length;
   const selectedIsFabric = selectedVersionId?.startsWith('fabric-loader-') || false;
+  const fabricInstallLabel = mcVersion === '26.2'
+    ? selectedIsFabric ? 'Fabric Loader Installed · 26.2' : 'Download Fabric Loader for 26.2'
+    : selectedIsFabric ? 'Fabric Installed' : 'Install Fabric';
   const activeLoader = getProfileLoader(selectedVersionId || '');
   const selectedLoader = activeLoader === 'vanilla' ? 'fabric' : activeLoader;
 
@@ -412,6 +529,12 @@ function ModsManager({ view }: { view: ModsView }) {
   }, [installTarget]);
 
   useEffect(() => {
+    if (curatedModReview || modNotice || installConfirmation) {
+      requestAnimationFrame(() => modalFocusRef.current?.focus());
+    }
+  }, [curatedModReview, installConfirmation, modNotice]);
+
+  useEffect(() => {
     if (pendingUninstall) {
       wasUninstallDialogOpenRef.current = true;
       requestAnimationFrame(() => uninstallCloseButtonRef.current?.focus());
@@ -421,20 +544,32 @@ function ModsManager({ view }: { view: ModsView }) {
     }
   }, [pendingUninstall]);
 
-  const refreshInstalled = useCallback(async (directory: string) => {
+  const refreshInstalled = useCallback(async (directory: string, requestId?: number) => {
+    const activeRequestId = requestId ?? ++installedModsRequestRef.current;
     setIsLoadingInstalledMods(true);
     setInstalledModsError(null);
     try {
-      setInstalledMods(await listInstalledMods(directory));
+      const mods = await listInstalledMods(directory);
+      if (activeRequestId !== installedModsRequestRef.current) return;
+      setInstalledMods(mods);
     } catch (error) {
+      if (activeRequestId !== installedModsRequestRef.current) return;
       const message = error instanceof Error ? error.message : String(error);
       setInstalledModsError(message);
       addLog({ level: 'error', message: 'Failed to list installed mods', context: { error: message } });
       showMessage({ title: 'Installed Mods', message: error instanceof Error ? error.message : String(error), kind: 'error' });
     } finally {
-      setIsLoadingInstalledMods(false);
+      if (activeRequestId === installedModsRequestRef.current) {
+        setIsLoadingInstalledMods(false);
+      }
     }
   }, [addLog]);
+
+  useEffect(() => {
+    if (selectedVersionId && storedSelectedVersionId !== selectedVersionId) {
+      setSelectedVersion(selectedVersionId);
+    }
+  }, [selectedVersionId, setSelectedVersion, storedSelectedVersionId]);
 
   const retryLoadInstalledMods = async () => {
     if (gameDir) {
@@ -442,13 +577,17 @@ function ModsManager({ view }: { view: ModsView }) {
       return;
     }
 
+    const requestId = ++installedModsRequestRef.current;
     setIsLoadingInstalledMods(true);
     setInstalledModsError(null);
     try {
-      const directory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      const directory = getVersionedGameDirectory(baseDirectory, mcVersion);
+      if (requestId !== installedModsRequestRef.current) return;
       setGameDir(directory);
-      await refreshInstalled(directory);
+      await refreshInstalled(directory, requestId);
     } catch (error) {
+      if (requestId !== installedModsRequestRef.current) return;
       const message = error instanceof Error ? error.message : String(error);
       setInstalledModsError(message);
       setIsLoadingInstalledMods(false);
@@ -610,15 +749,21 @@ function ModsManager({ view }: { view: ModsView }) {
   }, [addLog, installDroppedMods, isPositionOverDropZone]);
 
   useEffect(() => {
+    const requestId = ++installedModsRequestRef.current;
+    setGameDir('');
+    setInstalledMods([]);
+    setIsLoadingInstalledMods(true);
+    setInstalledModsError(null);
     let cancelled = false;
     const resolveDirectory = async () => {
       try {
-        const directory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
-        if (cancelled) return;
+        const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+        const directory = getVersionedGameDirectory(baseDirectory, mcVersion);
+        if (cancelled || requestId !== installedModsRequestRef.current) return;
         setGameDir(directory);
-        await refreshInstalled(directory);
+        await refreshInstalled(directory, requestId);
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && requestId === installedModsRequestRef.current) {
           const message = error instanceof Error ? error.message : String(error);
           setInstalledModsError(message);
           setIsLoadingInstalledMods(false);
@@ -628,8 +773,13 @@ function ModsManager({ view }: { view: ModsView }) {
       }
     };
     void resolveDirectory();
-    return () => { cancelled = true; };
-  }, [activeProfile?.gameDir, settings.game.gameDirectory, addLog, refreshInstalled]);
+    return () => {
+      cancelled = true;
+      if (requestId === installedModsRequestRef.current) {
+        installedModsRequestRef.current += 1;
+      }
+    };
+  }, [activeProfile?.gameDir, settings.game.gameDirectory, mcVersion, addLog, refreshInstalled]);
 
   // [ADDED] Compare tracked Modrinth installs with the newest file compatible with the selected instance.
   useEffect(() => {
@@ -978,31 +1128,12 @@ function ModsManager({ view }: { view: ModsView }) {
     return () => { cancelled = true; };
   }, [activeLoader, installLoaders, installRetryCount, installTarget, selectedInstallGameVersion]);
 
-  const installSelectedModVersion = async () => {
-    const target = installTarget;
-    const selectedVersion = (installVersionsByLoader[selectedInstallLoader] || [])
-      .find((version) => version.id === selectedInstallVersionId);
-    if (!target || !selectedVersion || !selectedInstallGameVersion || !selectedInstallLoader) return;
+  const completeSelectedModVersionInstall = async (
+    target: ModInstallTarget,
+    selectedVersion: ModInstallVersion,
+  ) => {
     const result = target.result;
     const resultId = result.provider === 'modrinth' ? result.project.project_id : String(result.project.id);
-    const mismatch = selectedInstallGameVersion !== mcVersion || selectedInstallLoader !== activeLoader;
-    if (mismatch && !window.confirm(
-      `This file targets Minecraft ${selectedInstallGameVersion} with ${selectedInstallLoader}, but the active profile uses Minecraft ${mcVersion} with ${activeLoader}. Install it into the active profile anyway?`,
-    )) return;
-
-    const licenseName = installProjectMetadata?.license?.name || 'License details are not provided by the project API.';
-    const licenseId = installProjectMetadata?.license?.id;
-    const licensePrompt = [
-      `${target.existing ? 'Replace' : 'Install'} ${result.provider === 'modrinth' ? result.project.title : result.project.name} ${selectedVersion.versionNumber}?`,
-      '',
-      `License: ${licenseName}${licenseId ? ` (${licenseId})` : ''}`,
-      ...(target.existing
-        ? [`Currently installed: ${target.existing.installedVersion}. This will replace that tracked copy.`]
-        : []),
-      'Review the project license terms before continuing.',
-    ].join('\n');
-    if (!window.confirm(licensePrompt)) return;
-
     setIsInstallingSelectedVersion(true);
     setInstalling(resultId);
     try {
@@ -1134,21 +1265,101 @@ function ModsManager({ view }: { view: ModsView }) {
     }
   };
 
+  const installSelectedModVersion = async () => {
+    const target = installTarget;
+    const selectedVersion = (installVersionsByLoader[selectedInstallLoader] || [])
+      .find((version) => version.id === selectedInstallVersionId);
+    if (!target || !selectedVersion || !selectedInstallGameVersion || !selectedInstallLoader) return;
+
+    const result = target.result;
+    const name = result.provider === 'modrinth' ? result.project.title : result.project.name;
+    const licenseName = installProjectMetadata?.license?.name || 'License details are not provided by the project API.';
+    const licenseId = installProjectMetadata?.license?.id;
+    const details = [
+      ...(selectedInstallGameVersion !== mcVersion || selectedInstallLoader !== activeLoader
+        ? [`This file targets Minecraft ${selectedInstallGameVersion} with ${selectedInstallLoader}; the active profile uses Minecraft ${mcVersion} with ${activeLoader}.`]
+        : []),
+      `License: ${licenseName}${licenseId ? ` (${licenseId})` : ''}`,
+      ...(target.existing
+        ? [`Currently installed: ${target.existing.installedVersion}. This will replace that tracked copy.`]
+        : []),
+      'Review the project license terms before continuing.',
+    ];
+
+    setInstallConfirmation({
+      title: 'Review mod installation',
+      message: `${target.existing ? 'Replace' : 'Install'} ${name} ${selectedVersion.versionNumber}?`,
+      details,
+      confirmLabel: target.existing ? 'Replace mod' : 'Install mod',
+      onConfirm: () => {
+        setInstallConfirmation(null);
+        void completeSelectedModVersionInstall(target, selectedVersion);
+      },
+    });
+  };
+
   const installFabric = async () => {
     if (installing !== null || togglingMod !== null || uninstallingMod !== null) return;
     if (!selectedVersionId) {
-      showMessage({ title: 'Version Required', message: 'Select a Minecraft version before installing Fabric.', kind: 'warning' });
+      setModNotice({ title: 'Version Required', message: 'Select a Minecraft version before installing Fabric.', kind: 'warning' });
       return;
     }
     setInstalling('fabric');
     try {
       const fabricVersionId = await ensureFabricProfile();
-      showMessage({ title: 'Fabric Installed', message: `Fabric is installed for Minecraft ${mcVersion} and is now selected on the Play page.`, kind: 'info' });
+      setModNotice({
+        title: 'Fabric Loader Installed',
+        message: `Fabric Loader is installed for Minecraft ${mcVersion} and is now selected on the Play page.`,
+        kind: 'success',
+      });
       addLog({ level: 'info', message: 'Fabric installed', context: { fabricVersionId, mcVersion } });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       addLog({ level: 'error', message: 'Fabric installation failed', context: { error: message } });
-      showMessage({ title: 'Fabric Installation Failed', message, kind: 'error' });
+      setModNotice({ title: 'Fabric Installation Failed', message, kind: 'error' });
+    } finally {
+      setInstalling(null);
+    }
+  };
+
+  const installHtrClientBuilds = async (targetVersions: HtrMinecraftVersion[], label: string) => {
+    if (installing !== null || togglingMod !== null || uninstallingMod !== null) return;
+    setInstalling(`htr-client-${label}`);
+    const installedVersions: HtrMinecraftVersion[] = [];
+    let activeVersion = targetVersions[0];
+    try {
+      const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
+      for (const minecraftVersion of targetVersions) {
+        activeVersion = minecraftVersion;
+        const fabricProfile = await ensureHtrFabricProfile(baseDirectory, minecraftVersion);
+        if (getSupportedHtrVersion(fabricProfile.versionId)?.minecraftVersion !== minecraftVersion) {
+          throw new Error(`Fabric profile ${fabricProfile.versionId} is not valid for Minecraft ${minecraftVersion}.`);
+        }
+        await installHtrClient(fabricProfile.gameDirectory, fabricProfile.versionId);
+        installedVersions.push(minecraftVersion);
+        addLog({
+          level: 'info',
+          message: `Installed HTR Client for Minecraft ${minecraftVersion}`,
+          context: { gameDir: fabricProfile.gameDirectory, versionId: fabricProfile.versionId },
+        });
+      }
+
+      setModNotice({
+        title: 'HTR Client Installed',
+        message: `The HTR Client jar is installed in the separate ${installedVersions.join(' and ')} instance${installedVersions.length === 1 ? '' : 's'}.`,
+        kind: 'success',
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      const message = installedVersions.length > 0
+        ? `Installed for Minecraft ${installedVersions.join(', ')}, but setup failed for Minecraft ${activeVersion}: ${reason}`
+        : reason;
+      addLog({
+        level: 'error',
+        message: `Could not install HTR Client for Minecraft ${activeVersion}`,
+        context: { versions: targetVersions, error: reason },
+      });
+      setModNotice({ title: 'HTR Client Installation Failed', message, kind: 'error' });
     } finally {
       setInstalling(null);
     }
@@ -1157,7 +1368,7 @@ function ModsManager({ view }: { view: ModsView }) {
   const installPerformancePack = async () => {
     if (installing !== null || togglingMod !== null || uninstallingMod !== null) return;
     if (!selectedVersionId || !gameDir) {
-      showMessage({
+      setModNotice({
         title: 'Performance Mods',
         message: 'Select a Minecraft version and wait for the game directory to load first.',
         kind: 'warning',
@@ -1194,38 +1405,32 @@ function ModsManager({ view }: { view: ModsView }) {
         throw new Error(`No licensed performance mods are available for Minecraft ${mcVersion}.`);
       }
 
-      const installList = compatible.map(({ project, version, candidate }) =>
-        `• ${project.title} — ${version.version_number} — ${project.license?.name} (${project.license?.id}) — ${candidate.purpose}`,
-      );
-      const skippedList = skipped.map(({ candidate, reason }) =>
-        `• ${candidate.projectId}: ${reason || 'Not available'}`,
-      );
-      const confirmation = [
-        `HTR will download ${compatible.length} compatible mod(s) from Modrinth for Minecraft ${mcVersion}.`,
-        '',
-        ...installList,
-        '',
-        'Review each mod’s license before proceeding. Custom licenses may have additional restrictions.',
-        ...(skippedList.length ? ['', 'Skipped:', ...skippedList] : []),
-        '',
-        'Continue?',
-      ].join('\n');
-      if (!window.confirm(confirmation)) return;
-
-      const targets: ModResult[] = compatible.map(({ project, candidate }) => ({
-        provider: 'modrinth',
-        project: {
-          project_id: candidate.projectId,
-          slug: candidate.projectId,
-          title: project.title,
-          description: project.description || '',
-          icon_url: project.icon_url,
-          downloads: project.downloads || 0,
-          author: project.author,
+      const reviewedMods = compatible.map(({ project, version, candidate }) => ({
+        target: {
+          provider: 'modrinth' as const,
+          project: {
+            project_id: candidate.projectId,
+            slug: candidate.projectId,
+            title: project.title,
+            description: project.description || '',
+            icon_url: project.icon_url,
+            downloads: project.downloads || 0,
+            author: project.author,
+          },
         },
+        versionNumber: version.version_number,
+        licenseName: project.license?.name || 'License details are not provided by the project API.',
+        licenseId: project.license?.id || 'Unknown license ID',
+        purpose: candidate.purpose,
       }));
-      setCuratedInstallQueue(targets.slice(1));
-      if (targets[0]) openInstallDialog(targets[0]);
+      setCuratedModReview({
+        minecraftVersion: mcVersion,
+        mods: reviewedMods,
+        skipped: skipped.map(({ candidate, reason }) => ({
+          projectId: candidate.projectId,
+          reason: reason || 'Not available',
+        })),
+      });
       if (skipped.length) {
         addLog({
           level: 'info',
@@ -1240,7 +1445,7 @@ function ModsManager({ view }: { view: ModsView }) {
         message: 'Performance mod pack installation failed',
         context: { minecraftVersion: mcVersion, error: message },
       });
-      showMessage({
+      setModNotice({
         title: 'Performance Pack Failed',
         message,
         kind: 'error',
@@ -1248,6 +1453,14 @@ function ModsManager({ view }: { view: ModsView }) {
     } finally {
       setInstalling(null);
     }
+  };
+
+  const confirmCuratedModReview = () => {
+    if (!curatedModReview) return;
+    const [firstTarget, ...remainingTargets] = curatedModReview.mods.map((mod) => mod.target);
+    setCuratedInstallQueue(remainingTargets);
+    setCuratedModReview(null);
+    if (firstTarget) openInstallDialog(firstTarget);
   };
 
   const filteredInstalledMods = installedMods.filter((installed) => {
@@ -1314,8 +1527,10 @@ function ModsManager({ view }: { view: ModsView }) {
             {enabledModCount} enabled mod JAR(s) are in this folder, but {selectedVersionId} is vanilla. They will not load until you use a Fabric profile.
           </p>
           <button onClick={() => void installFabric()} disabled={installing !== null} className="btn-secondary shrink-0">
-            {installing === 'fabric' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-            Install Fabric
+            {installing === 'fabric'
+              ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              : mcVersion === '26.2' ? <Download className="mr-2 h-4 w-4" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+            {fabricInstallLabel}
           </button>
         </div>
       )}
@@ -1344,12 +1559,58 @@ function ModsManager({ view }: { view: ModsView }) {
           <h2 className="text-title font-semibold">Find mods</h2>
           <p className="mt-1 text-caption text-text-muted">Search projects compatible with the selected Minecraft version.</p>
         </div>
+        <section className="card space-y-4 p-4" aria-labelledby="htr-client-installer-heading">
+          <div>
+            <h3 id="htr-client-installer-heading" className="font-medium">HTR Client for Fabric</h3>
+            <p className="mt-1 text-caption text-text-muted">
+              Each version gets its own game directory and compatible Fabric profile, so its mods stay separate.
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {HTR_CLIENT_VERSIONS.map(({ minecraftVersion, javaVersion }) => {
+              const installKey = `htr-client-${minecraftVersion}`;
+              return (
+                <button
+                  key={minecraftVersion}
+                  type="button"
+                  onClick={() => void installHtrClientBuilds([minecraftVersion], minecraftVersion)}
+                  disabled={installing !== null || togglingMod !== null || uninstallingMod !== null}
+                  aria-busy={installing === installKey}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-left transition-colors hover:bg-primary/10 disabled:opacity-60"
+                >
+                  <span className="min-w-0">
+                    <span className="block font-medium">Minecraft {minecraftVersion}</span>
+                    <span className="mt-1 block text-caption text-text-muted">Fabric · Java {javaVersion}</span>
+                  </span>
+                  {installing === installKey
+                    ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
+                    : <Download className="h-5 w-5 shrink-0 text-primary" />}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => void installHtrClientBuilds(
+              HTR_CLIENT_VERSIONS.map(({ minecraftVersion }) => minecraftVersion),
+              'both',
+            )}
+            disabled={installing !== null || togglingMod !== null || uninstallingMod !== null}
+            aria-busy={installing === 'htr-client-both'}
+            className="btn-primary"
+          >
+            {installing === 'htr-client-both'
+              ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              : <Download className="mr-2 h-4 w-4" />}
+            Install both HTR Client jars
+          </button>
+        </section>
         <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
           <div className="min-w-0">
             <h3 className="font-medium">Curated performance mods</h3>
             <p className="mt-1 text-caption text-text-muted">
               Checks current Fabric compatibility and license metadata on Modrinth before each install.
-              Review license terms in the confirmation prompt.
+              Review the compatible projects and licenses before continuing.
             </p>
           </div>
           <button
@@ -1389,9 +1650,17 @@ function ModsManager({ view }: { view: ModsView }) {
           >
             CurseForge
           </button>
-          <button onClick={() => void installFabric()} disabled={!gameDir || !selectedVersionId || installing !== null || togglingMod !== null || uninstallingMod !== null} className="btn-secondary ml-auto">
-            {installing === 'fabric' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-            Install Fabric
+          <button
+            type="button"
+            onClick={() => void installFabric()}
+            disabled={!gameDir || !selectedVersionId || selectedIsFabric || installing !== null || togglingMod !== null || uninstallingMod !== null}
+            className="btn-secondary ml-auto"
+            aria-label={mcVersion === '26.2' ? 'Download Fabric Loader for Minecraft 26.2' : fabricInstallLabel}
+          >
+            {installing === 'fabric'
+              ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              : mcVersion === '26.2' ? <Download className="mr-2 h-4 w-4" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+            {fabricInstallLabel}
           </button>
         </div>
         {provider === 'curseforge' && (
@@ -1628,6 +1897,11 @@ function ModsManager({ view }: { view: ModsView }) {
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold" title={displayName}>{displayName}</div>
                 <p className="mt-1 line-clamp-2 text-caption text-text-muted" title={description}>{description}</p>
+                {getMinecraftCompatibilityWarning(installed, mcVersion) && (
+                  <p className="mt-2 text-caption text-warning" role="status">
+                    {getMinecraftCompatibilityWarning(installed, mcVersion)}
+                  </p>
+                )}
                 <div className="mt-1 text-caption text-text-subtle">
                     Installed: {tracked?.installedVersion || 'Version unknown'}
                     {tracked?.provider === 'modrinth' && (
@@ -2047,6 +2321,181 @@ function ModsManager({ view }: { view: ModsView }) {
           <button type="button" className="btn-icon -mr-2 -mt-2" aria-label="Dismiss notification" onClick={() => setUninstallToast(null)}>
             <X className="h-4 w-4" />
           </button>
+        </div>
+      )}
+
+      {curatedModReview && (
+        <div
+          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-overlay p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCuratedModReview(null);
+          }}
+        >
+          <section
+            ref={modalFocusRef}
+            tabIndex={-1}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="performance-review-title"
+            aria-describedby="performance-review-description"
+            className="card-elevated flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden animate-in"
+            onKeyDown={(event) => {
+              trapTabFocus(event);
+              if (event.key === 'Escape') setCuratedModReview(null);
+            }}
+          >
+            <header className="flex items-start gap-4 border-b border-border p-5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 id="performance-review-title" className="text-title font-semibold">Review performance mods</h2>
+                <p id="performance-review-description" className="mt-1 text-caption text-text-muted">
+                  {curatedModReview.mods.length} compatible Modrinth mod(s) for Minecraft {curatedModReview.minecraftVersion} are ready for review.
+                </p>
+              </div>
+              <button type="button" className="btn-icon" aria-label="Close review" onClick={() => setCuratedModReview(null)}>
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+              <ul className="space-y-2">
+                {curatedModReview.mods.map((mod) => (
+                  <li key={mod.target.provider === 'modrinth' ? mod.target.project.project_id : mod.target.project.id} className="rounded-lg border border-border bg-surface p-3">
+                    <h3 className="font-medium">
+                      {mod.target.provider === 'modrinth' ? mod.target.project.title : mod.target.project.name}
+                    </h3>
+                    <p className="mt-1 text-caption text-text-muted">
+                      {mod.versionNumber} · {mod.licenseName} ({mod.licenseId})
+                    </p>
+                    <p className="mt-1 text-caption text-text-subtle">{mod.purpose}</p>
+                  </li>
+                ))}
+              </ul>
+              <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-caption text-warning">
+                Review each project’s license terms before installing. Custom licenses may have additional restrictions.
+              </p>
+              <p className="text-caption text-text-muted">
+                Continuing opens the normal file-selection dialog for each mod; downloads start only after you confirm that mod’s installation.
+              </p>
+              {curatedModReview.skipped.length > 0 && (
+                <div className="rounded-lg border border-border bg-surface p-3">
+                  <h3 className="font-medium">Skipped projects</h3>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-caption text-text-muted">
+                    {curatedModReview.skipped.map((mod) => (
+                      <li key={mod.projectId} className="break-words">{mod.projectId}: {mod.reason}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+            <footer className="flex justify-end gap-2 border-t border-border p-4">
+              <button type="button" className="btn-secondary" onClick={() => setCuratedModReview(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn-primary" onClick={confirmCuratedModReview}>
+                <Download className="mr-2 h-4 w-4" />
+                Continue to install
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {installConfirmation && (
+        <div
+          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-overlay p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setInstallConfirmation(null);
+          }}
+        >
+          <section
+            ref={modalFocusRef}
+            tabIndex={-1}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="mod-install-confirmation-title"
+            aria-describedby="mod-install-confirmation-description"
+            className="card-elevated w-full max-w-lg overflow-hidden animate-in"
+            onKeyDown={(event) => {
+              trapTabFocus(event);
+              if (event.key === 'Escape') setInstallConfirmation(null);
+            }}
+          >
+            <header className="flex items-start gap-4 border-b border-border p-5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 id="mod-install-confirmation-title" className="text-title font-semibold">{installConfirmation.title}</h2>
+                <p id="mod-install-confirmation-description" className="mt-1 break-words text-small">{installConfirmation.message}</p>
+              </div>
+              <button type="button" className="btn-icon" aria-label="Cancel mod installation" onClick={() => setInstallConfirmation(null)}>
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <ul className="list-disc space-y-2 p-5 pl-10 text-caption text-text-muted">
+              {installConfirmation.details.map((detail, index) => <li key={index}>{detail}</li>)}
+            </ul>
+            <footer className="flex justify-end gap-2 border-t border-border p-4">
+              <button type="button" className="btn-secondary" onClick={() => setInstallConfirmation(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={installConfirmation.onConfirm}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                {installConfirmation.confirmLabel}
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {modNotice && (
+        <div
+          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-overlay p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setModNotice(null);
+          }}
+        >
+          <section
+            ref={modalFocusRef}
+            tabIndex={-1}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="mod-notice-title"
+            aria-describedby="mod-notice-message"
+            className="card-elevated w-full max-w-md overflow-hidden animate-in"
+            onKeyDown={(event) => {
+              trapTabFocus(event);
+              if (event.key === 'Escape') setModNotice(null);
+            }}
+          >
+            <header className="flex items-start gap-4 p-5">
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                modNotice.kind === 'success'
+                  ? 'bg-primary/10 text-primary'
+                  : modNotice.kind === 'error' ? 'bg-danger/10 text-danger' : 'bg-warning/10 text-warning'
+              }`}>
+                {modNotice.kind === 'success'
+                  ? <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                  : <AlertCircle className="h-5 w-5" aria-hidden="true" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 id="mod-notice-title" className="text-title font-semibold">{modNotice.title}</h2>
+                <p id="mod-notice-message" className="mt-1 break-words text-small text-text-muted">{modNotice.message}</p>
+              </div>
+              <button type="button" className="btn-icon" aria-label="Close message" onClick={() => setModNotice(null)}>
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <footer className="flex justify-end border-t border-border p-4">
+              <button type="button" className="btn-primary" onClick={() => setModNotice(null)}>Close</button>
+            </footer>
+          </section>
         </div>
       )}
     </div>

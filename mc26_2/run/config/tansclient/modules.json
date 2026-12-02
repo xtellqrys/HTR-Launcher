@@ -1,0 +1,686 @@
+{
+  "schemaVersion": 1,
+  "modules": {
+    "fps": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "label": "FPS",
+        "color": "#FFF0F0F2",
+        "background": true,
+        "show-min-average": false
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "clock": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "source": "LOCAL",
+        "twenty-four-hour": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "memory": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "show-maximum": true,
+        "text-color": "#FFF0F0F2"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "armor-status": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "show-durability": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "cps": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "show-right-click": true,
+        "separator": "SLASH",
+        "color": "#FFF0F0F2",
+        "background": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "key-strokes": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "key-size": 20.0,
+        "pressed-color": "#FF79A9E8",
+        "unpressed-color": "#BB1A1D24",
+        "fade-time": 150.0,
+        "show-cps": false,
+        "show-shift": false,
+        "show-ctrl": false
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "coordinates": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "decimals": 0.0,
+        "color": "#FFF0F0F2",
+        "orientation": "HORIZONTAL",
+        "show-facing": true,
+        "show-biome": false,
+        "background": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "day-counter": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "prefix": "Day",
+        "color": "#FFF0F0F2",
+        "background": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "direction-hud": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "potion-effects": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "blink-expiring": true,
+        "show-hidden": false,
+        "orientation": "VERTICAL"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "potion-counter": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "tracked-types": [],
+        "show-item-type": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "item-counter": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "items": [
+          "minecraft:arrow",
+          "minecraft:golden_apple",
+          "minecraft:ender_pearl",
+          "minecraft:totem_of_undying"
+        ],
+        "color": "#FFF0F0F2"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "ping": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "good-threshold": 80.0,
+        "warning-threshold": 160.0,
+        "good-color": "#FF72C99B",
+        "warning-color": "#FFE3B341",
+        "bad-color": "#FFEA6A6A",
+        "background": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "media-player": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "layout": "COMPACT",
+        "title-color": "#FFF0F0F2",
+        "artist-color": "#FFB7BAC6",
+        "progress-color": "#FF9B80FF"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "server-address": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "hide": false,
+        "singleplayer-label": "World"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "reach-display": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "decimals": 2.0,
+        "color": "#FFF0F0F2",
+        "background": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "combo-counter": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "timeout": 2.0,
+        "text-color": "#FFF0F0F2"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "cooldowns": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "show-pearl": true,
+        "show-chorus": true,
+        "show-shield": true,
+        "show-totem": true,
+        "color": "#FF79A9E8"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "scoreboard": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_RIGHT",
+        "hide-numbers": false,
+        "background": true,
+        "scale": 1.0,
+        "text-shadow": true,
+        "text-color": "#FFF0F0F2"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "titles": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "scale": 1.0,
+        "x-offset": 0.0,
+        "y-offset": 0.0,
+        "duration-multiplier": 1.0,
+        "hide": false,
+        "color": "#FFF0F0F2"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "attack-indicator": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "style": "BAR",
+        "color": "#FF79A9E8"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "view-angles": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "decimals": 1.0,
+        "color": "#FFF0F0F2"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "saturation": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 1.0,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "decimals": 1.0,
+        "color": "#FFF0F0F2"
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0
+      }
+    },
+    "crosshair": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "shape": "CROSS",
+        "size": 5.0,
+        "thickness": 2.0,
+        "gap": 3.0,
+        "outline": true,
+        "color": "#FFF0F0F2",
+        "dynamic-spread": false,
+        "hide-third-person": true
+      }
+    },
+    "hit-color": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "color": "#FFFF5757",
+        "opacity": 0.65
+      }
+    },
+    "particle-changer": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "global-multiplier": 1.0,
+        "hidden-types": [],
+        "type-multipliers": []
+      }
+    },
+    "time-changer": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "time-of-day": 6000.0
+      }
+    },
+    "toggle-sneak-sprint": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "toggle-sneak": true,
+        "toggle-sprint": true,
+        "show-status": true
+      }
+    },
+    "zoom": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "multiplier": 4.0,
+        "transition-ms": 160.0
+      }
+    },
+    "waypoints": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "auto-waypoint-on-death": false,
+        "maximum-render-distance": 512.0,
+        "render-beam": true,
+        "render-label": true
+      }
+    },
+    "tab-editor": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hide-ping-bars": false,
+        "sort-mode": "VANILLA",
+        "color-names": false,
+        "name-color": "#FFE7E9ED",
+        "maximum-columns": 3.0,
+        "show-header": true,
+        "show-footer": true
+      }
+    },
+    "chat": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "background-opacity": 0.5,
+        "font-scale": 1.0,
+        "width": 0.8,
+        "height": 0.443,
+        "history-length": 100.0,
+        "timestamps": false,
+        "compact-duplicates": false,
+        "text-shadow": true,
+        "unlimited-scroll": false
+      }
+    },
+    "nick-hider": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "replacement-name": "You"
+      }
+    },
+    "custom-skies": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "sky-color": "#FF76A5DC",
+        "cloud-color": "#FFFFFFFF",
+        "show-sun": true,
+        "show-moon": true,
+        "show-stars": true,
+        "celestial-size": 1.0,
+        "definition-resource": ""
+      }
+    },
+    "nametags": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "color": "#FFE7E9ED",
+        "show-own-name": true
+      }
+    },
+    "fullbright": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "brightness": 1.0
+      }
+    },
+    "low-fire": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "lowering": 0.25
+      }
+    },
+    "screenshot-helper": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "show-confirmation": true
+      }
+    },
+    "performance-preset": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "particles": "DECREASED"
+      }
+    },
+    "freelook": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {}
+    },
+    "hit-animation": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "flash-intensity": 0.65,
+        "disable-red-flash": false
+      }
+    },
+    "cursor-scroll": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "cursor-style": "ARROW",
+        "scroll-multiplier": 1.0
+      }
+    }
+  },
+  "preferences": {
+    "hudEditMode": false,
+    "moduleSortByCategory": false,
+    "serverCompatibleMode": true,
+    "vanillaUiEnabled": true,
+    "vanillaUiBlurEnabled": false,
+    "vanillaUiTextShadow": false,
+    "htrLoadingScreen": true,
+    "useLauncherTheme": true,
+    "animatedBackground": true,
+    "vanillaUiOpacity": 0.32,
+    "vanillaUiTextScale": 1.0,
+    "globalHudScale": 1.0,
+    "menuScale": 1.0,
+    "menuOpacity": 0.65,
+    "themeColor": "#FF79A9E8"
+  }
+}

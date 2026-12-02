@@ -142,23 +142,30 @@ public final class IconTexture {
 
     public static void drawStar(GuiGraphics graphics, int centerX, int centerY, boolean filled) {
         int index = filled ? FILLED_STAR_INDEX : OUTLINE_STAR_INDEX;
-        int x = centerX - 12;
-        int y = centerY - 12;
-        int u = (index % COLUMNS) * 24;
-        int v = (index / COLUMNS) * 24;
+        int iconSize = 48;
+        int drawSize = 16;
+        int x = centerX - drawSize / 2;
+        int y = centerY - drawSize / 2;
+        int u = (index % COLUMNS) * iconSize;
+        int v = (index / COLUMNS) * iconSize;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        float scale = drawSize / (float) iconSize;
+        graphics.pose().scale(scale, scale);
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
-                ICONS_24,
-                x,
-                y,
+                ICONS_48,
+                0,
+                0,
                 u,
                 v,
-                24,
-                24,
-                COLUMNS * 24,
-                ROWS * 24,
+                iconSize,
+                iconSize,
+                COLUMNS * iconSize,
+                ROWS * iconSize,
                 filled ? UiTheme.ACCENT : UiTheme.TEXT
         );
+        graphics.pose().popMatrix();
     }
 
     private static void drawTheme(GuiGraphics graphics, int centerX, int centerY, int size) {

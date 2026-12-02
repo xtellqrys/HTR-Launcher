@@ -1,16 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useProfileStore } from '../stores/appStore';
 import { useVersionStore } from '../stores/appStore';
 import { Plus, Trash2, Edit, Copy, Box as Cube, Save, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, ShieldCheck, Wrench } from 'lucide-react';
+import { listen } from '@tauri-apps/api/event';
+import { isTauri } from '@tauri-apps/api/core';
 import { useAccountStore } from '../stores/appStore';
 import { useAppStore } from '../stores/appStore';
 import { AccountsScreen } from './AccountsScreen';
-import type { GameProfile } from '../types';
+import type { GameProfile, IntegrityProgress, IntegrityReport } from '../types';
 import { trapTabFocus } from '../lib/focus';
 import { AnchoredSelect } from '../components/AnchoredSelect';
+import { getMinecraftDirectory, repairMinecraftFiles, verifyMinecraftFiles } from '../tauri-commands';
+import { getMinecraftVersion, getVersionedGameDirectory } from '../lib/htrVersions';
+
+type IntegrityCheckState = {
+  versionId: string;
+  gameDir: string;
+  status: 'scanning' | 'repairing' | 'complete' | 'error';
+  progress: number;
+  report?: IntegrityReport;
+  error?: string;
+};
 
 export function ProfilesScreen() {
-  const { activeTab, setActiveTab } = useAppStore();
+  const { activeTab, setActiveTab, addLog, settings } = useAppStore();
   const { profiles, activeProfileId, createProfile, updateProfile, deleteProfile, setActiveProfile } = useProfileStore();
   const { versions, manifest } = useVersionStore();
   const { accounts } = useAccountStore();
@@ -19,6 +34,7 @@ export function ProfilesScreen() {
 
   const [editingProfile, setEditingProfile] = useState<GameProfile | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [integrityChecks, setIntegrityChecks] = useState<Record<string, IntegrityCheckState>>({});
   const createProfileButtonRef = useRef<HTMLButtonElement>(null);
   const profileNameInputRef = useRef<HTMLInputElement>(null);
   const wasProfileDialogOpenRef = useRef(false);
@@ -107,6 +123,106 @@ export function ProfilesScreen() {
       maxMemory: 4096,
       resourcePacks: [],
     });
+  };
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listen<IntegrityProgress>('htr-integrity-progress', ({ payload }) => {
+      if (!active) return;
+      setIntegrityChecks((current) => {
+        const next = { ...current };
+        Object.entries(next).forEach(([profileId, check]) => {
+          if (check.versionId === payload.versionId && check.status === 'scanning') {
+            next[profileId] = {
+              ...check,
+              progress: payload.totalFiles > 0
+                ? Math.min(100, Math.round(payload.completedFiles / payload.totalFiles * 100))
+                : 100,
+            };
+          }
+        });
+        return next;
+      });
+    }).then((stopListening) => {
+      if (active) unlisten = stopListening;
+      else stopListening();
+    }).catch((error: unknown) => {
+      addLog({
+        level: 'warn',
+        message: 'Could not receive file verification progress',
+        context: { error: error instanceof Error ? error.message : String(error) },
+      });
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [addLog]);
+
+  const resolveProfileGameDir = async (profile: GameProfile) => {
+    const baseDirectory = profile.gameDir.trim()
+      || settings.game.gameDirectory
+      || await getMinecraftDirectory();
+    const versionId = profile.versionId === 'latest-release'
+      ? manifest?.latest.release || profile.versionId
+      : profile.versionId;
+    return getVersionedGameDirectory(baseDirectory, getMinecraftVersion(versionId));
+  };
+
+  const handleVerifyFiles = async (profile: GameProfile) => {
+    if (!isTauri()) return;
+    setIntegrityChecks((current) => ({
+      ...current,
+      [profile.id]: {
+        versionId: profile.versionId,
+        gameDir: profile.gameDir,
+        status: 'scanning',
+        progress: 0,
+      },
+    }));
+    try {
+      const gameDir = await resolveProfileGameDir(profile);
+      setIntegrityChecks((current) => ({
+        ...current,
+        [profile.id]: { ...current[profile.id], gameDir },
+      }));
+      const report = await verifyMinecraftFiles(profile.versionId, gameDir);
+      setIntegrityChecks((current) => ({
+        ...current,
+        [profile.id]: { ...current[profile.id], gameDir, status: 'complete', progress: 100, report },
+      }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setIntegrityChecks((current) => ({
+        ...current,
+        [profile.id]: { ...current[profile.id], status: 'error', error: message },
+      }));
+    }
+  };
+
+  const handleRepairFiles = async (profile: GameProfile) => {
+    const check = integrityChecks[profile.id];
+    if (!check || !isTauri()) return;
+    setIntegrityChecks((current) => ({
+      ...current,
+      [profile.id]: { ...current[profile.id], status: 'repairing', progress: 0, error: undefined },
+    }));
+    try {
+      await repairMinecraftFiles(profile.versionId, check.gameDir);
+      const report = await verifyMinecraftFiles(profile.versionId, check.gameDir);
+      setIntegrityChecks((current) => ({
+        ...current,
+        [profile.id]: { ...current[profile.id], status: 'complete', progress: 100, report },
+      }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setIntegrityChecks((current) => ({
+        ...current,
+        [profile.id]: { ...current[profile.id], status: 'error', error: message },
+      }));
+    }
   };
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -217,7 +333,9 @@ export function ProfilesScreen() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {profiles.map((profile) => (
+          {profiles.map((profile) => {
+            const integrityCheck = integrityChecks[profile.id];
+            return (
             <article
               key={profile.id}
               className={`card p-4 ${
@@ -288,17 +406,78 @@ export function ProfilesScreen() {
                   </button>
                 )}
               </div>
+              <div className="space-y-2 border-t border-border pt-3">
+                <button
+                  type="button"
+                  onClick={() => void handleVerifyFiles(profile)}
+                  disabled={integrityCheck?.status === 'scanning' || integrityCheck?.status === 'repairing'}
+                  className="btn-secondary w-full justify-center"
+                >
+                  {integrityCheck?.status === 'scanning' || integrityCheck?.status === 'repairing'
+                    ? <Loader2 className="h-4 w-4 animate-spin" />
+                    : <ShieldCheck className="h-4 w-4" />}
+                  {integrityCheck?.status === 'scanning'
+                    ? 'Checking files…'
+                    : integrityCheck?.status === 'repairing'
+                      ? 'Repairing files…'
+                      : integrityCheck?.status === 'error' ? 'Try verification again' : 'Verify files'}
+                </button>
+                {integrityCheck && (
+                  <div className="rounded-lg bg-surface-elevated p-3 text-caption" aria-live="polite">
+                    {(integrityCheck.status === 'scanning' || integrityCheck.status === 'repairing') && (
+                      <>
+                        <div className="flex items-center justify-between gap-2 text-text-muted">
+                          <span>{integrityCheck.status === 'repairing' ? 'Repairing files…' : 'Checking game files…'}</span>
+                          {integrityCheck.status === 'scanning' && <span>{integrityCheck.progress}%</span>}
+                        </div>
+                        {integrityCheck.status === 'scanning' && (
+                          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border">
+                            <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${integrityCheck.progress}%` }} />
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {integrityCheck.status === 'complete' && integrityCheck.report && (
+                      integrityCheck.report.corruptFiles.length === 0 ? (
+                        <p className="flex items-center gap-2 text-success">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          All files OK · {integrityCheck.report.checkedFiles} checked
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          <p className="flex items-center gap-2 text-warning">
+                            <AlertCircle className="h-4 w-4 shrink-0" />
+                            {integrityCheck.report.corruptFiles.length} files are corrupted or missing
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => void handleRepairFiles(profile)}
+                            className="btn-primary w-full justify-center"
+                          >
+                            <Wrench className="h-4 w-4" />
+                            Repair files
+                          </button>
+                        </div>
+                      )
+                    )}
+                    {integrityCheck.status === 'error' && (
+                      <p className="break-words text-danger">{integrityCheck.error}</p>
+                    )}
+                  </div>
+                )}
+              </div>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
       </div>
       )}
 
-      {!showingAccounts && showCreateModal && (
+      {!showingAccounts && showCreateModal && createPortal(
         <div
-          className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-overlay p-4"
+          className="fixed inset-0 z-[130] flex items-center justify-center overflow-y-auto bg-overlay p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               setShowCreateModal(false);
@@ -310,16 +489,16 @@ export function ProfilesScreen() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="profile-dialog-title"
-            className="glass-surface-strong w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg shadow-elevated animate-in"
+            className="glass-surface-strong flex max-h-[calc(100dvh-32px)] w-full max-w-2xl flex-col overflow-hidden rounded-lg shadow-elevated animate-in"
             onKeyDown={trapTabFocus}
           >
-            <div className="p-5 flex items-center justify-between">
+            <div className="flex shrink-0 items-center justify-between border-b border-border p-5">
               <h2 id="profile-dialog-title" className="text-title font-semibold">{editingProfile ? 'Edit profile' : 'New profile'}</h2>
               <button type="button" onClick={() => { setShowCreateModal(false); setEditingProfile(null); }} className="btn-icon" aria-label="Close dialog">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-5 space-y-4">
+            <form onSubmit={handleSubmit} className="min-h-0 overflow-y-auto p-5 space-y-4">
               <div className="space-y-2">
                 <label htmlFor="profile-name" className="label">Profile name</label>
                 <input
@@ -429,7 +608,8 @@ export function ProfilesScreen() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

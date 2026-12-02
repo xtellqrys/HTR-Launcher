@@ -5,6 +5,7 @@ import com.tanlauncher.tansclient.core.ModuleCategory;
 import com.tanlauncher.tansclient.core.ModuleManager;
 import com.tanlauncher.tansclient.hud.HudEditorScreen;
 import com.tanlauncher.tansclient.TansClient;
+import com.tanlauncher.tansclient.config.ThemeRegistry;
 import com.tanlauncher.tansclient.modules.visual.FullbrightModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
 import com.tanlauncher.tansclient.waypoint.Waypoint;
@@ -127,10 +128,10 @@ public final class ModuleMenuScreen extends Screen {
     private void renderTheme(GuiGraphics graphics) {
         drawTabHeading(graphics, "HTR THEME", 74);
         drawTabParagraph(graphics,
-                "Colors, gradients, font, corner radius, and blur availability sync from the launcher.",
+                "Choose a coordinated preset or customize the palette; changes apply immediately.",
                 themeDescriptionY);
         drawTabParagraph(graphics,
-                "The in-game editor saves a local override; reset it to follow launcher changes.",
+                "The theme is shared by HUD profiles and saved with this Minecraft instance.",
                 themeOverrideDescriptionY);
     }
 
@@ -331,8 +332,8 @@ public final class ModuleMenuScreen extends Screen {
 
     private EditBox createSearchBox(int x, int y, int width, String value) {
         EditBox box = new EditBox(this.font, x, y,
-                Math.max(1, width), UiTheme.SMALL_CONTROL_HEIGHT, Component.literal("Search modules"));
-        box.setHint(Component.literal("Search by name or description"));
+                Math.max(1, width), UiTheme.SMALL_CONTROL_HEIGHT, UiTheme.text("Search modules"));
+        box.setHint(UiTheme.text("Search by name or description"));
         box.setValue(value);
         box.setResponder(search -> {
             searchText = search;
@@ -441,20 +442,20 @@ public final class ModuleMenuScreen extends Screen {
         settingsIntroY = y;
         y += paragraphHeight("The menu key can also be changed from Minecraft's Controls screen.")
                 + HtrMenuSpacing.MD;
-        addRenderableWidget(Button.builder(Component.literal("Manage HTR keybinds"), button ->
+        addRenderableWidget(Button.builder(UiTheme.text("Manage HTR keybinds"), button ->
                         Minecraft.getInstance().setScreen(new KeybindManagerScreen(this)))
                 .bounds(left, y, availableWidth, buttonHeight)
                 .build());
         y += buttonHeight + HtrMenuSpacing.MD;
-        addRenderableWidget(Button.builder(Component.literal("Edit HUD layout"), button ->
+        addRenderableWidget(Button.builder(UiTheme.text("Edit HUD layout"), button ->
                         Minecraft.getInstance().setScreen(new HudEditorScreen(
                                 this, modules, TansClient.preferences(), save, TansClient.hudProfiles())))
                 .bounds(left, y, pairWidth, buttonHeight)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal(hudEditModeLabel()), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text(hudEditModeLabel()), button -> {
                     var setting = TansClient.preferences().hudEditMode();
                     setting.setValue(!setting.value());
-                    button.setMessage(Component.literal(hudEditModeLabel()));
+                    button.setMessage(UiTheme.text(hudEditModeLabel()));
                     save.run();
                 })
                 .bounds(left + pairWidth + HtrMenuSpacing.SM, y, pairWidth, buttonHeight)
@@ -462,7 +463,7 @@ public final class ModuleMenuScreen extends Screen {
         y += buttonHeight + HtrMenuSpacing.MD;
         settingsScaleLabelY = y;
         y += this.font.lineHeight + HtrMenuSpacing.XS;
-        addRenderableWidget(Button.builder(Component.literal("HUD scale -"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("HUD scale -"), button -> {
                     var setting = TansClient.preferences().globalHudScale();
                     setting.setValue(Math.max(setting.minimum(), setting.value() - setting.step()));
                     save.run();
@@ -470,7 +471,7 @@ public final class ModuleMenuScreen extends Screen {
                 })
                 .bounds(left, y, pairWidth, buttonHeight)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal("HUD scale +"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("HUD scale +"), button -> {
                     var setting = TansClient.preferences().globalHudScale();
                     setting.setValue(Math.min(setting.maximum(), setting.value() + setting.step()));
                     save.run();
@@ -501,20 +502,17 @@ public final class ModuleMenuScreen extends Screen {
                 .bounds(left + pairWidth + HtrMenuSpacing.SM, y, pairWidth, buttonHeight)
                 .build());
         y += buttonHeight + HtrMenuSpacing.MD;
-        addRenderableWidget(Button.builder(Component.literal(themeColorText()), button -> {
-                    cycleThemeColor();
-                    save.run();
-                    Minecraft.getInstance().setScreen(new ModuleMenuScreen(parent, modules, save, Tab.SETTINGS));
-                })
+        addRenderableWidget(Button.builder(UiTheme.text(themeColorText()), button ->
+                        Minecraft.getInstance().setScreen(new ThemeEditorScreen(this)))
                 .bounds(left, y, availableWidth, buttonHeight)
                 .build());
         y += buttonHeight + HtrMenuSpacing.SM;
-        addRenderableWidget(Button.builder(Component.literal("Customize game UI"), button ->
+        addRenderableWidget(Button.builder(UiTheme.text("Customize game UI"), button ->
                         Minecraft.getInstance().setScreen(new UiPreferencesScreen(this)))
                 .bounds(left, y, availableWidth, buttonHeight)
                 .build());
         y += buttonHeight + HtrMenuSpacing.SM;
-        addRenderableWidget(Button.builder(Component.literal("Edit in-game theme"), button ->
+        addRenderableWidget(Button.builder(UiTheme.text("Edit in-game theme"), button ->
                         Minecraft.getInstance().setScreen(new ThemeEditorScreen(this)))
                 .bounds(left, y, availableWidth, buttonHeight)
                 .build());
@@ -523,21 +521,21 @@ public final class ModuleMenuScreen extends Screen {
         y += paragraphHeight("Enabled by default; blocks optional features that may conflict with server rules.")
                 + HtrMenuSpacing.SM;
         serverCompatibleModeButton = Button.builder(
-                        Component.literal(serverCompatibleModeLabel()),
+                        UiTheme.text(serverCompatibleModeLabel()),
                         button -> {
                             var setting = TansClient.preferences().serverCompatibleMode();
                             setting.setValue(!setting.value());
                             if (setting.value()) {
                                 FullbrightModule.enforceServerSafety();
                             }
-                            button.setMessage(Component.literal(serverCompatibleModeLabel()));
+                            button.setMessage(UiTheme.text(serverCompatibleModeLabel()));
                             save.run();
                         })
                 .bounds(left, y, availableWidth, buttonHeight)
                 .build();
         addRenderableWidget(serverCompatibleModeButton);
         y += buttonHeight + HtrMenuSpacing.MD;
-        addRenderableWidget(Button.builder(Component.literal("Reset all modules"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("Reset all modules"), button -> {
                     for (Module module : modules.all()) {
                         module.resetSettings();
                         if (!module.isLocked() && module.isEnabled()) {
@@ -552,7 +550,7 @@ public final class ModuleMenuScreen extends Screen {
                 .bounds(left, y, availableWidth, buttonHeight)
                 .build());
         y += buttonHeight + HtrMenuSpacing.SM;
-        addRenderableWidget(Button.builder(Component.literal("Export config"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("Export config"), button -> {
                     try {
                         statusMessage = "Exported to " + TansClient.exportModuleConfig().getFileName();
                     } catch (java.io.IOException error) {
@@ -561,7 +559,7 @@ public final class ModuleMenuScreen extends Screen {
                 })
                 .bounds(left, y, pairWidth, buttonHeight)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal("Import exported config"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("Import exported config"), button -> {
                     try {
                         TansClient.importExportedModuleConfig();
                         statusMessage = "Imported module configuration.";
@@ -572,7 +570,7 @@ public final class ModuleMenuScreen extends Screen {
                 .bounds(left + pairWidth + HtrMenuSpacing.SM, y, pairWidth, buttonHeight)
                 .build());
         y += buttonHeight + HtrMenuSpacing.SM;
-        addRenderableWidget(Button.builder(Component.literal("FPS benchmark"), button ->
+        addRenderableWidget(Button.builder(UiTheme.text("FPS benchmark"), button ->
                         Minecraft.getInstance().setScreen(new PerformanceBenchmarkScreen(this)))
                 .bounds(left, y, availableWidth, buttonHeight)
                 .build());
@@ -599,7 +597,7 @@ public final class ModuleMenuScreen extends Screen {
         int addButtonY = waypointDescriptionY + paragraphHeight("Saved locations for this world and dimension.")
                 + HtrMenuSpacing.XL;
         waypointListY = addButtonY + UiButtonRenderer.BUTTON_HEIGHT + HtrMenuSpacing.MD;
-        Button addWaypoint = Button.builder(Component.literal("Add at current location"), button -> {
+        Button addWaypoint = Button.builder(UiTheme.text("Add at current location"), button -> {
                     try {
                         Waypoint waypoint = store.addCurrent(Minecraft.getInstance(), "Waypoint " + (store.all().size() + 1));
                         TansClient.saveWaypoints();
@@ -616,26 +614,26 @@ public final class ModuleMenuScreen extends Screen {
         addRenderableWidget(addWaypoint);
 
         for (Waypoint waypoint : store.all()) {
-            Button rename = Button.builder(Component.literal("Rename"), button ->
+            Button rename = Button.builder(UiTheme.text("Rename"), button ->
                             Minecraft.getInstance().setScreen(new WaypointRenameScreen(
                                     this, store, waypoint, TansClient::saveWaypoints)))
                     .bounds(0, 0, 64, 20)
                     .build();
-            Button color = Button.builder(Component.literal("Color"), button -> {
+            Button color = Button.builder(UiTheme.text("Color"), button -> {
                         store.update(waypoint.withColor(nextWaypointColor(waypoint.color())));
                         TansClient.saveWaypoints();
                         refreshWaypointScreen();
                     })
                     .bounds(0, 0, 58, 20)
                     .build();
-            Button icon = Button.builder(Component.literal("Icon"), button -> {
+            Button icon = Button.builder(UiTheme.text("Icon"), button -> {
                         store.update(waypoint.withIcon(nextWaypointIcon(waypoint.icon())));
                         TansClient.saveWaypoints();
                         refreshWaypointScreen();
                     })
                     .bounds(0, 0, 62, 20)
                     .build();
-            Button delete = Button.builder(Component.literal("Delete"), button -> {
+            Button delete = Button.builder(UiTheme.text("Delete"), button -> {
                         store.remove(waypoint.id());
                         TansClient.saveWaypoints();
                         refreshWaypointScreen();
@@ -671,7 +669,7 @@ public final class ModuleMenuScreen extends Screen {
                         UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         y += UiButtonRenderer.BUTTON_HEIGHT + HtrMenuSpacing.SM;
-        addRenderableWidget(Button.builder(Component.literal("Edit HUD layouts and profiles"), button ->
+        addRenderableWidget(Button.builder(UiTheme.text("Edit HUD layouts and profiles"), button ->
                         Minecraft.getInstance().setScreen(new HudEditorScreen(
                                 this, modules, TansClient.preferences(), save, TansClient.hudProfiles())))
                 .bounds(contentLeft, y, Math.min(250, this.width - contentLeft - 20),
@@ -681,19 +679,26 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private void initThemeControls() {
-        String description = "Colors, gradients, font, corner radius, and blur availability sync from the launcher.";
+        String description = "Choose a coordinated preset or customize the palette; changes apply immediately.";
         themeDescriptionY = 74 + this.font.lineHeight + HtrMenuSpacing.SM;
         themeOverrideDescriptionY = themeDescriptionY + paragraphHeight(description) + HtrMenuSpacing.SM;
         int y = themeOverrideDescriptionY
-                + paragraphHeight("The in-game editor saves a local override; reset it to follow launcher changes.")
+                + paragraphHeight("The theme is shared by HUD profiles and saved with this Minecraft instance.")
                 + HtrMenuSpacing.MD;
-        addRenderableWidget(Button.builder(Component.literal("Edit in-game theme"), button ->
+        int buttonWidth = Math.max(1, Math.min(280, this.width - contentLeft - 20));
+        addRenderableWidget(Button.builder(UiTheme.text("Edit in-game theme"), button ->
                         Minecraft.getInstance().setScreen(new ThemeEditorScreen(this)))
-                .bounds(contentLeft, y, Math.min(220, this.width - contentLeft - 20),
+                .bounds(contentLeft, y, buttonWidth,
                         UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         y += UiButtonRenderer.BUTTON_HEIGHT + HtrMenuSpacing.SM;
-        addRenderableWidget(Button.builder(Component.literal("Use launcher theme"), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text("Title/loading background"), button ->
+                        Minecraft.getInstance().setScreen(new BackgroundEditorScreen(this)))
+                .bounds(contentLeft, y, buttonWidth,
+                        UiButtonRenderer.BUTTON_HEIGHT)
+                .build());
+        y += UiButtonRenderer.BUTTON_HEIGHT + HtrMenuSpacing.SM;
+        addRenderableWidget(Button.builder(UiTheme.text("Use launcher theme"), button -> {
                     try {
                         TansClient.resetThemeOverride();
                         statusMessage = "Launcher theme restored.";
@@ -701,7 +706,7 @@ public final class ModuleMenuScreen extends Screen {
                         statusMessage = "Could not restore launcher theme: " + error.getMessage();
                     }
                 })
-                .bounds(contentLeft, y, Math.min(220, this.width - contentLeft - 20),
+                .bounds(contentLeft, y, buttonWidth,
                         UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
@@ -785,7 +790,7 @@ public final class ModuleMenuScreen extends Screen {
         UiShape.rounded(graphics, 1, 1, this.width - 1, 54,
                 MenuScale.withAlpha(UiTheme.HEADER, opacity), 7);
         graphics.fill(1, 53, this.width - 1, 54, UiTheme.ACCENT);
-        IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 27, 28, 16);
+        IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 27, 28, 20);
         UiText.drawTracked(graphics, this.font, "HTR CLIENT", 40, 15, UiTheme.TEXT, 1);
         graphics.drawString(this.font, UiTheme.text(".gg/htrdx / MODULE LIBRARY"),
                 40, 30, UiTheme.TEXT_MUTED, false);
@@ -1058,8 +1063,7 @@ public final class ModuleMenuScreen extends Screen {
                 MenuScale.withAlpha(UiTheme.SIDEBAR, opacity), 6);
         graphics.fill(sidebarRight - 1, 58, sidebarRight, this.height - 10, UiTheme.BORDER);
         graphics.fill(24, 72, 52, 100, UiTheme.CARD_HOVER);
-        graphics.fill(31, 78, 45, 90, UiTheme.TEXT_SECONDARY);
-        graphics.fill(28, 92, 48, 96, UiTheme.TEXT_SECONDARY);
+        IconTexture.drawIcon(graphics, IconTexture.Icon.ACCOUNT, 38, 86, 20);
         UiText.drawTracked(graphics, this.font, sidebarWidth < 120 ? "HUD" : "HUD PROFILE",
                 60, 76, UiTheme.TEXT, 1);
         graphics.drawString(this.font, UiTheme.text(sidebarWidth < 140 ? "ACTIVE" : "ACTIVE PROFILE"),
@@ -1120,7 +1124,7 @@ public final class ModuleMenuScreen extends Screen {
                 graphics.drawString(this.font,
                         UiTheme.text(trimToWidth(waypoint.worldId() + "  /  " + waypoint.dimensionId(),
                                 contentWidth - 20)),
-                        contentLeft + 10, rowY + 3, 0xFF8F98A6);
+                        contentLeft + 10, rowY + 3, UiTheme.TEXT_MUTED);
                 previousGroup = group;
             }
             graphics.fill(contentLeft + 10, rowY + 21, contentLeft + 17, rowY + 28, waypoint.color());
@@ -1480,7 +1484,11 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private static String themeColorText() {
-        return String.format(Locale.ROOT, "Theme color: #%08X", TansClient.preferences().themeColor().value());
+        String preset = TansClient.currentTheme().presetId();
+        return ThemeRegistry.CUSTOM_ID.equals(preset)
+                ? String.format(Locale.ROOT, "Theme: Custom (#%06X)",
+                        TansClient.currentTheme().accentColor() & 0x00FFFFFF)
+                : "Theme: " + ThemeRegistry.preset(preset).label();
     }
 
     private static String menuScaleText(String direction) {
@@ -1489,18 +1497,6 @@ public final class ModuleMenuScreen extends Screen {
 
     private static String menuOpacityText(String direction) {
         return "Opacity " + direction;
-    }
-
-    private static void cycleThemeColor() {
-        int[] colors = {UiTheme.ACCENT, 0xFF8F9DAF, 0xFF7FAF9A, 0xFFC09B72, 0xFFCA7F7F};
-        int current = TansClient.preferences().themeColor().value();
-        for (int index = 0; index < colors.length; index++) {
-            if (colors[index] == current) {
-                TansClient.preferences().themeColor().setValue(colors[(index + 1) % colors.length]);
-                return;
-            }
-        }
-        TansClient.preferences().themeColor().setValue(colors[0]);
     }
 
     private String trimToWidth(String text, int width) {
@@ -1519,7 +1515,9 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private static int nextWaypointColor(int current) {
-        int[] colors = {UiTheme.ACCENT, 0xFF72C99B, 0xFFE3B341, 0xFFEA6A6A, 0xFF6EB9E8, 0xFFF0F0F2};
+        int[] colors = ThemeRegistry.presets().stream()
+                .mapToInt(ThemeRegistry.Palette::accent)
+                .toArray();
         for (int index = 0; index < colors.length; index++) {
             if (colors[index] == current) {
                 return colors[(index + 1) % colors.length];

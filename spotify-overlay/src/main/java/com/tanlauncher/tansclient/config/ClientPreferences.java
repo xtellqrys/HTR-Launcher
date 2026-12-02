@@ -98,7 +98,7 @@ public final class ClientPreferences {
             "theme-color",
             "Theme color",
             "",
-            0xFF79A9E8
+            ThemeRegistry.preset("purple").accent()
     );
 
     public BooleanSetting hudEditMode() {

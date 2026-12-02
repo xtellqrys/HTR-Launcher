@@ -52,6 +52,7 @@ const defaultSettings: AppSettings = {
   backgroundSpeed: 45,
   lowPowerMode: false,
   showStartupAnimation: true,
+  discordRichPresenceEnabled: true,
   newsFeedUrl: '',
   background: { type: 'theme', value: 'midnight' },
   music: {
@@ -202,6 +203,8 @@ export const useAppStore = create<AppState>()(
             backgroundSpeed: settings?.backgroundSpeed ?? defaultSettings.backgroundSpeed,
             lowPowerMode: settings?.lowPowerMode ?? defaultSettings.lowPowerMode,
             showStartupAnimation: settings?.showStartupAnimation ?? defaultSettings.showStartupAnimation,
+            discordRichPresenceEnabled:
+              settings?.discordRichPresenceEnabled ?? defaultSettings.discordRichPresenceEnabled,
             music: {
               ...defaultSettings.music,
               ...settings?.music,

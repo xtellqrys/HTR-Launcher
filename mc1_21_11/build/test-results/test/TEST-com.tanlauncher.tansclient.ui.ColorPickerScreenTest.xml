@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.tanlauncher.tansclient.ui.ColorPickerScreenTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T05:27:34.128Z" hostname="TRISTAN" time="0.028">
+  <properties/>
+  <testcase name="parsesRgbAndArgbHexColors()" classname="com.tanlauncher.tansclient.ui.ColorPickerScreenTest" time="0.027"/>
+  <testcase name="rejectsMalformedHexColors()" classname="com.tanlauncher.tansclient.ui.ColorPickerScreenTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

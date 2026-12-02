@@ -53,14 +53,14 @@ public final class WaypointRenameScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, this.width, this.height, 0xCC0B0D12);
+        graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, 0xCC));
         int left = this.width / 2 - 160;
         int top = this.height / 2 - 55;
-        graphics.fill(left, top, left + 320, top + 102, 0xFF181B23);
+        graphics.fill(left, top, left + 320, top + 102, UiTheme.PANEL);
         graphics.fill(left, top, left + 320, top + 2, UiTheme.ACCENT);
-        graphics.drawString(this.font, "Rename waypoint", left + 12, top + 10, 0xFFF2F3F6);
+        graphics.drawString(this.font, "Rename waypoint", left + 12, top + 10, UiTheme.TEXT);
         if (!errorMessage.isBlank()) {
-            graphics.drawString(this.font, errorMessage, left + 12, top + 84, 0xFFFF7777);
+            graphics.drawString(this.font, errorMessage, left + 12, top + 84, UiTheme.DANGER);
         }
         super.render(graphics, mouseX, mouseY, delta);
     }

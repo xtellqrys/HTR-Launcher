@@ -8,6 +8,7 @@ import com.tanlauncher.tansclient.modules.visual.CursorScrollModule.CursorStyle;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import com.tanlauncher.tansclient.ui.UiScreenTheme;
 import com.tanlauncher.tansclient.ui.UiButtonRenderer;
+import com.tanlauncher.tansclient.ui.BackgroundManager;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -47,6 +48,8 @@ public abstract class ScreenThemeMixin {
             CallbackInfo callbackInfo
     ) {
         UiScreenTheme.applyBackground(graphics);
+        BackgroundManager.renderForScreen(graphics, (Screen) (Object) this,
+                graphics.guiWidth(), graphics.guiHeight());
     }
 
     @Inject(method = "render", at = @At("TAIL"))

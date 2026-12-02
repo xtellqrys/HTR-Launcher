@@ -8,6 +8,7 @@
     "GameRendererZoomMixin",
     "GameRendererFrameMixin",
     "LoadingOverlayMixin",
+    "LoadingTransientScreenMixin",
     "ClientDisconnectDiagnosticsMixin",
     "MinecraftServerDiagnosticsMixin",
     "ScreenEffectRendererMixin",

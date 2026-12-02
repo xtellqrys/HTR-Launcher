@@ -4,16 +4,6 @@ import net.minecraft.client.gui.GuiGraphics;
 
 public final class UiShape {
     private static final long MENU_GRADIENT_CYCLE_NANOS = 30_000_000_000L;
-    private static final int MENU_BUTTON_FILL = 0xFF21133F;
-    private static final int MENU_BUTTON_HOVER_FILL = 0xFF2A1A4A;
-    private static final int MENU_BUTTON_SELECTED_FILL = 0xFF493075;
-    private static final int MENU_BUTTON_SELECTED_HOVER_FILL = 0xFF5A4184;
-    private static final int MENU_BUTTON_PRESSED_FILL = 0xFF180F2B;
-    private static final int MENU_BUTTON_DISABLED_FILL = 0xFF1B1525;
-    private static final int MENU_BUTTON_BORDER = 0xFF3A2270;
-    private static final int MENU_BUTTON_HOVER_BORDER = 0xFF8468B8;
-    private static final int MENU_BUTTON_SELECTED_BORDER = 0xFF705294;
-    private static final int MENU_BUTTON_DISABLED_BORDER = 0xFF302641;
 
     private UiShape() {}
 
@@ -79,9 +69,8 @@ public final class UiShape {
         if (width <= 0 || height <= 0) {
             return;
         }
-        double radians = Math.toRadians(UiTheme.GRADIENT_ANGLE - 90.0);
-        double directionX = Math.cos(radians);
-        double directionY = Math.sin(radians);
+        double directionX = UiTheme.GRADIENT_DIRECTION_X;
+        double directionY = UiTheme.GRADIENT_DIRECTION_Y;
         double extent = Math.abs(directionX) * width / 2.0 + Math.abs(directionY) * height / 2.0;
         int slices = Math.min(32, Math.max(1, width));
         for (int slice = 0; slice < slices; slice++) {
@@ -206,20 +195,20 @@ public final class UiShape {
     static int flatMenuButtonFillColor(boolean enabled, boolean selected, boolean pressed, float hover) {
         float hoverAmount = enabled ? clamp(hover, 0.0F, 1.0F) : 0.0F;
         if (!enabled) {
-            return MENU_BUTTON_DISABLED_FILL;
+            return UiTheme.BUTTON_DISABLED_FILL;
         }
-        int fill = selected ? MENU_BUTTON_SELECTED_FILL : MENU_BUTTON_FILL;
-        int hoverFill = selected ? MENU_BUTTON_SELECTED_HOVER_FILL : MENU_BUTTON_HOVER_FILL;
+        int fill = selected ? UiTheme.BUTTON_SELECTED_FILL : UiTheme.BUTTON_FILL;
+        int hoverFill = selected ? UiTheme.BUTTON_SELECTED_HOVER_FILL : UiTheme.BUTTON_HOVER_FILL;
         fill = blend(fill, hoverFill, hoverAmount);
-        return pressed ? blend(fill, MENU_BUTTON_PRESSED_FILL, 0.45) : fill;
+        return pressed ? blend(fill, UiTheme.BUTTON_PRESSED_FILL, 0.45) : fill;
     }
 
     static int flatMenuButtonBorderColor(boolean enabled, boolean selected, float hover) {
         if (!enabled) {
-            return MENU_BUTTON_DISABLED_BORDER;
+            return UiTheme.BUTTON_DISABLED_BORDER;
         }
-        int border = selected ? MENU_BUTTON_SELECTED_BORDER : MENU_BUTTON_BORDER;
-        return blend(border, MENU_BUTTON_HOVER_BORDER, clamp(hover, 0.0F, 1.0F));
+        int border = selected ? UiTheme.BUTTON_SELECTED_BORDER : UiTheme.BUTTON_BORDER;
+        return blend(border, UiTheme.BUTTON_HOVER_BORDER, clamp(hover, 0.0F, 1.0F));
     }
 
     static int interactiveFillColor(
@@ -322,11 +311,7 @@ public final class UiShape {
     }
 
     private static int sampleThemeGradient(double position) {
-        double value = Math.max(0.0, Math.min(1.0, position));
-        if (value <= 0.5) {
-            return blend(UiTheme.GRADIENT_START, UiTheme.GRADIENT_MIDDLE, value * 2.0);
-        }
-        return blend(UiTheme.GRADIENT_MIDDLE, UiTheme.GRADIENT_END, (value - 0.5) * 2.0);
+        return UiTheme.gradientColorAt(position);
     }
 
     private static float clamp(float value, float minimum, float maximum) {

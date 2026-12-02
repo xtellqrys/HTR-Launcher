@@ -329,7 +329,7 @@ export function MusicPlayer() {
                 aria-label="Previous track"
                 disabled={!mediaState.active || !mediaState.canSkipPrevious || pendingMediaAction !== null}
               >
-                <SkipBack className="h-4 w-4" />
+                <SkipBack className="h-[18px] w-[18px]" />
               </button>
               <button
                 type="button"
@@ -338,7 +338,7 @@ export function MusicPlayer() {
                 aria-label={mediaState.isPlaying ? 'Pause' : 'Play'}
                 disabled={!mediaState.active || !mediaState.canPlayPause || pendingMediaAction !== null}
               >
-                {mediaState.isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                {mediaState.isPlaying ? <Pause className="h-[18px] w-[18px]" /> : <Play className="h-[18px] w-[18px]" />}
               </button>
               <button
                 type="button"
@@ -347,7 +347,7 @@ export function MusicPlayer() {
                 aria-label="Next track"
                 disabled={!mediaState.active || !mediaState.canSkipNext || pendingMediaAction !== null}
               >
-                <SkipForward className="h-4 w-4" />
+                <SkipForward className="h-[18px] w-[18px]" />
               </button>
             </div>
           )}
@@ -399,7 +399,7 @@ export function MusicPlayer() {
                 className="btn-icon p-1"
                 aria-label="Previous track"
               >
-                <SkipBack className="h-4 w-4" />
+                <SkipBack className="h-[18px] w-[18px]" />
               </button>
               <button
                 type="button"
@@ -416,7 +416,7 @@ export function MusicPlayer() {
                 className="btn-icon p-1"
                 aria-label="Next track"
               >
-                <SkipForward className="h-4 w-4" />
+                <SkipForward className="h-[18px] w-[18px]" />
               </button>
               <button type="button" onClick={handleAddTrack} className="btn-icon p-1" aria-label="Add music track">
                 <FolderOpen className="h-4 w-4" />

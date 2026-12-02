@@ -1,6 +1,7 @@
 package com.tanlauncher.tansclient.ui;
 
 import com.tanlauncher.tansclient.config.ThemeConfig;
+import com.tanlauncher.tansclient.config.ThemeRegistry;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -23,11 +24,14 @@ public final class UiTheme {
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static final Identifier INTER_FONT = Identifier.fromNamespaceAndPath("tansclient", "inter");
     private static ThemeConfig currentTheme = ThemeConfig.defaults();
-    public static int BG = 0xFF111318;
-    public static int GRADIENT_START = 0xFF111318;
-    public static int GRADIENT_MIDDLE = 0xFF79A9E8;
-    public static int GRADIENT_END = 0xFF1E252E;
+    private static final int[] GRADIENT_LOOKUP = new int[256];
+    public static int BG = 0xFF120E1B;
+    public static int GRADIENT_START = 0xFF171020;
+    public static int GRADIENT_MIDDLE = 0xFF7041B8;
+    public static int GRADIENT_END = 0xFF25153A;
     public static int GRADIENT_ANGLE = 135;
+    public static double GRADIENT_DIRECTION_X;
+    public static double GRADIENT_DIRECTION_Y = -1.0;
     public static boolean BLUR_ENABLED = true;
     public static boolean REDUCE_MOTION;
     public static int BLUR_RADIUS = 18;
@@ -43,8 +47,18 @@ public final class UiTheme {
     public static int TEXT = 0xFFF2F3F6;
     public static int TEXT_SECONDARY = 0xFFADB4C0;
     public static int TEXT_MUTED = 0xFF818A98;
-    public static int ACCENT = 0xFF79A9E8;
-    public static int ACCENT_2 = 0xFF79A9E8;
+    public static int ACCENT = 0xFFB18CFF;
+    public static int ACCENT_2 = 0xFFB18CFF;
+    public static int BUTTON_FILL = 0xFF21133F;
+    public static int BUTTON_HOVER_FILL = 0xFF2A1A4A;
+    public static int BUTTON_SELECTED_FILL = 0xFF493075;
+    public static int BUTTON_SELECTED_HOVER_FILL = 0xFF5A4184;
+    public static int BUTTON_PRESSED_FILL = 0xFF180F2B;
+    public static int BUTTON_DISABLED_FILL = 0xFF1B1525;
+    public static int BUTTON_BORDER = 0xFF3A2270;
+    public static int BUTTON_HOVER_BORDER = 0xFF8468B8;
+    public static int BUTTON_SELECTED_BORDER = 0xFF705294;
+    public static int BUTTON_DISABLED_BORDER = 0xFF302641;
     public static int SUCCESS = 0xFF66D49B;
     public static int DANGER = 0xFFFF7A7A;
     public static int LOCKED = 0xFF818A98;
@@ -74,37 +88,56 @@ public final class UiTheme {
     public static int SPACE_6 = 32;
     public static int SPACE_7 = 48;
 
+    static {
+        cacheGradientColors();
+    }
+
     public static void apply(ThemeConfig theme) {
         currentTheme = theme;
-        int background = theme.backgroundColor() & 0x00FFFFFF;
-        int accent = theme.accentColor() & 0x00FFFFFF;
+        ThemeRegistry.Palette palette = ThemeRegistry.palette(theme);
+        int background = palette.background() & 0x00FFFFFF;
+        int accent = palette.accent() & 0x00FFFFFF;
         ThemeConfig.DesignTokens tokens = theme.designTokens();
         ThemeConfig.Glass glass = tokens.glass();
         ThemeConfig.TypeSizes type = tokens.typography().sizes();
         ThemeConfig.Radii radii = tokens.radii();
         ThemeConfig.Spacing spacing = tokens.spacing();
 
-        GRADIENT_START = theme.gradientStartColor();
-        GRADIENT_MIDDLE = theme.gradientMiddleColor();
-        GRADIENT_END = theme.gradientEndColor();
+        GRADIENT_START = palette.gradientStart();
+        GRADIENT_MIDDLE = palette.gradientMiddle();
+        GRADIENT_END = palette.gradientEnd();
         GRADIENT_ANGLE = theme.gradientAngle();
-        BG = theme.backgroundColor();
+        double gradientRadians = Math.toRadians(GRADIENT_ANGLE - 90.0);
+        GRADIENT_DIRECTION_X = Math.cos(gradientRadians);
+        GRADIENT_DIRECTION_Y = Math.sin(gradientRadians);
+        BG = palette.background();
         BLUR_ENABLED = theme.blurEnabled() && glass.blurRadius() > 0;
         REDUCE_MOTION = theme.reduceMotion();
         BLUR_RADIUS = BLUR_ENABLED ? glass.blurRadius() : 0;
         FONT = resolveFont(theme.fontFamily());
         PANEL = withAlpha(background, alpha(glass.surfaceOpacity()));
-        HEADER = withAlpha(mix(background, theme.primaryColor() & 0x00FFFFFF, 0.12),
+        HEADER = withAlpha(mix(background, palette.primary() & 0x00FFFFFF, 0.12),
                 alpha(glass.strongSurfaceOpacity()));
         SIDEBAR = withAlpha(mix(background, accent, 0.08), alpha(glass.subtleSurfaceOpacity()));
         CARD = withAlpha(mix(background, accent, 0.06), alpha(glass.subtleSurfaceOpacity()));
         CARD_HOVER = withAlpha(mix(background, accent, 0.18), alpha(glass.strongSurfaceOpacity()));
         BORDER = withAlpha(mix(background, accent, 0.42), alpha(glass.borderOpacity()));
-        BACKDROP = withAlpha(mix(background, theme.primaryColor() & 0x00FFFFFF, 0.08),
+        BACKDROP = withAlpha(mix(background, palette.primary() & 0x00FFFFFF, 0.08),
                 alpha(Math.max(28, glass.subtleSurfaceOpacity() / 2)));
         SHADOW = withAlpha(0x000000, alpha(glass.shadowOpacity()));
-        ACCENT = theme.gradientMiddleColor();
-        ACCENT_2 = theme.accentColor();
+        ACCENT = palette.accent();
+        ACCENT_2 = palette.accent();
+        BUTTON_FILL = palette.buttonFill();
+        BUTTON_HOVER_FILL = palette.buttonHoverFill();
+        BUTTON_SELECTED_FILL = palette.buttonSelectedFill();
+        BUTTON_SELECTED_HOVER_FILL = palette.buttonSelectedHoverFill();
+        BUTTON_PRESSED_FILL = palette.buttonPressedFill();
+        BUTTON_DISABLED_FILL = palette.buttonDisabledFill();
+        BUTTON_BORDER = palette.buttonBorder();
+        BUTTON_HOVER_BORDER = palette.buttonHoverBorder();
+        BUTTON_SELECTED_BORDER = palette.buttonSelectedBorder();
+        BUTTON_DISABLED_BORDER = palette.buttonDisabledBorder();
+        cacheGradientColors();
         SUCCESS = theme.successColor();
         DANGER = theme.dangerColor();
         RADIUS_LARGE = theme.cornerRadius();
@@ -138,10 +171,17 @@ public final class UiTheme {
             TEXT_MUTED = 0xFF818A98;
         }
         LOCKED = TEXT_MUTED;
+        UiButtonRenderer.applyThemeColors();
     }
 
     public static ThemeConfig currentTheme() {
         return currentTheme;
+    }
+
+    public static int gradientColorAt(double position) {
+        int index = Math.max(0, Math.min(GRADIENT_LOOKUP.length - 1,
+                (int) Math.round(position * (GRADIENT_LOOKUP.length - 1))));
+        return GRADIENT_LOOKUP[index];
     }
 
     public static Component text(String text) {
@@ -226,6 +266,16 @@ public final class UiTheme {
         int green = (int) (((first >> 8) & 0xFF) * (1 - amount) + ((second >> 8) & 0xFF) * amount);
         int blue = (int) ((first & 0xFF) * (1 - amount) + (second & 0xFF) * amount);
         return (red << 16) | (green << 8) | blue;
+    }
+
+    private static void cacheGradientColors() {
+        for (int index = 0; index < GRADIENT_LOOKUP.length; index++) {
+            double position = index / (double) (GRADIENT_LOOKUP.length - 1);
+            int color = position <= 0.5
+                    ? mix(GRADIENT_START, GRADIENT_MIDDLE, position * 2.0)
+                    : mix(GRADIENT_MIDDLE, GRADIENT_END, (position - 0.5) * 2.0);
+            GRADIENT_LOOKUP[index] = 0xFF000000 | (color & 0x00FFFFFF);
+        }
     }
 
     private static double luminance(int color) {

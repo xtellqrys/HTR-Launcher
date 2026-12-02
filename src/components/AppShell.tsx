@@ -6,12 +6,14 @@ import { LaunchLog } from './LaunchLog';
 import { MusicPlayer } from './MusicPlayer';
 import { AnimatedBackground } from './AnimatedBackground';
 import { UpdatePrompt } from './UpdatePrompt';
+import { UpdateBanner } from './UpdateBanner';
 import { OnboardingOverlay } from './OnboardingOverlay';
 import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { DESIGN_TOKENS, themeOptions } from '../lib/themes';
 import { StartupSplash } from './StartupSplash';
 import { getStartupReadiness, subscribeStartupReadiness } from '../lib/startupReadiness';
+import { setDiscordPresenceEnabled } from '../tauri-commands';
 
 function isHexColor(value: string | undefined): value is string {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
@@ -77,6 +79,17 @@ export function AppShell() {
   }, [settings.showStartupAnimation, startupTasksSettled, startupReadiness.errors]);
 
   useEffect(() => {
+    if (!isTauri()) return;
+    void setDiscordPresenceEnabled(settings.discordRichPresenceEnabled).catch((error: unknown) => {
+      addLog({
+        level: 'warn',
+        message: 'Could not update Discord Rich Presence settings',
+        context: { error: error instanceof Error ? error.message : String(error) },
+      });
+    });
+  }, [settings.discordRichPresenceEnabled, addLog]);
+
+  useEffect(() => {
     if (!startupToast) return;
     const timeout = window.setTimeout(() => setStartupToast(null), 6500);
     return () => window.clearTimeout(timeout);
@@ -84,6 +97,7 @@ export function AppShell() {
 
   const startupElements = (
     <>
+      <UpdateBanner />
       <UpdatePrompt showPrompt={onboarding.step === 'complete'} />
       {showStartupSplash && <StartupSplash onComplete={completeStartup} />}
       {startupToast && (
