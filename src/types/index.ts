@@ -79,6 +79,7 @@ export interface GameProfile {
     width: number;
     height: number;
   };
+  playtimeSeconds?: number;
   resourcePacks: string[];
   isDefault: boolean;
   createdAt: number;
@@ -170,7 +171,8 @@ export interface AppSettings {
     width: number;
     height: number;
     isMaximized: boolean;
-    afterLaunch: 'stay' | 'minimize' | 'tray';
+    afterLaunch: 'stay' | 'minimize' | 'tray' | 'close';
+    reopenOnGameExit: boolean;
   };
 }
 

@@ -49,7 +49,14 @@ const screens = {
 } as const;
 
 export function AppShell() {
-  const { activeTab, settings, onboarding, addLog } = useAppStore();
+  const {
+    activeTab,
+    setActiveTab,
+    requestTrayPlay,
+    settings,
+    onboarding,
+    addLog,
+  } = useAppStore();
   const ScreenComponent = screens[activeTab];
   const startupReadiness = useSyncExternalStore(
     subscribeStartupReadiness,
@@ -88,6 +95,56 @@ export function AppShell() {
       });
     });
   }, [settings.discordRichPresenceEnabled, addLog]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let active = true;
+    let unlisten: (() => void) | undefined;
+    void listen('htr-tray-play', () => {
+      setActiveTab('play');
+      requestTrayPlay();
+    }).then((stopListening) => {
+      if (active) unlisten = stopListening;
+      else stopListening();
+    }).catch((error: unknown) => {
+      addLog({
+        level: 'error',
+        message: 'Could not register the tray Play action',
+        context: { error: error instanceof Error ? error.message : String(error) },
+      });
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [addLog, requestTrayPlay, setActiveTab]);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === ',') {
+        event.preventDefault();
+        setActiveTab('settings');
+        return;
+      }
+      if (
+        event.key !== 'Enter' ||
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        activeTab !== 'play'
+      ) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest('input, textarea, select, button, [role="button"], [contenteditable="true"]')) return;
+      const playButton = document.querySelector<HTMLButtonElement>('[data-launch-game]');
+      if (playButton && !playButton.disabled) {
+        event.preventDefault();
+        playButton.click();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [activeTab, setActiveTab]);
 
   useEffect(() => {
     if (!startupToast) return;

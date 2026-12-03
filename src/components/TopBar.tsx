@@ -8,20 +8,22 @@ import { MicrosoftMark } from './MicrosoftMark';
 import { MinecraftSkinHead } from './MinecraftSkinHead';
 import { DownloadsPopover } from './DownloadsPopover';
 import { Check, ChevronDown, Copy, Maximize, Minus, MoreHorizontal, User, X } from 'lucide-react';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 import { isTauri } from '@tauri-apps/api/core';
+import { showMessage } from '../tauri-commands';
 import appPackage from '../../package.json';
 
 export function TopBar() {
   const {
     addLog,
     isLaunching,
+    updateSettings,
     setActiveTab,
     activePopoverId,
     setActivePopover,
     requestAddAccountDialog,
   } = useAppStore();
-  const { accounts, activeAccountId, setActiveAccount, removeAccount } = useAccountStore();
+  const { accounts, activeAccountId, setActiveAccount, removeAccount, refreshAccount } = useAccountStore();
   const { profiles, activeProfileId, updateProfile } = useProfileStore();
   const [isOnline, setIsOnline] = React.useState(navigator.onLine);
   const [isMaximized, setIsMaximized] = React.useState(false);
@@ -38,9 +40,13 @@ export function TopBar() {
       ? 'No account selected'
       : activeAccount.type === 'offline'
         ? 'Local profile'
-        : activeAccount.accessToken && (!activeAccount.expiresAt || activeAccount.expiresAt > Date.now())
-          ? 'Authenticated'
-          : 'Sign in again';
+        : activeAccount.type === 'mojang'
+          ? 'Legacy account'
+          : activeAccount.accessToken && (!activeAccount.expiresAt || activeAccount.expiresAt > Date.now())
+            ? 'Authenticated'
+            : activeAccount.expiresAt && activeAccount.expiresAt <= Date.now()
+              ? 'Microsoft token needs refresh'
+              : 'Saved Microsoft account';
 
   const selectAccount = (accountId: string) => {
     setActiveAccount(accountId);
@@ -50,9 +56,24 @@ export function TopBar() {
     accountButtonRef.current?.focus();
   };
 
-  const signInAgain = (accountId: string) => {
+  const refreshSavedAccount = async (accountId: string) => {
     selectAccount(accountId);
-    requestAddAccountDialog();
+    try {
+      await refreshAccount(accountId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addLog({
+        level: 'warn',
+        message: 'Saved Microsoft account refresh failed',
+        context: { accountId, error: message },
+      });
+      await showMessage({
+        title: 'Account Refresh Failed',
+        message: `${message} Sign in again to restore this account.`,
+        kind: 'warning',
+      });
+      requestAddAccountDialog();
+    }
     setActiveTab('accounts');
   };
 
@@ -78,18 +99,68 @@ export function TopBar() {
   React.useEffect(() => {
     if (!currentWindow) return;
     let unlistenResize: (() => void) | undefined;
-    void currentWindow.isMaximized()
-      .then(setIsMaximized)
-      .catch((error) => addLog({ level: 'error', message: 'Failed to read window state', context: { error } }));
+    let resizeTimeout: number | undefined;
+    let active = true;
+    const restoreWindow = async () => {
+      try {
+        const savedWindow = useAppStore.getState().settings.window;
+        if (savedWindow.isMaximized) {
+          await currentWindow.maximize();
+        } else {
+          await currentWindow.setSize(new LogicalSize(
+            Math.max(900, savedWindow.width),
+            Math.max(600, savedWindow.height),
+          ));
+        }
+        setIsMaximized(await currentWindow.isMaximized());
+      } catch (error) {
+        addLog({ level: 'error', message: 'Failed to restore launcher window size', context: { error } });
+      }
+    };
+    const persistWindowSize = async () => {
+      try {
+        const [maximized, physicalSize, scaleFactor] = await Promise.all([
+          currentWindow.isMaximized(),
+          currentWindow.innerSize(),
+          currentWindow.scaleFactor(),
+        ]);
+        if (!active) return;
+        const logicalSize = physicalSize.toLogical(scaleFactor);
+        const savedWindow = useAppStore.getState().settings.window;
+        const width = maximized ? savedWindow.width : Math.max(900, Math.round(logicalSize.width));
+        const height = maximized ? savedWindow.height : Math.max(600, Math.round(logicalSize.height));
+        setIsMaximized(maximized);
+        if (
+          savedWindow.width !== width ||
+          savedWindow.height !== height ||
+          savedWindow.isMaximized !== maximized
+        ) {
+          updateSettings({
+            window: { ...savedWindow, width, height, isMaximized: maximized },
+          });
+        }
+      } catch (error) {
+        addLog({ level: 'error', message: 'Failed to persist launcher window size', context: { error } });
+      }
+    };
+    void restoreWindow();
     void currentWindow.onResized(() => {
-      void currentWindow.isMaximized()
-        .then(setIsMaximized)
-        .catch((error) => addLog({ level: 'error', message: 'Failed to read window state', context: { error } }));
+      if (resizeTimeout !== undefined) window.clearTimeout(resizeTimeout);
+      resizeTimeout = window.setTimeout(() => void persistWindowSize(), 300);
     }).then((unlisten) => {
-      unlistenResize = unlisten;
+      if (active) unlistenResize = unlisten;
+      else unlisten();
     }).catch((error) => addLog({ level: 'error', message: 'Failed to subscribe to window resize', context: { error } }));
-    return () => unlistenResize?.();
-  }, []);
+    return () => {
+      active = false;
+      if (resizeTimeout !== undefined) window.clearTimeout(resizeTimeout);
+      unlistenResize?.();
+    };
+  }, [
+    addLog,
+    currentWindow,
+    updateSettings,
+  ]);
 
   React.useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -198,7 +269,7 @@ export function TopBar() {
           <div className="max-h-64 space-y-1 overflow-y-auto">
             {accounts.map((account) => {
               const selected = account.id === activeAccountId;
-              const expired = account.type !== 'offline'
+              const needsRefresh = account.type === 'microsoft'
                 && (!account.accessToken || Boolean(account.expiresAt && account.expiresAt <= Date.now()));
               return (
                 <div key={account.id} className="space-y-1">
@@ -224,18 +295,18 @@ export function TopBar() {
                               {account.type}
                             </span>
                           )}
-                          {expired && <span className="text-small text-warning">Sign in again</span>}
+                          {needsRefresh && <span className="text-small text-warning">Refresh required</span>}
                         </span>
                       </span>
                       {selected && <Check className="h-4 w-4 shrink-0 text-primary" aria-label="Active account" />}
                     </button>
-                    {expired && (
+                    {needsRefresh && (
                       <button
                         type="button"
                         className="btn-ghost px-2 py-1 text-small"
-                        onClick={() => signInAgain(account.id)}
+                        onClick={() => void refreshSavedAccount(account.id)}
                       >
-                        Sign in
+                        Refresh
                       </button>
                     )}
                     <button

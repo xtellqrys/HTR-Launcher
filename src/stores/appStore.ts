@@ -38,6 +38,9 @@ interface AppState {
   clearLaunchCancelRequest: () => void;
   launchProgress: { stage: string; progress: number } | null;
   setLaunchProgress: (progress: { stage: string; progress: number } | null) => void;
+  trayPlayRequested: boolean;
+  requestTrayPlay: () => void;
+  clearTrayPlayRequest: () => void;
 }
 
 const defaultSettings: AppSettings = {
@@ -71,7 +74,13 @@ const defaultSettings: AppSettings = {
     performanceProfile: 'balanced',
     applyLauncherTheme: true,
   },
-  window: { width: 1280, height: 800, isMaximized: false, afterLaunch: 'stay' },
+  window: {
+    width: 1280,
+    height: 800,
+    isMaximized: false,
+    afterLaunch: 'stay',
+    reopenOnGameExit: false,
+  },
 };
 
 const defaultOnboarding: OnboardingState = {
@@ -153,6 +162,9 @@ export const useAppStore = create<AppState>()(
       clearLaunchCancelRequest: () => set({ launchCancelRequested: false }),
       launchProgress: null,
       setLaunchProgress: (progress) => set({ launchProgress: progress }),
+      trayPlayRequested: false,
+      requestTrayPlay: () => set({ trayPlayRequested: true }),
+      clearTrayPlayRequest: () => set({ trayPlayRequested: false }),
     }),
     {
       name: 'tans-launcher-app',
@@ -321,27 +333,45 @@ interface VersionState {
   setSearch: (search: string) => void;
 }
 
-export const useVersionStore = create<VersionState>((set) => ({
-  versions: [],
-  manifest: null,
-  selectedVersionId: null,
-  filter: 'all',
-  search: '',
-  isLoading: false,
-  error: null,
-  fetchVersions: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      const manifest = await invokeNative<{ latest: { release: string; snapshot: string }; versions: GameVersion[] }>('fetch_version_manifest');
-      set({ manifest, versions: manifest.versions, isLoading: false });
-    } catch (error) {
-      set({ error: error instanceof Error ? error.message : 'Failed to fetch versions', isLoading: false });
-    }
-  },
-  setSelectedVersion: (id) => set({ selectedVersionId: id }),
-  setFilter: (filter) => set({ filter }),
-  setSearch: (search) => set({ search }),
-}));
+export const useVersionStore = create<VersionState>()(
+  persist(
+    (set) => ({
+      versions: [],
+      manifest: null,
+      selectedVersionId: null,
+      filter: 'all',
+      search: '',
+      isLoading: false,
+      error: null,
+      fetchVersions: async () => {
+        set({ isLoading: true, error: null });
+        try {
+          const manifest = await invokeNative<{ latest: { release: string; snapshot: string }; versions: GameVersion[] }>('fetch_version_manifest');
+          set({ manifest, versions: manifest.versions, isLoading: false });
+        } catch (error) {
+          set({ error: error instanceof Error ? error.message : 'Failed to fetch versions', isLoading: false });
+        }
+      },
+      setSelectedVersion: (id) => set({ selectedVersionId: id }),
+      setFilter: (filter) => set({ filter }),
+      setSearch: (search) => set({ search }),
+    }),
+    {
+      name: 'tans-launcher-version',
+      storage: createJSONStorage(() => localStorage),
+      version: 1,
+      partialize: (state) => ({ selectedVersionId: state.selectedVersionId }),
+      migrate: (persistedState) => {
+        const state = (persistedState ?? {}) as Partial<VersionState>;
+        return {
+          selectedVersionId: typeof state.selectedVersionId === 'string'
+            ? state.selectedVersionId
+            : null,
+        } as VersionState;
+      },
+    },
+  ),
+);
 
 interface ProfileState {
   profiles: GameProfile[];

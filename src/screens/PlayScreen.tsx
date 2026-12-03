@@ -9,7 +9,7 @@ import { useVersionStore } from '../stores/appStore';
 import { useProfileStore } from '../stores/appStore';
 import { useTexturePackStore } from '../stores/appStore';
 import { useMusicStore } from '../stores/appStore';
-import { Play, User, Box as Cube, Loader2, AlertCircle, CheckCircle, Plus, ChevronDown, Image, FolderOpen, RefreshCw, Settings as SettingsIcon, X, Shirt, Upload, RotateCcw } from 'lucide-react';
+import { Play, User, Box as Cube, Loader2, AlertCircle, CheckCircle, Plus, ChevronDown, Copy, FileText, Image, FolderOpen, RefreshCw, Settings as SettingsIcon, X, Shirt, Upload, RotateCcw } from 'lucide-react';
 import { convertFileSrc, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -30,18 +30,23 @@ import {
   authenticateOffline,
   authenticateMicrosoft,
   cancelGameLaunch,
+  getLatestCrashReport,
   deleteAccountSkin,
   getMinecraftDirectory,
   getMediaGameBridge,
   launchGame,
   listLocalVersions,
   openVersionsFolder,
+  openGameFolder,
+  openLatestLog,
   detectJava,
+  isMinecraftRunning,
   refreshAccount,
   resetMinecraftSkin,
   saveAccountSkin,
   selectFile,
   showMessage,
+  stopMinecraftGame,
   uploadMinecraftSkin,
 } from '../tauri-commands';
 
@@ -59,6 +64,8 @@ export function PlayScreen() {
     clearLaunchCancelRequest,
     requestAddAccountDialog,
     setActiveTab,
+    trayPlayRequested,
+    clearTrayPlayRequest,
     activePopoverId,
     setActivePopover,
     logs,
@@ -116,6 +123,11 @@ export function PlayScreen() {
   const [isLoadingLocalVersions, setIsLoadingLocalVersions] = useState(false);
   const [offlineUsername, setOfflineUsername] = useState('');
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [isGameRunning, setIsGameRunning] = useState(false);
+  const [isStoppingGame, setIsStoppingGame] = useState(false);
+  const [isQuickActionBusy, setIsQuickActionBusy] = useState(false);
+  const previousGameRunningRef = useRef(false);
+  const launchedProfileIdRef = useRef<string | null>(null);
   const accountSelectorRef = useRef<HTMLButtonElement>(null);
   const versionSelectorRef = useRef<HTMLButtonElement>(null);
   const profileSelectorRef = useRef<HTMLButtonElement>(null);
@@ -245,7 +257,15 @@ export function PlayScreen() {
     }
   };
 
+  const getActiveGameDirectory = async (): Promise<string> => {
+    if (!selectedVersionId) throw new Error('Select a Minecraft version first.');
+    const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory
+      || await getMinecraftDirectory();
+    return getVersionedGameDirectory(baseDirectory, getMinecraftVersion(selectedVersionId));
+  };
+
   const handleLaunch = async () => {
+    if (isLaunching || isGameRunning) return;
     const throwIfLaunchCancelled = () => {
       if (useAppStore.getState().launchCancelRequested) {
         throw new Error('Launch cancelled.');
@@ -291,10 +311,7 @@ export function PlayScreen() {
         accountForLaunch = refreshedAccount;
       }
 
-      const configuredGameDir = activeProfile?.gameDir || settings.game.gameDirectory;
-      const baseDirectory = configuredGameDir || await getMinecraftDirectory();
-      const minecraftVersion = getMinecraftVersion(selectedVersionId);
-      const gameDir = getVersionedGameDirectory(baseDirectory, minecraftVersion);
+      const gameDir = await getActiveGameDirectory();
       throwIfLaunchCancelled();
       const supportedHtrVersion = getSupportedHtrVersion(selectedVersionId);
       const javaPath = supportedHtrVersion
@@ -357,6 +374,7 @@ export function PlayScreen() {
         javaPath,
         jvmArgs,
         memory,
+        resolution: activeProfile?.resolution,
         resourcePacks: enabledPacks.map(p => p.path),
         htrTheme,
         applyLauncherTheme: settings.game.applyLauncherTheme,
@@ -367,6 +385,9 @@ export function PlayScreen() {
 
       if (result.success) {
         clearLaunchCancelRequest();
+        launchedProfileIdRef.current = activeProfileId;
+        setIsGameRunning(true);
+        previousGameRunningRef.current = true;
         addLog({ level: 'info', message: 'Game launched successfully', context: { pid: result.pid } });
         setLaunchProgress({ stage: 'Game started!', progress: 100 });
 
@@ -378,12 +399,14 @@ export function PlayScreen() {
           setIsLaunching(false);
           setLaunchProgress(null);
           if (settings.window.afterLaunch !== 'stay' && isTauri()) {
-            const windowAction = settings.window.afterLaunch === 'tray'
+            const windowAction = settings.window.afterLaunch === 'close'
+              ? getCurrentWindow().close()
+              : settings.window.afterLaunch === 'tray'
               ? getCurrentWindow().hide()
               : getCurrentWindow().minimize();
             void windowAction.catch((error: unknown) => {
               const message = error instanceof Error ? error.message : String(error);
-              addLog({ level: 'error', message: `Could not ${settings.window.afterLaunch === 'tray' ? 'hide' : 'minimize'} the launcher after game startup`, context: { error: message } });
+              addLog({ level: 'error', message: `Could not ${settings.window.afterLaunch === 'tray' || settings.window.afterLaunch === 'close' ? 'hide' : 'minimize'} the launcher after game startup`, context: { error: message } });
             });
           }
         }, 450);
@@ -411,6 +434,81 @@ export function PlayScreen() {
     }
   };
 
+  useEffect(() => {
+    if (!isTauri()) return;
+    let active = true;
+    let errorLogged = false;
+    const pollGame = async () => {
+      try {
+        const running = await isMinecraftRunning();
+        if (!active) return;
+        if (running && !launchedProfileIdRef.current) {
+          launchedProfileIdRef.current = activeProfileId;
+        }
+        if (previousGameRunningRef.current && !running && settings.window.reopenOnGameExit) {
+          await getCurrentWindow().show();
+          await getCurrentWindow().setFocus();
+        }
+        previousGameRunningRef.current = running;
+        setIsGameRunning(running);
+        errorLogged = false;
+      } catch (error) {
+        if (!errorLogged) {
+          addLog({
+            level: 'error',
+            message: 'Could not check whether Minecraft is running',
+            context: { error: error instanceof Error ? error.message : String(error) },
+          });
+          errorLogged = true;
+        }
+      }
+    };
+    void pollGame();
+    const interval = window.setInterval(() => void pollGame(), 2000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [activeProfileId, addLog, settings.window.reopenOnGameExit]);
+
+  useEffect(() => {
+    const profileId = launchedProfileIdRef.current;
+    if (!isGameRunning || !profileId) return;
+    const interval = window.setInterval(() => {
+      const currentProfile = useProfileStore.getState().profiles.find(
+        (profile) => profile.id === profileId,
+      );
+      if (currentProfile) {
+        updateProfile(profileId, {
+          playtimeSeconds: (currentProfile.playtimeSeconds || 0) + 10,
+        });
+      }
+    }, 10_000);
+    return () => window.clearInterval(interval);
+  }, [isGameRunning, updateProfile]);
+
+  useEffect(() => {
+    if (!trayPlayRequested) return;
+    clearTrayPlayRequest();
+    void handleLaunch();
+  }, [clearTrayPlayRequest, handleLaunch, trayPlayRequested]);
+
+  const handleStopGame = async () => {
+    if (isStoppingGame) return;
+    setIsStoppingGame(true);
+    try {
+      await stopMinecraftGame();
+      setIsGameRunning(false);
+      addLog({ level: 'info', message: 'Stopped Minecraft' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      addLog({ level: 'error', message: 'Could not stop Minecraft', context: { error: message } });
+      await showMessage({ title: 'Could Not Stop Minecraft', message, kind: 'error' });
+    } finally {
+      setIsStoppingGame(false);
+    }
+  };
+
   const handleCopyFailureDiagnostics = async () => {
     const diagnostics = {
       application: '.gg/htrdx',
@@ -431,6 +529,48 @@ export function PlayScreen() {
       const message = error instanceof Error ? error.message : String(error);
       addLog({ level: 'error', message: 'Could not copy launch diagnostics', context: { error: message } });
       await showMessage({ title: 'Copy Diagnostics Failed', message, kind: 'error' });
+    }
+  };
+
+  const handleOpenGameFolder = async () => {
+    setIsQuickActionBusy(true);
+    try {
+      await openGameFolder(await getActiveGameDirectory());
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await showMessage({ title: 'Could Not Open Game Folder', message, kind: 'error' });
+    } finally {
+      setIsQuickActionBusy(false);
+    }
+  };
+
+  const handleOpenLatestLog = async () => {
+    setIsQuickActionBusy(true);
+    try {
+      await openLatestLog(await getActiveGameDirectory());
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await showMessage({ title: 'Could Not Open Latest Log', message, kind: 'error' });
+    } finally {
+      setIsQuickActionBusy(false);
+    }
+  };
+
+  const handleCopyCrashReport = async () => {
+    setIsQuickActionBusy(true);
+    try {
+      const report = await getLatestCrashReport(await getActiveGameDirectory());
+      if (!report) {
+        await showMessage({ title: 'No Crash Report', message: 'No Minecraft crash report was found for this profile.', kind: 'info' });
+        return;
+      }
+      await navigator.clipboard.writeText(report);
+      addLog({ level: 'info', message: 'Latest Minecraft crash report copied to clipboard' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await showMessage({ title: 'Could Not Copy Crash Report', message, kind: 'error' });
+    } finally {
+      setIsQuickActionBusy(false);
     }
   };
 
@@ -1257,7 +1397,9 @@ export function PlayScreen() {
                 <span className={`h-2 w-2 rounded-full ${canLaunch && !isLaunching ? 'bg-success' : 'bg-text-subtle'}`} aria-hidden="true" />
                 {isLaunching
                   ? launchProgress?.stage || 'Launching...'
-                  : canLaunch
+                  : isGameRunning
+                    ? 'Minecraft is running'
+                    : canLaunch
                     ? 'Ready to launch'
                     : !activeAccount
                       ? 'Add an account to play'
@@ -1269,7 +1411,8 @@ export function PlayScreen() {
                 <button
                   type="button"
                   onClick={handleLaunch}
-                  disabled={isLaunching || !canLaunch}
+                  disabled={isLaunching || isGameRunning || !canLaunch}
+                  data-launch-game
                   className={[
                     'btn-primary launch-button min-h-12 flex-1 justify-center gap-2 rounded-xl px-6 py-3 text-body',
                     isLaunching ? 'launch-button--active' : '',
@@ -1280,11 +1423,25 @@ export function PlayScreen() {
                     <CheckCircle className="h-5 w-5" />
                   ) : isLaunching ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : isGameRunning ? (
+                    <CheckCircle className="h-5 w-5" />
                   ) : (
                     <Play className="h-5 w-5" />
                   )}
-                  <span>{isLaunching ? 'Launching...' : 'Play'}</span>
+                  <span>{isLaunching ? 'Launching...' : isGameRunning ? 'Running' : 'Play'}</span>
                 </button>
+                {isGameRunning && !isLaunching && (
+                  <button
+                    type="button"
+                    onClick={() => void handleStopGame()}
+                    disabled={isStoppingGame}
+                    className="btn-secondary h-12 shrink-0 text-danger"
+                    aria-label="Stop Minecraft"
+                  >
+                    {isStoppingGame ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                    <span className="ml-2">{isStoppingGame ? 'Stopping…' : 'Stop'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setActiveTab('settings')}
@@ -1351,6 +1508,36 @@ export function PlayScreen() {
               </div>
             )}
           </section>
+
+          <div className="flex flex-wrap gap-2" aria-label="Game troubleshooting shortcuts">
+            <button
+              type="button"
+              onClick={() => void handleOpenGameFolder()}
+              disabled={!selectedVersionId || isQuickActionBusy}
+              className="btn-secondary text-caption"
+            >
+              <FolderOpen className="mr-2 h-4 w-4" />
+              Open game folder
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenLatestLog()}
+              disabled={!selectedVersionId || isQuickActionBusy}
+              className="btn-secondary text-caption"
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              View latest log
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCopyCrashReport()}
+              disabled={!selectedVersionId || isQuickActionBusy}
+              className="btn-secondary text-caption"
+            >
+              <Copy className="mr-2 h-4 w-4" />
+              Copy crash report
+            </button>
+          </div>
 
           {enabledPacks.length > 0 && (
             <div className="glass-surface rounded-lg p-4">

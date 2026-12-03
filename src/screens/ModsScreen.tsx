@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Download, ExternalLink, FolderOpen, Loader2, Search, ShieldCheck, Trash2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Download, ExternalLink, FolderOpen, Loader2, Search, ShieldCheck, Trash2, X } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { useAppStore, useProfileStore, useVersionStore } from '../stores/appStore';
@@ -111,8 +111,18 @@ const performanceMods = [
   { projectId: '5ZwdcRci', purpose: 'Immediate-mode rendering optimizations' },
 ] as const;
 
-const popularModsCache = new Map<string, { cachedAt: number; results: ModResult[] }>();
+const popularModsCache = new Map<string, {
+  cachedAt: number;
+  results: ModResult[];
+  totalCount: number;
+}>();
 const POPULAR_MODS_CACHE_TTL = 5 * 60 * 1000;
+const modSearchResultsCache = new Map<string, {
+  cachedAt: number;
+  results: ModResult[];
+  totalCount: number;
+}>();
+const MOD_SEARCH_CACHE_TTL = 3 * 60 * 1000;
 const modrinthGameVersionTagsCache = new Map<string, GameVersionTag[]>();
 const modInstallVersionsCache = new Map<string, { cachedAt: number; versions: ModInstallVersion[] }>();
 const MOD_INSTALL_CACHE_TTL = 3 * 60 * 1000;
@@ -300,6 +310,7 @@ interface TrackedMod {
   installedVersion: string;
   latestVersion?: string;
   updateAvailable?: boolean;
+  updateCheckError?: string;
 }
 
 function normalizeModFileName(fileName: string): string {
@@ -380,6 +391,62 @@ function getMinecraftCompatibilityWarning(mod: InstalledMod, minecraftVersion: s
 type ModResult =
   | { provider: 'modrinth'; project: ModrinthProject }
   | { provider: 'curseforge'; project: CurseForgeMod };
+
+interface ModrinthSearchResponse {
+  hits: ModrinthProject[];
+  total_hits: number;
+}
+
+function cacheModSearchResults(
+  key: string,
+  value: { results: ModResult[]; totalCount: number },
+): void {
+  const now = Date.now();
+  for (const [cachedKey, cached] of modSearchResultsCache) {
+    if (now - cached.cachedAt >= MOD_SEARCH_CACHE_TTL) {
+      modSearchResultsCache.delete(cachedKey);
+    }
+  }
+  while (modSearchResultsCache.size >= 100) {
+    const oldestKey = modSearchResultsCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    modSearchResultsCache.delete(oldestKey);
+  }
+  modSearchResultsCache.set(key, { ...value, cachedAt: now });
+}
+
+async function searchModrinth(
+  query: string,
+  mcVersion: string,
+  loader: string,
+  offset: number,
+  popular = false,
+): Promise<{ results: ModResult[]; totalCount: number }> {
+  const facets = JSON.stringify([
+    [`versions:${mcVersion}`],
+    [`categories:${loader}`],
+    ['project_type:mod'],
+  ]);
+  const params = new URLSearchParams({
+    query: query.trim(),
+    limit: '20',
+    offset: String(offset),
+    facets,
+  });
+  if (popular) params.set('index', 'downloads');
+  const response = await fetch(`https://api.modrinth.com/v2/search?${params}`, {
+    headers: { 'User-Agent': 'HTRLauncher/1.0.13' },
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`Modrinth search failed (${response.status})${body ? `: ${body.slice(0, 500)}` : ''}.`);
+  }
+  const data = await response.json() as ModrinthSearchResponse;
+  return {
+    results: data.hits.map((project) => ({ provider: 'modrinth', project })),
+    totalCount: data.total_hits,
+  };
+}
 
 function getProfileLoader(versionId: string): string {
   if (versionId.startsWith('forge-')) return 'forge';
@@ -465,6 +532,9 @@ function ModsManager({ view }: { view: ModsView }) {
   const [installedModsFilter, setInstalledModsFilter] = useState('');
   const [provider, setProvider] = useState<'modrinth' | 'curseforge'>('modrinth');
   const [results, setResults] = useState<ModResult[]>([]);
+  const [totalSearchResults, setTotalSearchResults] = useState(0);
+  const [searchPageIndex, setSearchPageIndex] = useState(0);
+  const [sourceNotice, setSourceNotice] = useState<string | null>(null);
   const [modrinthInstalledResults, setModrinthInstalledResults] = useState<Record<string, InstalledMod>>({});
   const [modrinthMetadataBySha1, setModrinthMetadataBySha1] = useState<Record<string, ModrinthProjectMetadata>>({});
   const [checkingInstalledResults, setCheckingInstalledResults] = useState(false);
@@ -503,6 +573,7 @@ function ModsManager({ view }: { view: ModsView }) {
   const installCloseButtonRef = useRef<HTMLButtonElement>(null);
   const modalFocusRef = useRef<HTMLElement>(null);
   const installedModsRequestRef = useRef(0);
+  const searchRequestRef = useRef(0);
   const installDialogRef = useRef<HTMLElement>(null);
   const wasUninstallDialogOpenRef = useRef(false);
   const lastSearchKeyRef = useRef('');
@@ -820,6 +891,56 @@ function ModsManager({ view }: { view: ModsView }) {
   }, [selectedVersionId, gameDir, installedMods, addLog]);
 
   useEffect(() => {
+    if (!selectedVersionId || !gameDir || !isTauri()) return;
+    let cancelled = false;
+    const tracked = trackedMods.filter((mod) =>
+      mod.gameDir === gameDir &&
+      mod.provider === 'curseforge' &&
+      !!mod.projectId &&
+      installedMods.some((installed) => installed.fileName === mod.fileName),
+    );
+    void Promise.all(tracked.map(async (mod) => {
+      try {
+        const cacheKey = `curseforge:${mod.projectId}:${mcVersion}:${selectedLoader}`;
+        const cached = modInstallVersionsCache.get(cacheKey);
+        const versions = cached && Date.now() - cached.cachedAt < MOD_INSTALL_CACHE_TTL
+          ? cached.versions
+          : mapCurseForgeInstallVersions(await getCurseForgeModFiles(
+            Number(mod.projectId),
+            mcVersion,
+            selectedLoader,
+          ));
+        if (!cached || Date.now() - cached.cachedAt >= MOD_INSTALL_CACHE_TTL) {
+          modInstallVersionsCache.set(cacheKey, { cachedAt: Date.now(), versions });
+        }
+        const latest = versions.find((version) => version.channel === 'Release') || versions[0];
+        if (!latest || cancelled) return;
+        setTrackedMods((current) => current.map((item) =>
+          item.gameDir === mod.gameDir && item.fileName === mod.fileName
+            ? {
+              ...item,
+              latestVersion: latest.versionNumber,
+              updateAvailable: latest.fileName !== item.fileName,
+              updateCheckError: undefined,
+            }
+            : item,
+        ));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!cancelled) {
+          setTrackedMods((current) => current.map((item) =>
+            item.gameDir === mod.gameDir && item.fileName === mod.fileName
+              ? { ...item, updateCheckError: message }
+              : item,
+          ));
+          addLog({ level: 'warn', message: `Could not check CurseForge updates for ${mod.name}`, context: { error: message } });
+        }
+      }
+    }));
+    return () => { cancelled = true; };
+  }, [selectedVersionId, gameDir, installedMods, mcVersion, selectedLoader, addLog]);
+
+  useEffect(() => {
     const modrinthProjects = results.filter(
       (result): result is Extract<ModResult, { provider: 'modrinth' }> => result.provider === 'modrinth',
     );
@@ -900,87 +1021,190 @@ function ModsManager({ view }: { view: ModsView }) {
     return () => { cancelled = true; };
   }, [installedMods, modrinthMetadataBySha1]);
 
-  const handleSearch = useCallback(async (searchTerm: string) => {
-    const searchKey = `${provider}:${mcVersion}:${selectedLoader}:${searchTerm.trim()}`;
+  const handleSearch = useCallback(async (searchTerm: string, pageIndex = searchPageIndex) => {
+    const requestId = ++searchRequestRef.current;
+    const trimmedSearch = searchTerm.trim();
+    const searchKey = `${provider}:${mcVersion}:${selectedLoader}:${pageIndex}:${trimmedSearch}`;
     lastSearchKeyRef.current = searchKey;
     if (!selectedVersionId) {
       setSearchError('Select a Minecraft version on the Play page before searching for compatible mods.');
       return;
     }
-    if (!searchTerm.trim()) return;
+    if (!trimmedSearch) return;
+    const cacheKey = `search:${searchKey}`;
+    const cached = modSearchResultsCache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < MOD_SEARCH_CACHE_TTL) {
+      if (requestId !== searchRequestRef.current) return;
+      setResults(cached.results);
+      setTotalSearchResults(cached.totalCount);
+      setSearchError(null);
+      setSourceNotice(provider === 'curseforge' && cached.results.some((result) => result.provider === 'modrinth')
+        ? 'Showing cached Modrinth fallback results because CurseForge was unavailable.'
+        : null);
+      setIsSearching(false);
+      return;
+    }
     setIsSearching(true);
     setResults([]);
+    setTotalSearchResults(0);
     setSearchError(null);
+    setSourceNotice(null);
     try {
+      let page: { results: ModResult[]; totalCount: number };
       if (provider === 'curseforge') {
-        const mods = await searchCurseForge(searchTerm.trim(), mcVersion, selectedLoader);
-        setResults(mods.map((project) => ({ provider, project })));
-        return;
+        try {
+          const curseForgePage = await searchCurseForge(
+            trimmedSearch,
+            mcVersion,
+            selectedLoader,
+            false,
+            pageIndex * 20,
+          );
+          if (requestId !== searchRequestRef.current) return;
+          page = {
+            results: curseForgePage.results.map((project) => ({ provider: 'curseforge', project })),
+            totalCount: curseForgePage.totalCount,
+          };
+        } catch (curseForgeError) {
+          const curseForgeMessage = curseForgeError instanceof Error
+            ? curseForgeError.message
+            : String(curseForgeError);
+          try {
+            page = await searchModrinth(trimmedSearch, mcVersion, selectedLoader, pageIndex * 20);
+            if (requestId !== searchRequestRef.current) return;
+          } catch (modrinthError) {
+            const modrinthMessage = modrinthError instanceof Error
+              ? modrinthError.message
+              : String(modrinthError);
+            throw new Error(`CurseForge failed: ${curseForgeMessage}. Modrinth fallback failed: ${modrinthMessage}`);
+          }
+          setSourceNotice(`CurseForge failed: ${curseForgeMessage} Showing Modrinth results instead.`);
+          addLog({
+            level: 'warn',
+            message: 'CurseForge search failed; showing Modrinth fallback results',
+            context: { error: curseForgeMessage, query: trimmedSearch },
+          });
+        }
+      } else {
+        page = await searchModrinth(trimmedSearch, mcVersion, selectedLoader, pageIndex * 20);
+        if (requestId !== searchRequestRef.current) return;
       }
-      const facets = JSON.stringify([[`versions:${mcVersion}`], [`categories:${selectedLoader}`], ['project_type:mod']]);
-      const response = await fetch(
-        `https://api.modrinth.com/v2/search?query=${encodeURIComponent(searchTerm.trim())}&limit=20&facets=${encodeURIComponent(facets)}`,
-        { headers: { 'User-Agent': 'HTRLauncher/1.0.13' } },
-      );
-      if (!response.ok) throw new Error(`Modrinth search failed (${response.status}).`);
-      const data = await response.json() as { hits: ModrinthProject[] };
-      setResults(data.hits.map((project) => ({ provider, project })));
+      if (requestId !== searchRequestRef.current) return;
+      cacheModSearchResults(cacheKey, {
+        results: page.results,
+        totalCount: page.totalCount,
+      });
+      setResults(page.results);
+      setTotalSearchResults(page.totalCount);
     } catch (error) {
+      if (requestId !== searchRequestRef.current) return;
       const message = error instanceof Error ? error.message : String(error);
       setSearchError(message);
       addLog({ level: 'error', message: 'Mod search failed', context: { provider, error: message } });
     } finally {
-      setIsSearching(false);
+      if (requestId === searchRequestRef.current) setIsSearching(false);
     }
-  }, [addLog, mcVersion, provider, selectedLoader, selectedVersionId]);
+  }, [addLog, mcVersion, provider, searchPageIndex, selectedLoader, selectedVersionId]);
 
   const loadPopularMods = useCallback(async () => {
+    const requestId = ++searchRequestRef.current;
     if (!selectedVersionId || !mcVersion) {
       setSearchError('Select a Minecraft version on the Play page to browse compatible mods.');
       setResults([]);
       return;
     }
-    const cacheKey = `${provider}:${mcVersion}:${selectedLoader}`;
+    const cacheKey = `${provider}:${mcVersion}:${selectedLoader}:${searchPageIndex}`;
     const cached = popularModsCache.get(cacheKey);
     if (cached && Date.now() - cached.cachedAt < POPULAR_MODS_CACHE_TTL) {
+      if (requestId !== searchRequestRef.current) return;
       setResults(cached.results);
+      setTotalSearchResults(cached.totalCount);
       setSearchError(null);
+      setSourceNotice(provider === 'curseforge' && cached.results.some((result) => result.provider === 'modrinth')
+        ? 'Showing cached Modrinth fallback results because CurseForge was unavailable.'
+        : null);
+      setIsSearching(false);
+      return;
+    }
+    const searchCacheKey = `popular:${cacheKey}`;
+    const searchCached = modSearchResultsCache.get(searchCacheKey);
+    if (searchCached && Date.now() - searchCached.cachedAt < MOD_SEARCH_CACHE_TTL) {
+      if (requestId !== searchRequestRef.current) return;
+      setResults(searchCached.results);
+      setTotalSearchResults(searchCached.totalCount);
+      setSearchError(null);
+      setSourceNotice(provider === 'curseforge' && searchCached.results.some((result) => result.provider === 'modrinth')
+        ? 'Showing cached Modrinth fallback results because CurseForge was unavailable.'
+        : null);
       setIsSearching(false);
       return;
     }
     setIsSearching(true);
     setSearchError(null);
     setResults([]);
+    setTotalSearchResults(0);
+    setSourceNotice(null);
     try {
-      let popular: ModResult[];
+      let page: { results: ModResult[]; totalCount: number };
       if (provider === 'curseforge') {
-        const mods = await searchCurseForge('', mcVersion, selectedLoader, true);
-        popular = mods.map((project) => ({ provider, project }));
+        try {
+          const curseForgePage = await searchCurseForge(
+            '',
+            mcVersion,
+            selectedLoader,
+            true,
+            searchPageIndex * 20,
+          );
+          if (requestId !== searchRequestRef.current) return;
+          page = {
+            results: curseForgePage.results.map((project) => ({ provider: 'curseforge', project })),
+            totalCount: curseForgePage.totalCount,
+          };
+        } catch (curseForgeError) {
+          const curseForgeMessage = curseForgeError instanceof Error
+            ? curseForgeError.message
+            : String(curseForgeError);
+          try {
+            page = await searchModrinth('', mcVersion, selectedLoader, searchPageIndex * 20, true);
+            if (requestId !== searchRequestRef.current) return;
+          } catch (modrinthError) {
+            const modrinthMessage = modrinthError instanceof Error
+              ? modrinthError.message
+              : String(modrinthError);
+            throw new Error(`CurseForge failed: ${curseForgeMessage}. Modrinth fallback failed: ${modrinthMessage}`);
+          }
+          setSourceNotice(`CurseForge failed: ${curseForgeMessage} Showing Modrinth's most-downloaded mods instead.`);
+          addLog({
+            level: 'warn',
+            message: 'CurseForge popular-mod request failed; showing Modrinth fallback results',
+            context: { error: curseForgeMessage },
+          });
+        }
       } else {
-        const facets = JSON.stringify([[`versions:${mcVersion}`], [`categories:${selectedLoader}`], ['project_type:mod']]);
-        const params = new URLSearchParams({
-          query: '',
-          index: 'downloads',
-          limit: '12',
-          facets,
-        });
-        const response = await fetch(`https://api.modrinth.com/v2/search?${params}`, {
-          headers: { 'User-Agent': 'HTRLauncher/1.0.13' },
-        });
-        if (!response.ok) throw new Error(`Modrinth popular mods request failed (${response.status}).`);
-        const data = await response.json() as { hits: ModrinthProject[] };
-        popular = data.hits.map((project) => ({ provider, project }));
+        page = await searchModrinth('', mcVersion, selectedLoader, searchPageIndex * 20, true);
+        if (requestId !== searchRequestRef.current) return;
       }
-      popularModsCache.set(cacheKey, { cachedAt: Date.now(), results: popular });
-      setResults(popular);
+      if (requestId !== searchRequestRef.current) return;
+      popularModsCache.set(cacheKey, {
+        cachedAt: Date.now(),
+        results: page.results,
+        totalCount: page.totalCount,
+      });
+      cacheModSearchResults(searchCacheKey, {
+        results: page.results,
+        totalCount: page.totalCount,
+      });
+      setResults(page.results);
+      setTotalSearchResults(page.totalCount);
     } catch (error) {
+      if (requestId !== searchRequestRef.current) return;
       const message = error instanceof Error ? error.message : String(error);
       setSearchError(message);
       addLog({ level: 'error', message: 'Could not load popular mods', context: { provider, error: message } });
     } finally {
-      setIsSearching(false);
+      if (requestId === searchRequestRef.current) setIsSearching(false);
     }
-  }, [addLog, mcVersion, provider, selectedLoader, selectedVersionId]);
+  }, [addLog, mcVersion, provider, searchPageIndex, selectedLoader, selectedVersionId]);
 
   useEffect(() => {
     if (view !== 'find') return;
@@ -988,15 +1212,15 @@ function ModsManager({ view }: { view: ModsView }) {
       void loadPopularMods();
       return;
     }
-    const searchKey = `${provider}:${mcVersion}:${selectedLoader}:${query.trim()}`;
+    const searchKey = `${provider}:${mcVersion}:${selectedLoader}:${searchPageIndex}:${query.trim()}`;
     if (lastSearchKeyRef.current === searchKey) return;
     const timeout = window.setTimeout(() => {
       if (lastSearchKeyRef.current === searchKey) return;
       lastSearchKeyRef.current = searchKey;
-      void handleSearch(query);
+      void handleSearch(query, searchPageIndex);
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [handleSearch, loadPopularMods, mcVersion, provider, query, selectedLoader, view]);
+  }, [handleSearch, loadPopularMods, mcVersion, provider, query, searchPageIndex, selectedLoader, view]);
 
   const openInstallDialog = (result: ModResult, existing?: TrackedMod) => {
     setInstallTarget({ result, existing });
@@ -1131,9 +1355,20 @@ function ModsManager({ view }: { view: ModsView }) {
   const completeSelectedModVersionInstall = async (
     target: ModInstallTarget,
     selectedVersion: ModInstallVersion,
+    options?: {
+      gameVersion: string;
+      loader: string;
+      includeRequiredDependencies: boolean;
+      requiredDependencies: string[];
+      notifyOnError?: boolean;
+    },
   ) => {
     const result = target.result;
     const resultId = result.provider === 'modrinth' ? result.project.project_id : String(result.project.id);
+    const gameVersion = options?.gameVersion ?? selectedInstallGameVersion;
+    const loader = options?.loader ?? selectedInstallLoader;
+    const shouldInstallDependencies = options?.includeRequiredDependencies ?? includeRequiredDependencies;
+    const dependencies = options?.requiredDependencies ?? requiredDependencies;
     setIsInstallingSelectedVersion(true);
     setInstalling(resultId);
     try {
@@ -1152,10 +1387,10 @@ function ModsManager({ view }: { view: ModsView }) {
         if (!selectedVersion.modrinthVersion) throw new Error('Selected Modrinth file metadata is missing.');
         const tree = await resolveModrinthDependencies(
           result.project.project_id,
-          selectedInstallGameVersion,
-          selectedInstallLoader as ModLoader,
+          gameVersion,
+          loader as ModLoader,
           selectedVersion.modrinthVersion,
-          includeRequiredDependencies,
+          shouldInstallDependencies,
         );
         const installedFiles = new Map(
           (await listInstalledMods(gameDir)).map((installed) => [installed.fileName, installed]),
@@ -1183,14 +1418,14 @@ function ModsManager({ view }: { view: ModsView }) {
           ]);
         }
       } else {
-        if (includeRequiredDependencies && requiredDependencies.length > 0) {
+        if (shouldInstallDependencies && dependencies.length > 0) {
           const alreadyInstalled = new Set((await listInstalledMods(gameDir)).map((mod) => mod.fileName));
-          for (const dependencyId of requiredDependencies) {
+          for (const dependencyId of dependencies) {
             const numericDependencyId = Number(dependencyId);
             if (!Number.isSafeInteger(numericDependencyId)) continue;
             const [dependencyDetails, dependencyFiles] = await Promise.all([
               getCurseForgeModDetails(numericDependencyId),
-              getCurseForgeModFiles(numericDependencyId, selectedInstallGameVersion, selectedInstallLoader),
+              getCurseForgeModFiles(numericDependencyId, gameVersion, loader),
             ]);
             const dependencyVersion = mapCurseForgeInstallVersions(dependencyFiles)
               .find((version) => version.channel === 'Release') || mapCurseForgeInstallVersions(dependencyFiles)[0];
@@ -1259,6 +1494,9 @@ function ModsManager({ view }: { view: ModsView }) {
       const message = error instanceof Error ? error.message : String(error);
       addLog({ level: 'error', message: 'Mod installation failed', context: { error: message } });
       setInstallDialogError(message);
+      if (options?.notifyOnError) {
+        await showMessage({ title: 'Mod Update Failed', message, kind: 'error' });
+      }
     } finally {
       setIsInstallingSelectedVersion(false);
       setInstalling(null);
@@ -1630,9 +1868,14 @@ function ModsManager({ view }: { view: ModsView }) {
             type="button"
             aria-pressed={provider === 'modrinth'}
             onClick={() => {
+              searchRequestRef.current += 1;
+              setIsSearching(false);
               setProvider('modrinth');
+              setSearchPageIndex(0);
               setResults([]);
+              setTotalSearchResults(0);
               setSearchError(null);
+              setSourceNotice(null);
             }}
             className={provider === 'modrinth' ? 'btn-primary' : 'btn-secondary'}
           >
@@ -1642,9 +1885,14 @@ function ModsManager({ view }: { view: ModsView }) {
             type="button"
             aria-pressed={provider === 'curseforge'}
             onClick={() => {
+              searchRequestRef.current += 1;
+              setIsSearching(false);
               setProvider('curseforge');
+              setSearchPageIndex(0);
               setResults([]);
+              setTotalSearchResults(0);
               setSearchError(null);
+              setSourceNotice(null);
             }}
             className={provider === 'curseforge' ? 'btn-primary' : 'btn-secondary'}
           >
@@ -1672,10 +1920,15 @@ function ModsManager({ view }: { view: ModsView }) {
           <input
             value={query}
             onChange={(event) => {
+              searchRequestRef.current += 1;
+              setIsSearching(false);
               setQuery(event.target.value);
+              setSearchPageIndex(0);
               lastSearchKeyRef.current = '';
               setResults([]);
+              setTotalSearchResults(0);
               setSearchError(null);
+              setSourceNotice(null);
             }}
             className="input flex-1"
             placeholder="Search mods"
@@ -1691,8 +1944,13 @@ function ModsManager({ view }: { view: ModsView }) {
       {view === 'find' && <section id="mod-search-results" className="scroll-mt-6 space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-title font-semibold">{query.trim() ? 'Search results' : 'Popular mods'}</h2>
-          {results.length > 0 && <span className="text-caption text-text-muted">{results.length} found</span>}
+          {results.length > 0 && <span className="text-caption text-text-muted">{totalSearchResults.toLocaleString()} found</span>}
         </div>
+        {sourceNotice && (
+          <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-caption text-warning" role="status">
+            {sourceNotice}
+          </p>
+        )}
         {results.map((result) => {
           const id = result.provider === 'modrinth' ? result.project.project_id : String(result.project.id);
           const name = result.provider === 'modrinth' ? result.project.title : result.project.name;
@@ -1778,6 +2036,31 @@ function ModsManager({ view }: { view: ModsView }) {
             {query.trim() ? 'No compatible projects found. Try a different search.' : 'No popular mods were found for this version and loader.'}
           </p>
         )}
+        {totalSearchResults > 20 && (
+          <nav className="flex items-center justify-center gap-3 pt-2" aria-label="Mod search pages">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={isSearching || searchPageIndex === 0}
+              onClick={() => setSearchPageIndex((index) => Math.max(0, index - 1))}
+            >
+              <ChevronLeft className="mr-1 h-4 w-4" />
+              Previous
+            </button>
+            <span className="text-caption text-text-muted">
+              Page {searchPageIndex + 1} of {Math.ceil(totalSearchResults / 20)}
+            </span>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={isSearching || (searchPageIndex + 1) * 20 >= totalSearchResults}
+              onClick={() => setSearchPageIndex((index) => index + 1)}
+            >
+              Next
+              <ChevronRight className="ml-1 h-4 w-4" />
+            </button>
+          </nav>
+        )}
       </section>}
 
       {view === 'installed' && <section id="installed-mods" className="scroll-mt-6 space-y-3 border-t border-border pt-6">
@@ -1860,8 +2143,8 @@ function ModsManager({ view }: { view: ModsView }) {
             projectId: modrinthMetadata.id,
             installedVersion: 'Unknown',
           } : undefined);
-          const handleChangeVersion = () => {
-            if (!knownSource?.projectId) return;
+          const createKnownModResult = (): ModResult | undefined => {
+            if (!knownSource?.projectId) return undefined;
             const result: ModResult = knownSource.provider === 'modrinth'
               ? {
                 provider: 'modrinth',
@@ -1884,8 +2167,47 @@ function ModsManager({ view }: { view: ModsView }) {
                   downloadCount: 0,
                 },
               };
-            if (result.provider === 'curseforge' && !Number.isFinite(result.project.id)) return;
+            if (result.provider === 'curseforge' && !Number.isFinite(result.project.id)) return undefined;
+            return result;
+          };
+          const handleChangeVersion = () => {
+            const result = createKnownModResult();
+            if (!result || !knownSource) return;
             openInstallDialog(result, knownSource);
+          };
+          const handleUpdateTrackedMod = async () => {
+            const result = createKnownModResult();
+            if (!result || !knownSource) return;
+            try {
+              const versions = result.provider === 'modrinth'
+                ? mapModrinthInstallVersions(await fetchCompatibleModrinthVersions(
+                  result.project.project_id,
+                  mcVersion,
+                  selectedLoader as ModLoader,
+                ))
+                : mapCurseForgeInstallVersions(await getCurseForgeModFiles(
+                  result.project.id,
+                  mcVersion,
+                  selectedLoader,
+                ));
+              const latest = versions.find((version) => version.channel === 'Release') || versions[0];
+              if (!latest) throw new Error('No compatible update is available for this Minecraft version and loader.');
+              await completeSelectedModVersionInstall(
+                { result, existing: knownSource },
+                latest,
+                {
+                  gameVersion: mcVersion,
+                  loader: selectedLoader,
+                  includeRequiredDependencies: true,
+                  requiredDependencies: latest.requiredDependencies,
+                  notifyOnError: true,
+                },
+              );
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error);
+              addLog({ level: 'error', message: `Could not update ${knownSource.name}`, context: { error: message } });
+              await showMessage({ title: 'Mod Update Failed', message, kind: 'error' });
+            }
           };
             return (
             <li key={`${fileName}:${enabled}`} className="card flex flex-wrap items-center gap-4 rounded-lg p-4 text-small">
@@ -1907,7 +2229,13 @@ function ModsManager({ view }: { view: ModsView }) {
                     {tracked?.provider === 'modrinth' && (
                       <> · Latest: {tracked.latestVersion || 'Checking…'} · {tracked.updateAvailable ? 'Update available' : tracked.latestVersion ? 'Up to date' : 'Status unknown'}</>
                     )}
-                    {tracked?.provider === 'curseforge' && <> · Update status unavailable from current CurseForge results</>}
+                    {tracked?.provider === 'curseforge' && (
+                      <> · {tracked.updateCheckError
+                        ? 'Update check failed'
+                        : tracked.latestVersion
+                          ? `Latest: ${tracked.latestVersion} · ${tracked.updateAvailable ? 'Update available' : 'Up to date'}`
+                          : 'Checking for updates…'}</>
+                    )}
                     {tracked?.name && <div className="text-caption text-text-subtle">{fileName}</div>}
                   </div>
                 </div>
@@ -1917,9 +2245,9 @@ function ModsManager({ view }: { view: ModsView }) {
                       type="button"
                       className="btn-secondary px-2 py-1 text-caption"
                       disabled={installing !== null || togglingMod !== null || uninstallingMod !== null || !gameDir}
-                      onClick={handleChangeVersion}
+                      onClick={tracked?.updateAvailable ? () => void handleUpdateTrackedMod() : handleChangeVersion}
                     >
-                      Change version
+                      {tracked?.updateAvailable ? 'Update' : 'Change version'}
                     </button>
                   )}
                   <label className="flex items-center gap-2 text-caption text-text-muted">

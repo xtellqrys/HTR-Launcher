@@ -65,7 +65,9 @@ const isAppSettings = (value: unknown): value is AppSettings => {
     (window.afterLaunch === undefined ||
       window.afterLaunch === 'stay' ||
       window.afterLaunch === 'minimize' ||
-      window.afterLaunch === 'tray')
+      window.afterLaunch === 'tray' ||
+      window.afterLaunch === 'close') &&
+    (window.reopenOnGameExit === undefined || typeof window.reopenOnGameExit === 'boolean')
   );
 };
 
@@ -323,7 +325,13 @@ export function SettingsScreen() {
           performanceProfile: 'balanced',
           applyLauncherTheme: true,
         },
-        window: { width: 1280, height: 800, isMaximized: false, afterLaunch: 'stay' },
+        window: {
+          width: 1280,
+          height: 800,
+          isMaximized: false,
+          afterLaunch: 'stay',
+          reopenOnGameExit: false,
+        },
       });
       addLog({ level: 'info', message: 'Settings reset to defaults' });
     }
@@ -389,6 +397,7 @@ export function SettingsScreen() {
           height: config.window.height,
           isMaximized: config.window.isMaximized,
           afterLaunch: config.window.afterLaunch ?? 'stay',
+          reopenOnGameExit: config.window.reopenOnGameExit ?? false,
         },
       });
       addLog({ level: 'info', message: 'Settings imported', context: { path } });
@@ -838,15 +847,28 @@ export function SettingsScreen() {
             onChange={(value) => updateSettings({
               window: {
                 ...settings.window,
-                afterLaunch: value === 'minimize' || value === 'tray' ? value : 'stay',
+                 afterLaunch: value === 'minimize' || value === 'tray' || value === 'close'
+                 ? value
+                 : 'stay',
               },
             })}
             options={[
               { value: 'stay', label: 'Keep .gg/htrdx open' },
               { value: 'minimize', label: 'Minimize .gg/htrdx' },
               { value: 'tray', label: 'Hide to system tray' },
+              { value: 'close', label: 'Close window to system tray' },
             ]}
           />
+          <label className="flex items-center gap-3 rounded-lg border border-border p-3 text-small">
+            <input
+              type="checkbox"
+              checked={settings.window.reopenOnGameExit}
+              onChange={(event) => updateSettings({
+                window: { ...settings.window, reopenOnGameExit: event.target.checked },
+              })}
+            />
+            <span>Reopen the launcher when Minecraft exits</span>
+          </label>
         </section>
 
         <section id="settings-game-java" className="scroll-mt-6 space-y-5 border-b border-border pb-7 last:border-0 last:pb-0">

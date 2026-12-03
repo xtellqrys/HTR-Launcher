@@ -40,6 +40,13 @@ const HTR_FABRIC_VERSION_OPTIONS = HTR_CLIENT_VERSIONS.flatMap((version) => {
 });
 const DEFAULT_HTR_FABRIC_VERSION = getHtrFabricProfileId('1.21.11') || '';
 
+function formatPlaytime(seconds = 0): string {
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return hours > 0 ? `${hours}h ${remainingMinutes}m` : `${remainingMinutes}m`;
+}
+
 export function ProfilesScreen() {
   const { activeTab, setActiveTab, addLog, settings } = useAppStore();
   const { profiles, activeProfileId, createProfile, updateProfile, deleteProfile, setActiveProfile } = useProfileStore();
@@ -62,6 +69,8 @@ export function ProfilesScreen() {
     javaArgs: '',
     minMemory: 512,
     maxMemory: 4096,
+    resolutionWidth: 0,
+    resolutionHeight: 0,
     resourcePacks: [] as string[],
   });
 
@@ -75,6 +84,9 @@ export function ProfilesScreen() {
         gameDir: formData.gameDir,
         javaArgs: formData.javaArgs,
         memory: { min: formData.minMemory, max: formData.maxMemory },
+        resolution: formData.resolutionWidth > 0 && formData.resolutionHeight > 0
+          ? { width: formData.resolutionWidth, height: formData.resolutionHeight }
+          : undefined,
         resourcePacks: formData.resourcePacks,
       });
       setEditingProfile(null);
@@ -86,6 +98,9 @@ export function ProfilesScreen() {
         gameDir: formData.gameDir,
         javaArgs: formData.javaArgs,
         memory: { min: formData.minMemory, max: formData.maxMemory },
+        resolution: formData.resolutionWidth > 0 && formData.resolutionHeight > 0
+          ? { width: formData.resolutionWidth, height: formData.resolutionHeight }
+          : undefined,
         resourcePacks: formData.resourcePacks,
         isDefault: false,
       });
@@ -104,6 +119,8 @@ export function ProfilesScreen() {
       javaArgs: profile.javaArgs,
       minMemory: profile.memory.min,
       maxMemory: profile.memory.max,
+      resolutionWidth: profile.resolution?.width || 0,
+      resolutionHeight: profile.resolution?.height || 0,
       resourcePacks: profile.resourcePacks,
     });
     setShowCreateModal(true);
@@ -123,6 +140,7 @@ export function ProfilesScreen() {
       gameDir: profile.gameDir,
       javaArgs: profile.javaArgs,
       memory: profile.memory,
+      resolution: profile.resolution ? { ...profile.resolution } : undefined,
       resourcePacks: profile.resourcePacks,
       isDefault: false,
     });
@@ -137,6 +155,8 @@ export function ProfilesScreen() {
       javaArgs: '',
       minMemory: 512,
       maxMemory: 4096,
+      resolutionWidth: 0,
+      resolutionHeight: 0,
       resourcePacks: [],
     });
   };
@@ -363,6 +383,7 @@ export function ProfilesScreen() {
                   <div className="min-w-0">
                     <h3 className="truncate font-semibold" title={profile.name}>{profile.name}</h3>
                     <p className="text-caption text-text-muted">{profile.versionId}</p>
+                    <p className="text-caption text-text-subtle">Playtime · {formatPlaytime(profile.playtimeSeconds)}</p>
                   </div>
                   <span className={`badge shrink-0 ${profile.id === activeProfileId ? 'badge-success' : profile.isDefault ? 'badge-primary' : 'bg-surface-elevated text-text-muted'}`}>
                     {profile.id === activeProfileId ? 'Active' : profile.isDefault ? 'Default' : 'Profile'}
@@ -576,6 +597,41 @@ export function ProfilesScreen() {
                   placeholder="-Xms512M -Xmx4G -XX:+UseG1GC"
                   className="input font-mono text-small"
                 />
+              </div>
+
+              <div className="space-y-2">
+                <p className="label">Resolution (optional)</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="sr-only" htmlFor="profile-resolution-width">Resolution width</label>
+                  <input
+                    id="profile-resolution-width"
+                    type="number"
+                    min={640}
+                    max={7680}
+                    value={formData.resolutionWidth || ''}
+                    onChange={(event) => setFormData({
+                      ...formData,
+                      resolutionWidth: Number.parseInt(event.target.value, 10) || 0,
+                    })}
+                    placeholder="Width"
+                    className="input"
+                  />
+                  <label className="sr-only" htmlFor="profile-resolution-height">Resolution height</label>
+                  <input
+                    id="profile-resolution-height"
+                    type="number"
+                    min={360}
+                    max={4320}
+                    value={formData.resolutionHeight || ''}
+                    onChange={(event) => setFormData({
+                      ...formData,
+                      resolutionHeight: Number.parseInt(event.target.value, 10) || 0,
+                    })}
+                    placeholder="Height"
+                    className="input"
+                  />
+                </div>
+                <p className="text-caption text-text-muted">Leave both blank to use the game's default resolution.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">

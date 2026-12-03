@@ -93,6 +93,7 @@ export async function launchGame(options: {
   javaPath: string;
   jvmArgs: string[];
   memory: { min: number; max: number };
+  resolution?: { width: number; height: number };
   resourcePacks: string[];
   htrTheme: HtrThemeConfig;
   applyLauncherTheme: boolean;
@@ -103,6 +104,10 @@ export async function launchGame(options: {
 
 export async function isMinecraftRunning(): Promise<boolean> {
   return invokeNative('is_game_running');
+}
+
+export async function stopMinecraftGame(): Promise<void> {
+  return invokeNative('stop_game');
 }
 
 export async function setDiscordPresenceEnabled(enabled: boolean): Promise<void> {
@@ -139,6 +144,18 @@ export async function cancelGameLaunch(): Promise<void> {
 
 export async function openVersionsFolder(gameDir: string): Promise<void> {
   return invokeNative('open_versions_folder', { gameDir });
+}
+
+export async function openGameFolder(gameDir: string): Promise<void> {
+  return invokeNative('open_game_folder', { gameDir });
+}
+
+export async function openLatestLog(gameDir: string): Promise<void> {
+  return invokeNative('open_latest_log', { gameDir });
+}
+
+export async function getLatestCrashReport(gameDir: string): Promise<string | null> {
+  return invokeNative('get_latest_crash_report', { gameDir });
 }
 
 export async function listLocalVersions(gameDir: string): Promise<string[]> {
@@ -288,6 +305,13 @@ export interface CurseForgeMod {
   fileName?: string;
 }
 
+export interface CurseForgeSearchPage {
+  results: CurseForgeMod[];
+  totalCount: number;
+  index: number;
+  pageSize: number;
+}
+
 export interface CurseForgeModDetails {
   name: string;
   gameVersions: string[];
@@ -318,8 +342,9 @@ export async function searchCurseForge(
   mcVersion: string,
   modLoader: string,
   sortByDownloads = false,
-): Promise<CurseForgeMod[]> {
-  return invokeNative('search_curseforge', { query, mcVersion, modLoader, sortByDownloads });
+  index = 0,
+): Promise<CurseForgeSearchPage> {
+  return invokeNative('search_curseforge', { query, mcVersion, modLoader, sortByDownloads, index });
 }
 
 export async function getCurseForgeModDetails(modId: number): Promise<CurseForgeModDetails> {
