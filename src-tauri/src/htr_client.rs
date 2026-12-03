@@ -622,6 +622,48 @@ mod tests {
     }
 
     #[test]
+    fn config_persistence_replaces_existing_values_on_subsequent_writes() {
+        let game_dir = temporary_directory("tans-config-persistence-test");
+        let mut theme = test_theme();
+        write_launcher_config(
+            &game_dir.to_string_lossy(),
+            "1.0.8",
+            "First Account",
+            "First Profile",
+            false,
+            &theme,
+        )
+        .expect("write initial config");
+
+        theme.primary_color = "#12AB34".into();
+        write_launcher_config(
+            &game_dir.to_string_lossy(),
+            "1.0.9",
+            "Second Account",
+            "Second Profile",
+            true,
+            &theme,
+        )
+        .expect("overwrite config");
+
+        let config: serde_json::Value = serde_json::from_slice(
+            &fs::read(game_dir.join("config/tansclient/launcher.json")).expect("read config"),
+        )
+        .expect("parse persisted config");
+        let persisted_theme: serde_json::Value = serde_json::from_slice(
+            &fs::read(game_dir.join("config/htr-theme.json")).expect("read theme"),
+        )
+        .expect("parse persisted theme");
+        assert_eq!(config["launcherVersion"], "1.0.9");
+        assert_eq!(config["accountName"], "Second Account");
+        assert_eq!(config["defaultProfile"], "Second Profile");
+        assert_eq!(config["applyLauncherTheme"], true);
+        assert_eq!(persisted_theme["primaryColor"], "#12AB34");
+
+        fs::remove_dir_all(game_dir).expect("remove test directory");
+    }
+
+    #[test]
     fn rejects_invalid_theme_before_writing_config() {
         let game_dir = temporary_directory("tans-invalid-theme-test");
         let mut theme = test_theme();

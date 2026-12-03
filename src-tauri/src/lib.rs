@@ -5,6 +5,7 @@ mod download_manager;
 mod downloads;
 mod fabric;
 mod game;
+mod game_paths;
 mod htr_client;
 mod java;
 mod manifest;
@@ -258,6 +259,7 @@ async fn launch_game(
     java_path: String,
     jvm_args: Vec<String>,
     memory: game::Memory,
+    resolution: Option<game::GameResolution>,
     resource_packs: Vec<String>,
     htr_theme: htr_client::HtrThemeConfig,
     apply_launcher_theme: bool,
@@ -358,6 +360,7 @@ async fn launch_game(
             &java_path_for_launch,
             &jvm_args,
             &memory,
+            resolution,
             &resource_packs,
             app.clone(),
             &children,
@@ -424,6 +427,41 @@ fn is_game_running(
         state.presence.set_idle();
     }
     Ok(is_running)
+}
+
+#[tauri::command]
+fn stop_game(app: tauri::AppHandle, state: tauri::State<'_, LauncherState>) -> Result<(), String> {
+    require_access(&app)?;
+    let mut children = state
+        .children
+        .lock()
+        .map_err(|_| "Game process tracker is unavailable.".to_string())?;
+    let process_ids: Vec<u32> = children.keys().copied().collect();
+    for pid in process_ids {
+        let Some(child) = children.get_mut(&pid) else {
+            continue;
+        };
+        match child.try_wait() {
+            Ok(Some(_)) => {}
+            Ok(None) => {
+                child
+                    .kill()
+                    .map_err(|error| format!("Could not stop Minecraft process {pid}: {error}"))?;
+                child.wait().map_err(|error| {
+                    format!("Could not wait for Minecraft process {pid}: {error}")
+                })?;
+            }
+            Err(error) => {
+                return Err(format!(
+                    "Could not inspect Minecraft process {pid} before stopping it: {error}"
+                ));
+            }
+        }
+        children.remove(&pid);
+    }
+    drop(children);
+    state.presence.set_idle();
+    Ok(())
 }
 
 #[tauri::command]
@@ -495,6 +533,43 @@ async fn open_versions_folder(game_dir: String, app: tauri::AppHandle) -> Result
             .map_err(|error| format!("Could not open Minecraft versions folder: {error}"))
     })
     .await?
+}
+
+#[tauri::command]
+async fn open_game_folder(game_dir: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    run_blocking(move || {
+        let directory = std::path::PathBuf::from(game_dir);
+        if !directory.is_dir() {
+            return Err("The selected game folder does not exist yet.".to_string());
+        }
+        open::that(&directory).map_err(|error| format!("Could not open the game folder: {error}"))
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn open_latest_log(game_dir: String, app: tauri::AppHandle) -> Result<(), String> {
+    require_access(&app)?;
+    run_blocking(move || {
+        let latest_log = game_paths::latest_log_path(std::path::Path::new(&game_dir));
+        if !latest_log.is_file() {
+            return Err("Minecraft has not created a latest.log file in this profile yet.".into());
+        }
+        open::that(&latest_log)
+            .map_err(|error| format!("Could not open the latest game log: {error}"))
+    })
+    .await?
+}
+
+#[tauri::command]
+async fn get_latest_crash_report(
+    game_dir: String,
+    app: tauri::AppHandle,
+) -> Result<Option<String>, String> {
+    require_access(&app)?;
+    run_blocking(move || game_paths::read_latest_crash_report(std::path::Path::new(&game_dir)))
+        .await?
 }
 
 // [ADDED] Prepare a selected Minecraft version without spawning the game process.
@@ -737,11 +812,14 @@ async fn search_curseforge(
     mc_version: String,
     mod_loader: String,
     sort_by_downloads: bool,
+    index: u32,
     app: tauri::AppHandle,
-) -> Result<Vec<curseforge::CurseForgeMod>, String> {
+) -> Result<curseforge::CurseForgeSearchPage, String> {
     require_access(&app)?;
-    run_blocking(move || curseforge::search(&query, &mc_version, &mod_loader, sort_by_downloads))
-        .await?
+    run_blocking(move || {
+        curseforge::search(&query, &mc_version, &mod_loader, sort_by_downloads, index)
+    })
+    .await?
 }
 
 #[tauri::command]
@@ -831,8 +909,9 @@ pub fn run() {
                 eprintln!("Could not clear obsolete media credential: {error}");
             }
             let show = MenuItem::with_id(app, "show", "Show HTR Launcher", true, None::<&str>)?;
+            let play = MenuItem::with_id(app, "play", "Play Minecraft", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit HTR Launcher", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let menu = Menu::with_items(app, &[&play, &show, &quit])?;
             let icon = app.default_window_icon().cloned().ok_or_else(|| {
                 std::io::Error::new(
                     std::io::ErrorKind::NotFound,
@@ -845,6 +924,12 @@ pub fn run() {
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => restore_main_window(app),
+                    "play" => {
+                        restore_main_window(app);
+                        if let Err(error) = app.emit("htr-tray-play", ()) {
+                            eprintln!("Could not start Minecraft from the tray: {error}");
+                        }
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -879,6 +964,7 @@ pub fn run() {
             regenerate_launcher_theme_pack,
             launch_game,
             is_game_running,
+            stop_game,
             set_discord_presence_enabled,
             list_downloads,
             clear_finished_downloads,
@@ -888,6 +974,9 @@ pub fn run() {
             retry_download,
             cancel_launch,
             open_versions_folder,
+            open_game_folder,
+            open_latest_log,
+            get_latest_crash_report,
             prepare_minecraft_version,
             verify_minecraft_files,
             repair_minecraft_files,

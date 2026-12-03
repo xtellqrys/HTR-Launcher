@@ -21,22 +21,22 @@ npx tsc --noEmit
 npm run lint
 ```
 
-### Build Windows installers
+### CurseForge API key (development)
 
-After setting the database ID, public key, and Worker URL above, run these from the repository root in PowerShell:
+CurseForge requests are made by the Rust/Tauri backend. Copy `.env.example` to `.env` in the repository root and replace the placeholder with a real CurseForge API key. Keep it quoted, for example `CURSEFORGE_API_KEY='your-real-key'`; the root `.env` is ignored by Git. Restart the launcher after changing it. For a packaged launcher, set `CURSEFORGE_API_KEY` in the operating-system environment before starting the app. Never commit or distribute a personal API key.
 
-```powershell
-npm install
-npm run tauri build -- --bundles msi --config src-tauri/tauri.installer.conf.json
-npm run tauri build -- --bundles nsis --config src-tauri/tauri.installer.conf.json
+### Windows release and updater signing
+
+The updater public key is configured in `src-tauri/tauri.conf.json`. The matching private key is local-only and must never be committed or included in a release. This workspace's key is stored outside the repository at `%USERPROFILE%\.tauri\htr-launcher-updater-2026-12.key`; the `.tauri` directory and `*.key` files are also ignored by Git.
+
+Set `TAURI_SIGNING_PRIVATE_KEY` to the private-key file path in the release shell before building. This generated key has no password, so `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is not needed. If you replace it with a password-protected key, set that variable in the same shell too. For a `cmd.exe` release:
+
+```bat
+set "TAURI_SIGNING_PRIVATE_KEY=%USERPROFILE%\.tauri\htr-launcher-updater-2026-12.key"
+npm run tauri:build
 ```
 
-The installers are created under:
-
-- `src-tauri/target/release/bundle/msi/HTR Launcher_1.0.18_x64_en-US.msi`
-- `src-tauri/target/release/bundle/nsis/HTR Launcher_1.0.18_x64-setup.exe`
-
-The installer override disables only updater-artifact generation, so these commands do not need the separate Tauri updater private key. If you also want signed updater artifacts, omit `--config src-tauri/tauri.installer.conf.json` and set `TAURI_SIGNING_PRIVATE_KEY` (and its password if applicable) in your local PowerShell session. Never commit that signing key.
+The signed updater artifacts and installers are emitted under `src-tauri/target/release/bundle/`. Keep a secure backup of the private key: losing it prevents signing future updates. Rotating the public key in `tauri.conf.json` means already-installed launchers that trust the previous key cannot validate updates signed by this key; distribute a full installer for the transition unless the previous private key is available.
 
 ## Architecture Overview
 
