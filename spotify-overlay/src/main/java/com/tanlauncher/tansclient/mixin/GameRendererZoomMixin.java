@@ -18,8 +18,8 @@ public abstract class GameRendererZoomMixin {
             CallbackInfoReturnable<Float> callback
     ) {
         ZoomModule module = ZoomModule.instance();
-        if (module != null && module.isEnabled()) {
-            callback.setReturnValue(Math.max(1.0f, callback.getReturnValue() / module.multiplier()));
+        if (module != null && module.isZooming()) {
+            callback.setReturnValue(module.clampFov(callback.getReturnValue()));
         }
     }
 }

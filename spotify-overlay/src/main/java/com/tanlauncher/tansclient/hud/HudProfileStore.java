@@ -28,7 +28,8 @@ public final class HudProfileStore {
     private static final Set<String> BUILT_IN_PROFILES = Set.of("Default", "PvP", "Minimal");
     private static final Set<String> PVP_MODULES = Set.of(
             "fps", "cps", "key-strokes", "coordinates", "direction-hud", "ping",
-            "reach-display", "cooldowns", "armor-status", "combo-counter"
+            "reach-display", "cooldowns", "armor-status", "combo-counter", "speedometer", "hitbox",
+            "block-overlay"
     );
     private static final Set<String> MINIMAL_MODULES = Set.of("fps", "coordinates");
 
@@ -223,8 +224,45 @@ public final class HudProfileStore {
     private void ensureBuiltIns() {
         JsonObject defaultProfile = profiles.getOrDefault("Default", snapshot());
         profiles.putIfAbsent("Default", defaultProfile.deepCopy());
+        migrateProfileDefaults();
+        defaultProfile = profiles.get("Default");
         profiles.putIfAbsent("PvP", withEnabledModules(defaultProfile, PVP_MODULES));
         profiles.putIfAbsent("Minimal", withEnabledModules(defaultProfile, MINIMAL_MODULES));
+        migrateProfileDefaults();
+    }
+
+    private void migrateProfileDefaults() {
+        for (JsonObject profile : profiles.values()) {
+            JsonObject moduleStates = profile.getAsJsonObject("modules");
+            for (Module module : modules.all()) {
+                JsonElement stateElement = moduleStates.get(module.id());
+                if (stateElement == null || !stateElement.isJsonObject()) {
+                    moduleStates.add(module.id(), snapshotModuleState(module));
+                    continue;
+                }
+                JsonObject state = stateElement.getAsJsonObject();
+                JsonObject current = snapshotModuleState(module);
+                for (Map.Entry<String, JsonElement> entry : current.entrySet()) {
+                    if ((entry.getKey().equals("xPercent") || entry.getKey().equals("yPercent"))
+                            && (state.has("x") || state.has("y"))) {
+                        continue;
+                    }
+                    if (!entry.getKey().equals("settings") && !state.has(entry.getKey())) {
+                        state.add(entry.getKey(), entry.getValue().deepCopy());
+                    }
+                }
+                JsonElement settingsElement = state.get("settings");
+                JsonObject settings = settingsElement != null && settingsElement.isJsonObject()
+                        ? settingsElement.getAsJsonObject()
+                        : new JsonObject();
+                for (Setting<?> setting : module.settings()) {
+                    if (!settings.has(setting.id())) {
+                        settings.add(setting.id(), setting.defaultJson());
+                    }
+                }
+                state.add("settings", settings);
+            }
+        }
     }
 
     private JsonObject withEnabledModules(JsonObject source, Set<String> enabledModules) {
@@ -246,35 +284,45 @@ public final class HudProfileStore {
 
     private JsonObject snapshot() {
         JsonObject moduleStates = new JsonObject();
-        for (Module module : modules.hudModules()) {
-            if (!(module instanceof HudModule hudModule)) {
-                continue;
-            }
-            JsonObject state = new JsonObject();
-            state.addProperty("enabled", module.isEnabled());
-            state.addProperty("x", hudModule.x());
-            state.addProperty("y", hudModule.y());
-            state.addProperty("scale", hudModule.scale());
-            JsonObject settings = new JsonObject();
-            for (Setting<?> setting : module.settings()) {
-                settings.add(setting.id(), setting.toJson().deepCopy());
-            }
-            state.add("settings", settings);
-            moduleStates.add(module.id(), state);
+        for (Module module : modules.all()) {
+            moduleStates.add(module.id(), snapshotModuleState(module));
         }
         JsonObject profile = new JsonObject();
         profile.add("modules", moduleStates);
         return profile;
     }
 
+    private JsonObject snapshotModuleState(Module module) {
+        JsonObject state = new JsonObject();
+        state.addProperty("enabled", module.isEnabled());
+        JsonObject settings = new JsonObject();
+        for (Setting<?> setting : module.settings()) {
+            settings.add(setting.id(), setting.toJson().deepCopy());
+        }
+        state.add("settings", settings);
+        if (module instanceof HudModule hudModule) {
+            state.addProperty("x", hudModule.x());
+            state.addProperty("y", hudModule.y());
+            state.addProperty("scale", hudModule.scale());
+            if (hudModule.hasNormalizedPosition()) {
+                state.addProperty("xPercent", hudModule.xPercent());
+                state.addProperty("yPercent", hudModule.yPercent());
+            }
+        }
+        return state;
+    }
+
     private void apply(String name) {
         JsonObject moduleStates = profiles.get(name).getAsJsonObject("modules");
-        for (Module module : modules.hudModules()) {
-            if (!(module instanceof HudModule hudModule)) {
-                continue;
-            }
+        for (Module module : modules.all()) {
+            module.resetSettings();
             JsonElement stateElement = moduleStates.get(module.id());
             if (stateElement == null || !stateElement.isJsonObject()) {
+                try {
+                    module.setEnabled(false);
+                } catch (IllegalStateException error) {
+                    logger.warn("Could not apply default HUD profile state for '{}'.", module.id(), error);
+                }
                 continue;
             }
             JsonObject state = stateElement.getAsJsonObject();
@@ -287,11 +335,24 @@ public final class HudProfileStore {
                     logger.warn("Could not apply HUD profile state for '{}'.", module.id(), error);
                 }
             }
+            if (!(module instanceof HudModule hudModule)) {
+                continue;
+            }
             try {
-                int x = readPosition(state.get("x"), hudModule.x());
-                int y = readPosition(state.get("y"), hudModule.y());
                 float scale = readScale(state.get("scale"), hudModule.scale());
-                hudModule.setLayout(x, y, scale);
+                JsonElement xPercent = state.get("xPercent");
+                JsonElement yPercent = state.get("yPercent");
+                if (isNumber(xPercent) && isNumber(yPercent)) {
+                    hudModule.setNormalizedLayout(
+                            readPositionPercentage(xPercent),
+                            readPositionPercentage(yPercent),
+                            scale
+                    );
+                } else {
+                    int x = readPosition(state.get("x"), hudModule.x());
+                    int y = readPosition(state.get("y"), hudModule.y());
+                    hudModule.setLayout(x, y, scale);
+                }
             } catch (IllegalArgumentException error) {
                 logger.warn("Ignoring invalid HUD profile layout for '{}'.", module.id(), error);
             }
@@ -408,6 +469,18 @@ public final class HudProfileStore {
             throw new IllegalArgumentException("HUD position must be a non-negative integer.");
         }
         return (int) position;
+    }
+
+    private static boolean isNumber(JsonElement value) {
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber();
+    }
+
+    private static float readPositionPercentage(JsonElement value) {
+        double position = value.getAsDouble();
+        if (!Double.isFinite(position) || position < -1.0 || position > 1.0) {
+            throw new IllegalArgumentException("HUD position percentages must be between -1.0 and 1.0.");
+        }
+        return (float) position;
     }
 
     private static float readScale(JsonElement value, float fallback) {

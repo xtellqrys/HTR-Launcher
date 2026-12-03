@@ -10,11 +10,14 @@ import com.tanlauncher.tansclient.modules.visual.CursorScrollModule.CursorStyle;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import com.tanlauncher.tansclient.ui.UiScreenTheme;
 import com.tanlauncher.tansclient.ui.UiButtonRenderer;
+import com.tanlauncher.tansclient.ui.UiLayoutValidator;
+import com.tanlauncher.tansclient.ui.UiActionButtons;
 import com.tanlauncher.tansclient.ui.BackgroundManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,6 +26,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Screen.class)
 public abstract class ScreenThemeMixin {
+    @Inject(method = "init", at = @At("TAIL"))
+    private void htr$validateScreenLayout(CallbackInfo callbackInfo) {
+        Screen screen = (Screen) (Object) this;
+        UiActionButtons.addActionTooltips(screen);
+        UiLayoutValidator.validate(screen);
+    }
+
     @Inject(method = "afterMouseMove", at = @At("HEAD"))
     private void htr$recordMouseMovement(CallbackInfo callbackInfo) {
         UiButtonRenderer.markMouseInput((Screen) (Object) this);
@@ -38,6 +48,17 @@ public abstract class ScreenThemeMixin {
             KeyEvent event,
             CallbackInfoReturnable<Boolean> callbackInfo
     ) {
+        if (UiLayoutValidator.isEnabled() && event.key() == GLFW.GLFW_KEY_F10) {
+            Minecraft client = Minecraft.getInstance();
+            int currentScale = client.options.guiScale().get();
+            int nextScale = currentScale >= 5 ? 0 : currentScale + 1;
+            client.options.guiScale().set(nextScale);
+            client.getWindow().setGuiScale(nextScale);
+            Screen screen = (Screen) (Object) this;
+            screen.resize(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
+            callbackInfo.setReturnValue(true);
+            return;
+        }
         UiButtonRenderer.markKeyboardInput((Screen) (Object) this, event.key());
     }
 
@@ -49,7 +70,7 @@ public abstract class ScreenThemeMixin {
             float partialTick,
             CallbackInfo callbackInfo
     ) {
-        UiScreenTheme.applyBackground(graphics);
+        UiScreenTheme.applyBackgroundAfterVanillaBackground(graphics);
         BackgroundManager.renderForScreen(graphics, (Screen) (Object) this,
                 graphics.guiWidth(), graphics.guiHeight());
     }

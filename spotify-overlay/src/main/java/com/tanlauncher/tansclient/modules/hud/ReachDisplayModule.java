@@ -6,6 +6,7 @@ import com.tanlauncher.tansclient.core.ModuleCategory;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
 import com.tanlauncher.tansclient.setting.ColorSetting;
 import com.tanlauncher.tansclient.setting.NumberSetting;
+import com.tanlauncher.tansclient.setting.OptionSection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -13,12 +14,37 @@ import java.util.Locale;
 
 public final class ReachDisplayModule extends HudModule {
     private final NumberSetting decimals = addSetting(
-            new NumberSetting("decimals", "Decimal places", "", 2, 0, 2, 1)
-    );
-    private final ColorSetting color = addSetting(new ColorSetting("color", "Text color", "", 0xFFF0F0F2));
-    private final BooleanSetting background = addSetting(new BooleanSetting("background", "Background", "", true));
+            new NumberSetting("decimals", "Decimal places", "", 2, 0, 4, 1), OptionSection.DISPLAY);
+    private final BooleanSetting showLabel = addSetting(
+            new BooleanSetting("show-label", "Show label", "", true), OptionSection.DISPLAY);
+    private final NumberSetting hitTimeout = addSetting(
+            new NumberSetting("hit-timeout", "Last hit timeout", "", 10, 1, 60, 1, " s"),
+            OptionSection.BEHAVIOR);
+    private final BooleanSetting hideWhenEmpty = addSetting(
+            new BooleanSetting("hide-when-empty", "Hide when nothing was hit", "", false), OptionSection.DISPLAY);
+    private final BooleanSetting colorByRange = addSetting(
+            new BooleanSetting("color-by-range", "Color by range", "", true), OptionSection.COLORS);
+    private final NumberSetting closeThreshold = addSetting(
+            new NumberSetting("close-threshold", "Close range", "", 3.0, 0.1, 10.0, 0.1, " m"),
+            OptionSection.COLORS);
+    private final NumberSetting midThreshold = addSetting(
+            new NumberSetting("mid-threshold", "Mid range", "", 5.0, 0.2, 20.0, 0.1, " m"),
+            OptionSection.COLORS);
+    private final ColorSetting closeColor = addSetting(
+            new ColorSetting("close-color", "Close color", "", 0xFF72C99B), OptionSection.COLORS);
+    private final ColorSetting midColor = addSetting(
+            new ColorSetting("mid-color", "Mid color", "", 0xFFE3B341), OptionSection.COLORS);
+    private final ColorSetting farColor = addSetting(
+            new ColorSetting("far-color", "Far color", "", 0xFFEA6A6A), OptionSection.COLORS);
+    private final BooleanSetting textShadow = addSetting(
+            new BooleanSetting("text-shadow", "Text shadow", "", false), OptionSection.DISPLAY);
+    private final ColorSetting color = addSetting(
+            new ColorSetting("color", "Text color", "", 0xFFF0F0F2), OptionSection.COLORS);
+    private final BooleanSetting background = addSetting(
+            new BooleanSetting("background", "Background", "", true), OptionSection.DISPLAY);
 
     private static volatile double lastConfirmedDistance = -1;
+    private static volatile long lastConfirmedAt;
     private static volatile boolean active;
     private String cachedText = "Reach: --";
     private int cachedWidth = 56;
@@ -31,12 +57,14 @@ public final class ReachDisplayModule extends HudModule {
     public static void recordConfirmedHit(double distance) {
         if (active && Double.isFinite(distance) && distance >= 0) {
             lastConfirmedDistance = distance;
+            lastConfirmedAt = System.currentTimeMillis();
         }
     }
 
     @Override
     protected void onEnable() {
         lastConfirmedDistance = -1;
+        lastConfirmedAt = 0;
         active = true;
     }
 
@@ -44,6 +72,7 @@ public final class ReachDisplayModule extends HudModule {
     protected void onDisable() {
         active = false;
         lastConfirmedDistance = -1;
+        lastConfirmedAt = 0;
     }
 
     @Override
@@ -60,8 +89,15 @@ public final class ReachDisplayModule extends HudModule {
     @Override
     protected void renderContent(Minecraft client, GuiGraphics graphics, float tickDelta) {
         updateText(client);
+        if (hideWhenEmpty.value() && !hasRecentHit()) {
+            return;
+        }
         HudDrawing.background(this, graphics, contentWidth(client), contentHeight(client), background.value());
-        HudDrawing.drawText(this, client, graphics, cachedText, 4, 3, color.value(), false);
+        int textColor = colorByRange.value() && lastConfirmedDistance >= 0
+                ? lastConfirmedDistance <= closeThreshold.value() ? closeColor.value()
+                        : lastConfirmedDistance <= midThreshold.value() ? midColor.value() : farColor.value()
+                : color.value();
+        HudDrawing.drawText(this, client, graphics, cachedText, 4, 3, textColor, textShadow.value());
     }
 
     private void updateText(Minecraft client) {
@@ -69,11 +105,17 @@ public final class ReachDisplayModule extends HudModule {
         if (now < nextUpdateAt) {
             return;
         }
-        double distance = lastConfirmedDistance;
+        double distance = hasRecentHit() ? lastConfirmedDistance : -1;
+        String label = showLabel.value() ? "Last hit: " : "";
         cachedText = distance < 0
-                ? "Reach: --"
-                : String.format(Locale.ROOT, "Reach: %." + decimals.value().intValue() + "f", distance);
+                ? label + "--"
+                : label + String.format(Locale.ROOT, "%." + decimals.value().intValue() + "f", distance);
         cachedWidth = client.font.width(cachedText);
         nextUpdateAt = now + 250;
+    }
+
+    private boolean hasRecentHit() {
+        return lastConfirmedDistance >= 0
+                && System.currentTimeMillis() - lastConfirmedAt <= hitTimeout.value().longValue() * 1000;
     }
 }

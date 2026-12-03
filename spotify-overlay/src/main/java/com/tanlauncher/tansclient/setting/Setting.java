@@ -3,6 +3,7 @@ package com.tanlauncher.tansclient.setting;
 import com.google.gson.JsonElement;
 
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 public abstract class Setting<T> {
     private final String id;
@@ -10,6 +11,8 @@ public abstract class Setting<T> {
     private final String description;
     private final T defaultValue;
     private T value;
+    private OptionSection section = OptionSection.DISPLAY;
+    private BooleanSupplier visibleIf = () -> true;
 
     protected Setting(String id, String label, String description, T defaultValue) {
         this.id = requireText(id, "id");
@@ -47,6 +50,26 @@ public abstract class Setting<T> {
         return defaultValue;
     }
 
+    public final boolean isDefault() {
+        return Objects.equals(value, defaultValue);
+    }
+
+    public final OptionSection section() {
+        return section;
+    }
+
+    public final void setSection(OptionSection section) {
+        this.section = Objects.requireNonNull(section, "section");
+    }
+
+    public final void visibleIf(BooleanSupplier condition) {
+        visibleIf = Objects.requireNonNull(condition, "condition");
+    }
+
+    public final boolean isVisible() {
+        return visibleIf.getAsBoolean();
+    }
+
     public void setValue(T value) {
         this.value = validate(Objects.requireNonNull(value, "value"));
     }
@@ -57,6 +80,10 @@ public abstract class Setting<T> {
 
     public final JsonElement toJson() {
         return encode(value);
+    }
+
+    public final JsonElement defaultJson() {
+        return encode(defaultValue);
     }
 
     public final void loadJson(JsonElement json) {

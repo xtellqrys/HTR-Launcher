@@ -22,6 +22,8 @@ import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPosition
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -35,12 +37,13 @@ import java.util.function.BooleanSupplier;
 
 public final class ModuleMenuScreen extends Screen {
     private static final int CARD_GAP = HtrMenuSpacing.MD;
-    private static final int MAX_CARD_HEIGHT = 96;
+    private static final int MAX_CARD_HEIGHT = UiMetrics.CARD_MAX_HEIGHT;
     private static final int MAX_VISIBLE_CARD_ROWS = 4;
-    private static final int CONTENT_TOP = 118;
-    private static final int CONTENT_BOTTOM = 18;
-    private static final int TAB_CONTENT_TOP = 64;
-    private static final int TAB_CONTENT_BOTTOM = 20;
+    private static final int CONTENT_TOP = 80;
+    private static final int CONTENT_BOTTOM = 12;
+    private static final int TAB_CONTENT_TOP = 46;
+    private static final int TAB_CONTENT_BOTTOM = 12;
+    private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static final Set<String> COMBAT_FILTER_IDS =
             Set.of("reach-display", "cooldowns", "attack-indicator");
 
@@ -98,9 +101,9 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private void renderProfiles(GuiGraphics graphics) {
-        drawTabHeading(graphics, "HUD PROFILES", 74);
+        drawTabHeading(graphics, "HUD PROFILES", 54);
         drawTabParagraph(graphics,
-                "Profile positions, visibility, scale, and module settings are stored independently.", 98);
+                "Profile positions, visibility, scale, and module settings are stored independently.", 70);
         List<String> names = TansClient.hudProfiles().profileNames();
         int y = profilesListY - tabContentScroll;
         for (String name : names) {
@@ -126,7 +129,7 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private void renderTheme(GuiGraphics graphics) {
-        drawTabHeading(graphics, "HTR THEME", 74);
+        drawTabHeading(graphics, "HTR THEME", 54);
         drawTabParagraph(graphics,
                 "Choose a coordinated preset or customize the palette; changes apply immediately.",
                 themeDescriptionY);
@@ -146,46 +149,31 @@ public final class ModuleMenuScreen extends Screen {
 
     @Override
     protected void init() {
+        UiMetrics.setMenuViewport(this);
         tabContentScroll = 0;
         tabWidgets.clear();
         cardHeight = calculateCardHeight();
-        sidebarWidth = Math.min(
-                Math.max(this.width < 760 ? 100 : 200, (int) Math.round(this.width * 0.20)),
-                Math.max(88, this.width / 3)
-        );
-        contentLeft = sidebarWidth + HtrMenuSpacing.XL;
+        sidebarWidth = Math.min((int) Math.round(this.width * 0.21), this.width / 3);
+        contentLeft = 4 + sidebarWidth + HtrMenuSpacing.MD;
         int tabGap = HtrMenuSpacing.XS;
-        int closeWidth = Math.min(40, Math.max(32, (this.width - contentLeft) / 4));
-        int tabsEnd = this.width - closeWidth - HtrMenuSpacing.XL;
+        int closeWidth = 24;
+        int tabsEnd = this.width - closeWidth - HtrMenuSpacing.SM;
         int tabsStart = contentLeft;
-        int tabWidth = Math.min(92, Math.max(20, (tabsEnd - tabsStart - tabGap * 4) / 5));
+        int tabWidth = Math.max(1, (tabsEnd - tabsStart - tabGap * 4) / Tab.values().length);
         int tabsLeft = tabsStart;
         for (int index = 0; index < Tab.values().length; index++) {
             Tab tab = Tab.values()[index];
-            String label = tabWidth < 28 ? switch (tab) {
-                case MODS -> "M";
-                case SETTINGS -> "S";
-                case PROFILES -> "P";
-                case THEME -> "T";
-                case WAYPOINTS -> "W";
-            } : tabWidth < 60 ? switch (tab) {
-                case MODS -> "MODS";
-                case SETTINGS -> "SET";
-                case PROFILES -> "PROF";
-                case THEME -> "THEME";
-                case WAYPOINTS -> "WAYP";
-            } : tab.title;
             MenuChipButton tabButton = new MenuChipButton(
-                    tabsLeft + index * (tabWidth + tabGap), 15, tabWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT,
-                    UiTheme.text(label), button -> selectTab(tab), () -> selectedTab == tab);
+                    tabsLeft + index * (tabWidth + tabGap), 9, tabWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT,
+                    UiTheme.text(tab.title), button -> selectTab(tab), () -> selectedTab == tab, tab.icon());
             tabButton.setTooltip(Tooltip.create(UiTheme.text(tab.title)));
             addRenderableWidget(tabButton);
         }
-        addRenderableWidget(Button.builder(UiTheme.text("X"), button -> onClose())
-                .bounds(this.width - closeWidth - HtrMenuSpacing.XL, 15,
-                        closeWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
-                .tooltip(Tooltip.create(UiTheme.text("Close")))
-                .build());
+        HtrIconButton closeButton = new HtrIconButton(
+                this.width - closeWidth - HtrMenuSpacing.SM, 9, closeWidth,
+                UiTheme.text("Close"), IconTexture.Icon.CLOSE, button -> onClose());
+        closeButton.setTooltip(Tooltip.create(UiTheme.text("Close")));
+        addRenderableWidget(closeButton);
 
         initSidebarControls();
         if (selectedTab == Tab.MODS) {
@@ -207,26 +195,28 @@ public final class ModuleMenuScreen extends Screen {
     private void initSidebarControls() {
         int controlHeight = Math.min(UiTheme.CONTROL_HEIGHT,
                 Math.max(18, (this.height - 220) / 4));
-        int sidebarContentLeft = HtrMenuSpacing.XL;
-        int sidebarContentWidth = Math.max(1, sidebarWidth - HtrMenuSpacing.XL);
+        int sidebarContentLeft = 8;
+        int sidebarContentWidth = Math.max(1, sidebarWidth - 16);
         int controlGap = HtrMenuSpacing.SM;
-        int bottom = this.height - HtrMenuSpacing.MD;
+        int bottom = this.height - 8;
         int editY = bottom - controlHeight;
         sidebarEditHud = new AccentActionButton(
                 sidebarContentLeft,
                 editY,
                 sidebarContentWidth,
                 controlHeight,
-                UiTheme.text("Edit HUD layout"),
+                UiTheme.text("EDIT HUD"),
                 button -> Minecraft.getInstance().setScreen(new HudEditorScreen(
                         this, modules, TansClient.preferences(), save, TansClient.hudProfiles()))
         );
-        sidebarSaveProfile = Button.builder(UiTheme.text("Save as new profile"), button ->
+        sidebarEditHud.setTooltip(Tooltip.create(UiTheme.text("Edit HUD layout")));
+        sidebarSaveProfile = Button.builder(UiTheme.text("SAVE PROFILE"), button ->
                         saveAsNewProfile())
+                .tooltip(Tooltip.create(UiTheme.text("Save as new profile")))
                 .bounds(sidebarContentLeft, editY - controlHeight - controlGap,
                         sidebarContentWidth, controlHeight)
                 .build();
-        sidebarImport = Button.builder(UiTheme.text("Import config"), button -> {
+        sidebarImport = Button.builder(UiTheme.text("IMPORT CONFIG"), button -> {
                     try {
                         TansClient.importExportedModuleConfig();
                         statusMessage = "Imported module configuration.";
@@ -234,22 +224,24 @@ public final class ModuleMenuScreen extends Screen {
                         statusMessage = "Could not import config: " + error.getMessage();
                     }
                 })
+                .tooltip(Tooltip.create(UiTheme.text("Import config")))
                 .bounds(sidebarContentLeft, editY - (controlHeight + controlGap) * 2,
                         sidebarContentWidth, controlHeight)
                 .build();
-        sidebarExport = Button.builder(UiTheme.text("Export config"), button -> {
+        sidebarExport = Button.builder(UiTheme.text("EXPORT CONFIG"), button -> {
                     try {
                         statusMessage = "Exported to " + TansClient.exportModuleConfig().getFileName();
                     } catch (java.io.IOException error) {
                         statusMessage = "Could not export config: " + error.getMessage();
                     }
                 })
+                .tooltip(Tooltip.create(UiTheme.text("Export config")))
                 .bounds(sidebarContentLeft, editY - (controlHeight + controlGap) * 3,
                         sidebarContentWidth, controlHeight)
                 .build();
 
-        int profileY = 108;
-        int editSize = Math.min(24, Math.max(20, sidebarWidth / 5));
+        int profileY = 52;
+        int editSize = 18;
         int profileWidth = Math.max(1, sidebarContentWidth - editSize - HtrMenuSpacing.XS);
         profileButton = Button.builder(profileLabel(), button -> profileDropdownOpen = !profileDropdownOpen)
                 .bounds(sidebarContentLeft, profileY, profileWidth, UiTheme.SMALL_CONTROL_HEIGHT)
@@ -297,24 +289,23 @@ public final class ModuleMenuScreen extends Screen {
                     contentWidth - filterWidth - sortWidth - toolbarGap * 2);
             int filterX = contentLeft;
             for (int index = 0; index < filters.length; index++) {
-                addFilterButton(filters[index], filterX, 90, widths[index]);
+                addFilterButton(filters[index], filterX, 42, widths[index]);
                 filterX += widths[index] + filterGap;
             }
             int searchX = contentLeft + filterWidth + toolbarGap;
-            searchBox = createSearchBox(searchX, 90,
-                    searchWidth, searchText);
+            searchBox = createSearchBox(searchX, 42, searchWidth, searchText);
             addRenderableWidget(searchBox);
-            addSortButton(searchX + searchWidth + toolbarGap, 90, sortWidth, compact);
+            addSortButton(searchX + searchWidth + toolbarGap, 42, sortWidth, compact);
         } else {
             int filterX = contentLeft;
             for (int index = 0; index < filters.length; index++) {
-                addFilterButton(filters[index], filterX, 66, widths[index]);
+                addFilterButton(filters[index], filterX, 42, widths[index]);
                 filterX += widths[index] + filterGap;
             }
             int searchWidth = Math.max(40, contentWidth - sortWidth - toolbarGap);
-            searchBox = createSearchBox(contentLeft, 90, searchWidth, searchText);
+            searchBox = createSearchBox(contentLeft, 62, searchWidth, searchText);
             addRenderableWidget(searchBox);
-            addSortButton(contentLeft + searchWidth + toolbarGap, 90, sortWidth, compact);
+            addSortButton(contentLeft + searchWidth + toolbarGap, 62, sortWidth, compact);
         }
 
         cardWidgets.clear();
@@ -331,8 +322,8 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private EditBox createSearchBox(int x, int y, int width, String value) {
-        EditBox box = new EditBox(this.font, x, y,
-                Math.max(1, width), UiTheme.SMALL_CONTROL_HEIGHT, UiTheme.text("Search modules"));
+        EditBox box = new EditBox(this.font, x + 12, y,
+                Math.max(1, width - 12), UiTheme.SMALL_CONTROL_HEIGHT, UiTheme.text("Search modules"));
         box.setHint(UiTheme.text("Search by name or description"));
         box.setValue(value);
         box.setResponder(search -> {
@@ -345,7 +336,7 @@ public final class ModuleMenuScreen extends Screen {
     private int[] filterWidths(String[] labels, int horizontalPadding) {
         int[] widths = new int[labels.length];
         for (int index = 0; index < labels.length; index++) {
-            widths[index] = Math.max(12, this.font.width(UiTheme.text(labels[index])) + horizontalPadding);
+            widths[index] = Math.max(12, UiButtonRenderer.measureLabel(labels[index]) + horizontalPadding);
         }
         return widths;
     }
@@ -375,7 +366,7 @@ public final class ModuleMenuScreen extends Screen {
                     scrollOffset = 0;
                     displayedScrollOffset = 0;
                     refreshCards();
-                }, () -> selectedFilter.equals(filter));
+                }, () -> selectedFilter.equals(filter), null);
         chip.setTooltip(Tooltip.create(UiTheme.text(filter)));
         addRenderableWidget(chip);
     }
@@ -438,7 +429,7 @@ public final class ModuleMenuScreen extends Screen {
         int availableWidth = Math.max(112, this.width - contentLeft - 20);
         int pairWidth = Math.max(52, (availableWidth - HtrMenuSpacing.SM) / 2);
         int buttonHeight = UiButtonRenderer.BUTTON_HEIGHT;
-        int y = 74 + this.font.lineHeight + HtrMenuSpacing.SM;
+        int y = 52 + this.font.lineHeight + HtrMenuSpacing.SM;
         settingsIntroY = y;
         y += paragraphHeight("The menu key can also be changed from Minecraft's Controls screen.")
                 + HtrMenuSpacing.MD;
@@ -463,44 +454,56 @@ public final class ModuleMenuScreen extends Screen {
         y += buttonHeight + HtrMenuSpacing.MD;
         settingsScaleLabelY = y;
         y += this.font.lineHeight + HtrMenuSpacing.XS;
-        addRenderableWidget(Button.builder(UiTheme.text("HUD scale -"), button -> {
+        HtrIconButton decreaseHudScale = new HtrIconButton(left, y, buttonHeight,
+                UiTheme.text("Decrease HUD scale"), IconTexture.Icon.MINUS, button -> {
                     var setting = TansClient.preferences().globalHudScale();
                     setting.setValue(Math.max(setting.minimum(), setting.value() - setting.step()));
                     save.run();
                     Minecraft.getInstance().setScreen(new ModuleMenuScreen(parent, modules, save, Tab.SETTINGS));
-                })
-                .bounds(left, y, pairWidth, buttonHeight)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text("HUD scale +"), button -> {
+                });
+        decreaseHudScale.setWidth(pairWidth);
+        decreaseHudScale.setTooltip(Tooltip.create(UiTheme.text("Decrease HUD scale")));
+        addRenderableWidget(decreaseHudScale);
+        HtrIconButton increaseHudScale = new HtrIconButton(left + pairWidth + HtrMenuSpacing.SM, y, buttonHeight,
+                UiTheme.text("Increase HUD scale"), IconTexture.Icon.PLUS, button -> {
                     var setting = TansClient.preferences().globalHudScale();
                     setting.setValue(Math.min(setting.maximum(), setting.value() + setting.step()));
                     save.run();
                     Minecraft.getInstance().setScreen(new ModuleMenuScreen(parent, modules, save, Tab.SETTINGS));
-                })
-                .bounds(left + pairWidth + HtrMenuSpacing.SM, y, pairWidth, buttonHeight)
-                .build());
+                });
+        increaseHudScale.setWidth(pairWidth);
+        increaseHudScale.setTooltip(Tooltip.create(UiTheme.text("Increase HUD scale")));
+        addRenderableWidget(increaseHudScale);
         y += buttonHeight + HtrMenuSpacing.SM;
         settingsMenuSummaryY = y;
         y += this.font.lineHeight + HtrMenuSpacing.XS;
-        addRenderableWidget(Button.builder(UiTheme.text(menuScaleText("-")), button ->
-                        adjustMenuSetting(TansClient.preferences().menuScale(), -1))
-                .bounds(left, y, pairWidth, buttonHeight)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text(menuScaleText("+")), button ->
-                        adjustMenuSetting(TansClient.preferences().menuScale(), 1))
-                .bounds(left + pairWidth + HtrMenuSpacing.SM, y, pairWidth, buttonHeight)
-                .build());
+        HtrIconButton decreaseMenuSize = new HtrIconButton(left, y, buttonHeight,
+                UiTheme.text("Decrease menu size"), IconTexture.Icon.MINUS,
+                button -> adjustMenuSetting(TansClient.preferences().menuScale(), -1));
+        decreaseMenuSize.setWidth(pairWidth);
+        decreaseMenuSize.setTooltip(Tooltip.create(UiTheme.text("Decrease menu size")));
+        addRenderableWidget(decreaseMenuSize);
+        HtrIconButton increaseMenuSize = new HtrIconButton(left + pairWidth + HtrMenuSpacing.SM, y, buttonHeight,
+                UiTheme.text("Increase menu size"), IconTexture.Icon.PLUS,
+                button -> adjustMenuSetting(TansClient.preferences().menuScale(), 1));
+        increaseMenuSize.setWidth(pairWidth);
+        increaseMenuSize.setTooltip(Tooltip.create(UiTheme.text("Increase menu size")));
+        addRenderableWidget(increaseMenuSize);
         y += buttonHeight + HtrMenuSpacing.SM;
         settingsOpacitySummaryY = y;
         y += this.font.lineHeight + HtrMenuSpacing.XS;
-        addRenderableWidget(Button.builder(UiTheme.text(menuOpacityText("-")), button ->
-                        adjustMenuSetting(TansClient.preferences().menuOpacity(), -1))
-                .bounds(left, y, pairWidth, buttonHeight)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text(menuOpacityText("+")), button ->
-                        adjustMenuSetting(TansClient.preferences().menuOpacity(), 1))
-                .bounds(left + pairWidth + HtrMenuSpacing.SM, y, pairWidth, buttonHeight)
-                .build());
+        HtrIconButton decreaseMenuOpacity = new HtrIconButton(left, y, buttonHeight,
+                UiTheme.text("Decrease menu opacity"), IconTexture.Icon.MINUS,
+                button -> adjustMenuSetting(TansClient.preferences().menuOpacity(), -1));
+        decreaseMenuOpacity.setWidth(pairWidth);
+        decreaseMenuOpacity.setTooltip(Tooltip.create(UiTheme.text("Decrease menu opacity")));
+        addRenderableWidget(decreaseMenuOpacity);
+        HtrIconButton increaseMenuOpacity = new HtrIconButton(left + pairWidth + HtrMenuSpacing.SM, y, buttonHeight,
+                UiTheme.text("Increase menu opacity"), IconTexture.Icon.PLUS,
+                button -> adjustMenuSetting(TansClient.preferences().menuOpacity(), 1));
+        increaseMenuOpacity.setWidth(pairWidth);
+        increaseMenuOpacity.setTooltip(Tooltip.create(UiTheme.text("Increase menu opacity")));
+        addRenderableWidget(increaseMenuOpacity);
         y += buttonHeight + HtrMenuSpacing.MD;
         addRenderableWidget(Button.builder(UiTheme.text(themeColorText()), button ->
                         Minecraft.getInstance().setScreen(new ThemeEditorScreen(this)))
@@ -593,7 +596,7 @@ public final class ModuleMenuScreen extends Screen {
 
     private void initWaypointControls() {
         WaypointStore store = TansClient.waypoints();
-        waypointDescriptionY = 74 + this.font.lineHeight + HtrMenuSpacing.SM;
+        waypointDescriptionY = 52 + this.font.lineHeight + HtrMenuSpacing.SM;
         int addButtonY = waypointDescriptionY + paragraphHeight("Saved locations for this world and dimension.")
                 + HtrMenuSpacing.XL;
         waypointListY = addButtonY + UiButtonRenderer.BUTTON_HEIGHT + HtrMenuSpacing.MD;
@@ -619,20 +622,22 @@ public final class ModuleMenuScreen extends Screen {
                                     this, store, waypoint, TansClient::saveWaypoints)))
                     .bounds(0, 0, 64, 20)
                     .build();
-            Button color = Button.builder(UiTheme.text("Color"), button -> {
+            HtrIconButton color = new HtrIconButton(0, 0, 20, UiTheme.text("Color"),
+                    IconTexture.Icon.COLOR, button -> {
                         store.update(waypoint.withColor(nextWaypointColor(waypoint.color())));
                         TansClient.saveWaypoints();
                         refreshWaypointScreen();
-                    })
-                    .bounds(0, 0, 58, 20)
-                    .build();
-            Button icon = Button.builder(UiTheme.text("Icon"), button -> {
+                    });
+            color.setWidth(58);
+            color.setTooltip(Tooltip.create(UiTheme.text("Change waypoint color")));
+            HtrIconButton icon = new HtrIconButton(0, 0, 20, UiTheme.text("Icon"),
+                    IconTexture.Icon.WAYPOINT, button -> {
                         store.update(waypoint.withIcon(nextWaypointIcon(waypoint.icon())));
                         TansClient.saveWaypoints();
                         refreshWaypointScreen();
-                    })
-                    .bounds(0, 0, 62, 20)
-                    .build();
+                    });
+            icon.setWidth(62);
+            icon.setTooltip(Tooltip.create(UiTheme.text("Change waypoint icon")));
             Button delete = Button.builder(UiTheme.text("Delete"), button -> {
                         store.remove(waypoint.id());
                         TansClient.saveWaypoints();
@@ -651,7 +656,7 @@ public final class ModuleMenuScreen extends Screen {
 
     private void initProfileControls() {
         String description = "Profile positions, visibility, scale, and module settings are stored independently.";
-        int descriptionY = 74 + this.font.lineHeight + HtrMenuSpacing.SM;
+        int descriptionY = 52 + this.font.lineHeight + HtrMenuSpacing.SM;
         int y = descriptionY + paragraphHeight(description) + HtrMenuSpacing.MD;
         addRenderableWidget(Button.builder(
                         UiTheme.text(UiText.clamp(this.font,
@@ -680,7 +685,7 @@ public final class ModuleMenuScreen extends Screen {
 
     private void initThemeControls() {
         String description = "Choose a coordinated preset or customize the palette; changes apply immediately.";
-        themeDescriptionY = 74 + this.font.lineHeight + HtrMenuSpacing.SM;
+        themeDescriptionY = 52 + this.font.lineHeight + HtrMenuSpacing.SM;
         themeOverrideDescriptionY = themeDescriptionY + paragraphHeight(description) + HtrMenuSpacing.SM;
         int y = themeOverrideDescriptionY
                 + paragraphHeight("The theme is shared by HUD profiles and saved with this Minecraft instance.")
@@ -768,7 +773,7 @@ public final class ModuleMenuScreen extends Screen {
         if (tabContentMaxScroll <= 0) {
             return;
         }
-        int left = this.width - 12;
+        int left = this.width - 8;
         int top = TAB_CONTENT_TOP;
         int trackHeight = this.height - TAB_CONTENT_TOP - TAB_CONTENT_BOTTOM;
         int thumbHeight = Math.max(20, trackHeight * trackHeight / tabContentHeight);
@@ -782,18 +787,23 @@ public final class ModuleMenuScreen extends Screen {
         double opacity = TansClient.preferences().menuOpacity().value();
         int mappedMouseX = (int) Math.round(MenuScale.mapX(mouseX, this.width));
         int mappedMouseY = (int) Math.round(MenuScale.mapY(mouseY, this.height));
+        UiScreenTheme.applyBackground(graphics);
         MenuScale.push(graphics, this.width, this.height);
         graphics.pose().pushMatrix();
-        UiShape.rounded(graphics, 0, 0, this.width, this.height, UiTheme.BORDER, 8);
-        UiShape.rounded(graphics, 1, 1, this.width - 1, this.height - 1,
-                MenuScale.withAlpha(UiTheme.PANEL, opacity), 7);
-        UiShape.rounded(graphics, 1, 1, this.width - 1, 54,
-                MenuScale.withAlpha(UiTheme.HEADER, opacity), 7);
-        graphics.fill(1, 53, this.width - 1, 54, UiTheme.ACCENT);
-        IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 27, 28, 20);
-        UiText.drawTracked(graphics, this.font, "HTR CLIENT", 40, 15, UiTheme.TEXT, 1);
+        int panelRight = this.width - 4;
+        int panelBottom = this.height - 4;
+        int panelAlpha = Math.round((float) (Math.max(0.85, Math.min(0.90, opacity)) * 255));
+        UiShape.rounded(graphics, 4, 4, panelRight, panelBottom,
+                UiTheme.BORDER, UiMetrics.RADIUS_SMALL + 2);
+        UiShape.rounded(graphics, 5, 5, panelRight - 1, panelBottom - 1,
+                MenuScale.withAlpha(UiTheme.PANEL, panelAlpha / 255.0), UiMetrics.RADIUS_SMALL + 1);
+        UiShape.rounded(graphics, 5, 5, panelRight - 1, 36,
+                MenuScale.withAlpha(UiTheme.HEADER, panelAlpha / 255.0), UiMetrics.RADIUS_SMALL + 1);
+        graphics.fill(5, 35, panelRight - 1, 36, UiTheme.ACCENT);
+        IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 19, 20, 16);
+        UiText.drawTracked(graphics, this.font, "HTR CLIENT", 32, 12, UiTheme.TEXT, 1);
         graphics.drawString(this.font, UiTheme.text(".gg/htrdx / MODULE LIBRARY"),
-                40, 30, UiTheme.TEXT_MUTED, false);
+                32, 23, UiTheme.TEXT_MUTED, false);
 
         renderSidebar(graphics, opacity);
         if (selectedTab == Tab.MODS) {
@@ -826,6 +836,10 @@ public final class ModuleMenuScreen extends Screen {
                 mappedMouseY,
                 delta
         );
+        if (searchBox != null && searchBox.visible) {
+            IconTexture.drawIcon(graphics, IconTexture.Icon.SEARCH,
+                    searchBox.getX() - 7, searchBox.getY() + searchBox.getHeight() / 2, 10);
+        }
         if (profileDropdownOpen) {
             renderProfileDropdown(graphics, mappedMouseX, mappedMouseY);
         }
@@ -983,12 +997,16 @@ public final class ModuleMenuScreen extends Screen {
                         UiTheme.ACCENT, 0);
             }
             int descriptionY = titleY + this.font.lineHeight + textGap;
-            String description = trimToWidth(moduleDescriptions.getOrDefault(module, module.description()),
-                    Math.max(1, cardWidth - cardPadding * 2));
-            graphics.drawCenteredString(this.font, UiTheme.text(description),
-                    left + cardWidth / 2, descriptionY, UiTheme.TEXT_SECONDARY);
+            List<String> descriptionLines = UiText.wrap(this.font,
+                    moduleDescriptions.getOrDefault(module, module.description()),
+                    Math.max(1, cardWidth - cardPadding * 2), UiMetrics.CARD_DESCRIPTION_LINES);
+            for (int line = 0; line < descriptionLines.size(); line++) {
+                graphics.drawCenteredString(this.font, UiTheme.text(descriptionLines.get(line)),
+                        left + cardWidth / 2, descriptionY + line * this.font.lineHeight,
+                        UiTheme.TEXT_SECONDARY);
+            }
             if (hovered && mouseY >= descriptionY
-                    && mouseY < descriptionY + this.font.lineHeight) {
+                    && mouseY < descriptionY + descriptionLines.size() * this.font.lineHeight) {
                 hoveredDescription = module.description();
             }
         }
@@ -1020,8 +1038,8 @@ public final class ModuleMenuScreen extends Screen {
 
     private int calculateCardHeight() {
         int viewportHeight = Math.max(1, this.height - CONTENT_TOP - CONTENT_BOTTOM);
-        return Math.max(72, Math.min(MAX_CARD_HEIGHT,
-                (viewportHeight - CARD_GAP * (MAX_VISIBLE_CARD_ROWS - 1)) / MAX_VISIBLE_CARD_ROWS));
+        int heightForThreeRows = (viewportHeight - CARD_GAP * 2) / 3;
+        return Math.max(UiMetrics.CARD_MIN_HEIGHT, Math.min(MAX_CARD_HEIGHT, heightForThreeRows));
     }
 
     private int moduleGridWidth() {
@@ -1058,19 +1076,16 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private void renderSidebar(GuiGraphics graphics, double opacity) {
-        int sidebarRight = 12 + sidebarWidth;
-        UiShape.rounded(graphics, 8, 58, sidebarRight, this.height - 10,
-                MenuScale.withAlpha(UiTheme.SIDEBAR, opacity), 6);
-        graphics.fill(sidebarRight - 1, 58, sidebarRight, this.height - 10, UiTheme.BORDER);
-        graphics.fill(24, 72, 52, 100, UiTheme.CARD_HOVER);
-        IconTexture.drawIcon(graphics, IconTexture.Icon.ACCOUNT, 38, 86, 20);
-        UiText.drawTracked(graphics, this.font, sidebarWidth < 120 ? "HUD" : "HUD PROFILE",
-                60, 76, UiTheme.TEXT, 1);
-        graphics.drawString(this.font, UiTheme.text(sidebarWidth < 140 ? "ACTIVE" : "ACTIVE PROFILE"),
-                60, 90, UiTheme.TEXT_MUTED, false);
-        graphics.fill(24, 112, sidebarRight - 12, 113, UiTheme.BORDER);
+        int sidebarLeft = 4;
+        int sidebarRight = sidebarLeft + sidebarWidth;
+        int alpha = Math.round((float) (Math.max(0.85, Math.min(0.90, opacity)) * 255));
+        UiShape.rounded(graphics, sidebarLeft, 36, sidebarRight, this.height - 4,
+                MenuScale.withAlpha(UiTheme.SIDEBAR, alpha / 255.0), 6);
+        graphics.fill(sidebarRight - 1, 36, sidebarRight, this.height - 4, UiTheme.BORDER);
+        UiText.drawTracked(graphics, this.font, "PROFILE", sidebarLeft + 8, 41, UiTheme.TEXT_MUTED, 1);
+        graphics.fill(sidebarLeft + 8, 74, sidebarRight - 8, 75, UiTheme.BORDER);
         graphics.drawString(this.font, UiTheme.text(sidebarWidth < 140 ? "CONFIG" : "CONFIGURATION"),
-                24, Math.max(132, this.height - HtrMenuSpacing.MD
+                sidebarLeft + 8, Math.max(88, this.height - HtrMenuSpacing.MD
                         - (sidebarEditHud.getHeight() + HtrMenuSpacing.SM) * 4
                         - this.font.lineHeight - HtrMenuSpacing.SM),
                 UiTheme.TEXT_MUTED, false);
@@ -1347,6 +1362,8 @@ public final class ModuleMenuScreen extends Screen {
             }
             filteredModules.add(module);
         }
+        LOGGER.debug("Module library displayed {} of {} registered modules (filter={}, query={})",
+                filteredModules.size(), modules.all().size(), selectedFilter, query);
         Comparator<Module> comparator = Comparator
                 .comparing((Module module) -> !module.isFavorite())
                 .thenComparing(module -> sortByCategory ? module.category().ordinal() : 0)
@@ -1494,14 +1511,6 @@ public final class ModuleMenuScreen extends Screen {
                 : "Theme: " + ThemeRegistry.preset(preset).label();
     }
 
-    private static String menuScaleText(String direction) {
-        return "Menu size " + direction;
-    }
-
-    private static String menuOpacityText(String direction) {
-        return "Opacity " + direction;
-    }
-
     private String trimToWidth(String text, int width) {
         return UiText.clamp(this.font, text, width);
     }
@@ -1543,20 +1552,26 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     enum Tab {
-        MODS("MODS"),
-        SETTINGS("SETTINGS"),
-        PROFILES("PROFILES"),
-        THEME("THEME"),
-        WAYPOINTS("WAYPOINTS");
+        MODS("MODS", IconTexture.Icon.MODULES),
+        SETTINGS("SETTINGS", IconTexture.Icon.GEAR),
+        PROFILES("PROFILES", IconTexture.Icon.ACCOUNT),
+        THEME("THEME", IconTexture.Icon.THEME),
+        WAYPOINTS("WAYPOINTS", IconTexture.Icon.WAYPOINT);
 
         private final String title;
+        private final IconTexture.Icon icon;
 
-        Tab(String title) {
+        Tab(String title, IconTexture.Icon icon) {
             this.title = title;
+            this.icon = icon;
         }
 
         String title() {
             return title;
+        }
+
+        IconTexture.Icon icon() {
+            return icon;
         }
     }
 
@@ -1578,6 +1593,7 @@ public final class ModuleMenuScreen extends Screen {
 
     static final class MenuChipButton extends Button implements ThemedButtonContent {
         private final BooleanSupplier selected;
+        private final IconTexture.Icon icon;
 
         MenuChipButton(
                 int x,
@@ -1586,10 +1602,12 @@ public final class ModuleMenuScreen extends Screen {
                 int height,
                 Component label,
                 OnPress onPress,
-                BooleanSupplier selected
+                BooleanSupplier selected,
+                IconTexture.Icon icon
         ) {
             super(x, y, width, height, label, onPress, DEFAULT_NARRATION);
             this.selected = selected;
+            this.icon = icon;
         }
 
         private MenuChipButton tooltipFor(Component tooltip) {
@@ -1604,7 +1622,14 @@ public final class ModuleMenuScreen extends Screen {
 
         @Override
         public void renderThemedContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            UiButtonRenderer.drawButtonLabel(graphics, this);
+            if (icon == null) {
+                UiButtonRenderer.drawButtonLabel(graphics, this);
+                return;
+            }
+            IconTexture.drawIcon(graphics, icon, getX() + 10, getY() + height / 2, 10);
+            UiButtonRenderer.drawSpacedLabel(graphics, this, getMessage().getString(),
+                    getX() + width / 2 + 5, getY() + height / 2,
+                    Math.max(1, width - 24), true);
         }
 
         @Override

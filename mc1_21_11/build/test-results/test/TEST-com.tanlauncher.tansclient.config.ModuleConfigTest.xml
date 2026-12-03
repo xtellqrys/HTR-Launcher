@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.config.ModuleConfigTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:09.582Z" hostname="TRISTAN" time="0.719">
+<testsuite name="com.tanlauncher.tansclient.config.ModuleConfigTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:06:14.810Z" hostname="TRISTAN" time="0.49">
   <properties/>
-  <testcase name="missingConfigLeavesDefaultsUntouched()" classname="com.tanlauncher.tansclient.config.ModuleConfigTest" time="0.702"/>
-  <testcase name="savesAndRestoresModuleStateAndSettings()" classname="com.tanlauncher.tansclient.config.ModuleConfigTest" time="0.01"/>
+  <testcase name="missingSettingsInImportedConfigResetToDefaults()" classname="com.tanlauncher.tansclient.config.ModuleConfigTest" time="0.462"/>
+  <testcase name="savesAndRestoresNormalizedHudPositionAndAnchor()" classname="com.tanlauncher.tansclient.config.ModuleConfigTest" time="0.004"/>
+  <testcase name="missingConfigLeavesDefaultsUntouched()" classname="com.tanlauncher.tansclient.config.ModuleConfigTest" time="0.002"/>
+  <testcase name="migratesLegacyVanillaButtonPreferenceToHtrOnce()" classname="com.tanlauncher.tansclient.config.ModuleConfigTest" time="0.014"/>
+  <testcase name="savesAndRestoresModuleStateAndSettings()" classname="com.tanlauncher.tansclient.config.ModuleConfigTest" time="0.004"/>
   <testcase name="savesAndRestoresClientPreferences()" classname="com.tanlauncher.tansclient.config.ModuleConfigTest" time="0.004"/>
-  <system-out><![CDATA[]]></system-out>
+  <system-out><![CDATA[[21:06:15] [Test worker/INFO]: Migrated HTR Client settings to the themed button style.
+]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

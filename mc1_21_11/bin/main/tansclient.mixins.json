@@ -27,6 +27,7 @@
     "ScreenThemeMixin",
     "MediaControlsMixin",
     "ButtonThemeMixin",
+    "TooltipThemeMixin",
     "ButtonHitTestMixin",
     "ButtonActionGuardMixin",
     "GuiTextPreferencesMixin",

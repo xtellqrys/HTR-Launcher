@@ -55,14 +55,56 @@ class ModuleConfigTest {
         ModuleManager manager = new ModuleManager();
         TestModule module = new TestModule();
         manager.register(module);
+        ClientPreferences preferences = new ClientPreferences();
 
         assertFalse(ModuleConfig.load(
                 temporaryDirectory.resolve("missing.json"),
-                manager,
+                manager, preferences,
                 LoggerFactory.getLogger("module-config-test")
         ));
         assertFalse(module.isEnabled());
         assertFalse(module.showAverage.value());
+        assertTrue(preferences.vanillaUiEnabled().value());
+    }
+
+    @Test
+    void migratesLegacyVanillaButtonPreferenceToHtrOnce() throws IOException {
+        Path path = temporaryDirectory.resolve("legacy-ui.json");
+        ModuleManager manager = new ModuleManager();
+        manager.register(new TestModule());
+        ClientPreferences preferences = new ClientPreferences();
+        preferences.vanillaUiEnabled().setValue(false);
+        ModuleConfig.save(path, manager, preferences);
+
+        JsonObject root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        root.addProperty("schemaVersion", 1);
+        Files.writeString(path, root.toString());
+
+        preferences.vanillaUiEnabled().setValue(false);
+        assertTrue(ModuleConfig.load(path, manager, preferences, LoggerFactory.getLogger("module-config-test")));
+        assertTrue(preferences.vanillaUiEnabled().value());
+        JsonObject migrated = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        assertEquals(2, migrated.get("schemaVersion").getAsInt());
+        assertTrue(migrated.getAsJsonObject("preferences")
+                .get("vanillaUiEnabled").getAsBoolean());
+    }
+
+    @Test
+    void missingSettingsInImportedConfigResetToDefaults() throws IOException {
+        Path path = temporaryDirectory.resolve("legacy-config.json");
+        ModuleManager manager = new ModuleManager();
+        TestModule module = new TestModule();
+        manager.register(module);
+        ModuleConfig.save(path, manager);
+        JsonObject root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        root.getAsJsonObject("modules").getAsJsonObject("fps")
+                .getAsJsonObject("settings").remove("scale");
+        Files.writeString(path, root.toString());
+
+        module.scale.setValue(1.8);
+        assertTrue(ModuleConfig.load(path, manager, LoggerFactory.getLogger("module-config-test")));
+
+        assertEquals(1.0, module.scale.value());
     }
 
     @Test
@@ -106,6 +148,26 @@ class ModuleConfigTest {
         assertFalse(preferences.htrLoadingScreen().value());
         assertEquals(0.55, preferences.vanillaUiOpacity().value());
         assertEquals(1.15, preferences.vanillaUiTextScale().value());
+    }
+
+    @Test
+    void savesAndRestoresNormalizedHudPositionAndAnchor() throws IOException {
+        Path path = temporaryDirectory.resolve("normalized-modules.json");
+        ModuleManager manager = new ModuleManager();
+        TestModule module = new TestModule();
+        manager.register(module);
+        module.setAnchor(HudModule.Anchor.BOTTOM_CENTER);
+        module.setNormalizedLayout(-0.15F, 0.2F, 1.3F);
+
+        ModuleConfig.save(path, manager);
+        module.setAnchor(HudModule.Anchor.TOP_LEFT);
+        module.setNormalizedLayout(0.01F, 0.01F, 1.0F);
+
+        assertTrue(ModuleConfig.load(path, manager, LoggerFactory.getLogger("module-config-test")));
+        assertEquals(HudModule.Anchor.BOTTOM_CENTER, module.anchor());
+        assertEquals(-0.15F, module.xPercent(), 0.0001F);
+        assertEquals(0.2F, module.yPercent(), 0.0001F);
+        assertEquals(1.3F, module.scale());
     }
 
     private static final class TestModule extends HudModule {

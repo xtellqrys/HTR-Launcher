@@ -3,6 +3,8 @@ package com.tanlauncher.tansclient.mixin;
 
 import com.tanlauncher.tansclient.util.MinecraftScreenAdapter;
 import com.tanlauncher.tansclient.ui.ThemedButtonContent;
+import com.tanlauncher.tansclient.ui.IconTexture;
+import com.tanlauncher.tansclient.ui.UiActionButtons;
 import com.tanlauncher.tansclient.ui.UiButtonRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -34,7 +36,17 @@ public abstract class ButtonThemeMixin {
         if (button instanceof ThemedButtonContent content) {
             content.renderThemedContent(graphics, mouseX, mouseY, partialTick);
         } else {
-            UiButtonRenderer.drawButtonLabel(graphics, button);
+            IconTexture.Icon icon = UiActionButtons.iconFor(button.getMessage().getString());
+            if (icon != null && button.getWidth() >= 40) {
+                IconTexture.drawIcon(graphics, icon, button.getX() + 12,
+                        button.getY() + button.getHeight() / 2, Math.min(12, button.getHeight() - 6));
+                UiButtonRenderer.drawWidgetLabel(graphics, button, button.getMessage(),
+                        button.getX() + button.getWidth() / 2 + 6,
+                        button.getY() + button.getHeight() / 2,
+                        Math.max(1, button.getWidth() - 28), true);
+            } else {
+                UiButtonRenderer.drawButtonLabel(graphics, button);
+            }
         }
         callbackInfo.cancel();
     }

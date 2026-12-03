@@ -26,8 +26,19 @@ public final class UiScreenTheme {
     }
 
     public static void applyBackground(GuiGraphics graphics) {
+        applyBackground(graphics, true);
+    }
+
+    public static void applyBackgroundAfterVanillaBackground(GuiGraphics graphics) {
+        applyBackground(graphics, false);
+    }
+
+    private static void applyBackground(GuiGraphics graphics, boolean requestBlur) {
         Minecraft client = Minecraft.getInstance();
-        if (client.screen instanceof ModuleMenuScreen) {
+        if (client.screen instanceof ModuleMenuScreen || client.screen instanceof ModuleOptionsScreen) {
+            if (requestBlur && client.level == null) {
+                blurBackgroundIfEnabled(graphics);
+            }
             return;
         }
         if (!UiButtonRenderer.supportsThemedScreenChrome(client.screen)) {
@@ -36,7 +47,9 @@ public final class UiScreenTheme {
         boolean htrClientUi = UiButtonRenderer.isHtrClientUi(client.screen);
         boolean optionsScreen = client.screen instanceof OptionsScreen;
         if (UiButtonRenderer.usesFlatMenuButtons(client.screen)) {
-            blurBackgroundIfEnabled(graphics);
+            if (requestBlur) {
+                blurBackgroundIfEnabled(graphics);
+            }
             int alpha = (int) Math.round(TansClient.preferences().menuOpacity().value() * 255);
             drawThemeBackground(graphics, 0, 0, graphics.guiWidth(), graphics.guiHeight(), alpha);
             return;
@@ -44,7 +57,9 @@ public final class UiScreenTheme {
         if (!TansClient.preferences().vanillaUiEnabled().value() && !htrClientUi) {
             return;
         }
-        blurBackgroundIfEnabled(graphics);
+        if (requestBlur) {
+            blurBackgroundIfEnabled(graphics);
+        }
         double opacity = htrClientUi || optionsScreen
                 ? TansClient.preferences().menuOpacity().value()
                 : TansClient.preferences().vanillaUiOpacity().value();

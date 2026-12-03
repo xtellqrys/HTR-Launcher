@@ -1,12 +1,15 @@
 package com.tanlauncher.tansclient.ui;
 
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.tanlauncher.tansclient.util.MinecraftScreenAdapter;
 import com.tanlauncher.tansclient.TansClient;
 import com.tanlauncher.tansclient.core.Module;
+import com.tanlauncher.tansclient.core.ModuleKeybind;
 import com.tanlauncher.tansclient.hud.HudEditorScreen;
 import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
+import com.tanlauncher.tansclient.setting.OptionSection;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
 import com.tanlauncher.tansclient.setting.ColorSetting;
 import com.tanlauncher.tansclient.setting.EnumSetting;
@@ -19,19 +22,26 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import org.lwjgl.glfw.GLFW;
 
 public final class ModuleOptionsScreen extends Screen {
-    private static final int ROW_HEIGHT = 88;
-    private static final int ROW_GAP = HtrMenuSpacing.MD;
-    private static final int SETTING_CONTROL_TOP = 56;
+    private static final int ROW_HEIGHT = 14;
+    private static final int ROW_GAP = 2;
+    private static final int SECTION_HEADER_HEIGHT = 14;
 
     private final Screen parent;
     private final Module module;
@@ -41,29 +51,32 @@ public final class ModuleOptionsScreen extends Screen {
     private List<String> moduleDescriptionLines = List.of();
     private String errorMessage = "";
     private String searchQuery = "";
-    private int scrollRows;
+    private int scrollPixels;
     private int panelLeft;
     private int panelWidth;
-    private int columns;
     private int cardWidth;
     private int viewportTop;
     private int viewportBottom;
-    private int visibleRows;
+    private int contentHeight;
     private int sidebarWidth;
     private int searchTop;
     private int hudScaleTop;
     private int hudScaleTrackLeft;
     private int hudScaleTrackRight;
-    private Button hudScaleDown;
-    private Button hudScaleUp;
-    private Button resetButton;
+    private Button hudVisibilityButton;
+    private HtrIconButton moveHudButton;
+    private HtrIconButton resetAllButton;
     private Button backButton;
     private EditBox searchBox;
     private NumberSetting draggingSliderSetting;
-    private Button sidebarEditHud;
     private Button sidebarExport;
     private Button sidebarImport;
     private boolean draggingHudScale;
+    private boolean sliderChanged;
+    private boolean draggingScrollbar;
+    private ModuleKeybind awaitingKeybind;
+    private final Map<OptionSection, Boolean> collapsedSections = new EnumMap<>(OptionSection.class);
+    private final Map<OptionSection, SectionWidgets> sectionControls = new EnumMap<>(OptionSection.class);
     private final long openedAtNanos = System.nanoTime();
 
     public ModuleOptionsScreen(Screen parent, Module module, Runnable save) {
@@ -73,89 +86,112 @@ public final class ModuleOptionsScreen extends Screen {
         this.save = Objects.requireNonNull(save, "save");
     }
 
+    static boolean hasHudControls(Module module) {
+        return module instanceof HudModule;
+    }
+
     @Override
     protected void init() {
-        sidebarWidth = Math.max(this.width < 760 ? 140 : 200, (int) Math.round(this.width * 0.20));
-        panelLeft = this.width >= 500 ? sidebarWidth + HtrMenuSpacing.XL : HtrMenuSpacing.MD;
-        panelWidth = Math.max(220, this.width - panelLeft - HtrMenuSpacing.XL);
-        moduleDescriptionLines = UiText.wrap(this.font, module.description(), panelWidth - 24, 2);
-        columns = panelWidth >= 620 ? 2 : 1;
-        cardWidth = (panelWidth - ROW_GAP * (columns - 1)) / columns;
+        UiMetrics.setMenuViewport(this);
+        settingWidgets.clear();
+        visibleSettingWidgets.clear();
+        sectionControls.clear();
+        sidebarWidth = (int) Math.round(this.width * 0.21);
+        panelLeft = 4 + sidebarWidth + HtrMenuSpacing.MD;
+        panelWidth = this.width - panelLeft - 8;
+        moduleDescriptionLines = UiText.wrap(this.font, module.description(), panelWidth - 28, 1);
+        cardWidth = panelWidth;
+        collapsedSections.putIfAbsent(OptionSection.HUD, true);
 
         int tabGap = HtrMenuSpacing.XS;
-        int closeWidth = Math.min(76, Math.max(40, (this.width - panelLeft) / 4));
-        int tabsEnd = this.width - closeWidth - HtrMenuSpacing.XL;
+        int closeWidth = 24;
+        int tabsEnd = this.width - closeWidth - HtrMenuSpacing.SM;
         int tabsStart = panelLeft;
-        int tabWidth = Math.min(92, Math.max(20,
-                (tabsEnd - tabsStart - tabGap * 4) / ModuleMenuScreen.Tab.values().length));
+        int tabWidth = Math.max(1,
+                (tabsEnd - tabsStart - tabGap * 4) / ModuleMenuScreen.Tab.values().length);
         int tabsLeft = tabsStart;
         for (int index = 0; index < ModuleMenuScreen.Tab.values().length; index++) {
             ModuleMenuScreen.Tab tab = ModuleMenuScreen.Tab.values()[index];
-            String label = tabWidth < 28 ? switch (tab) {
-                case MODS -> "M";
-                case SETTINGS -> "S";
-                case PROFILES -> "P";
-                case THEME -> "T";
-                case WAYPOINTS -> "W";
-            } : tabWidth < 60 ? switch (tab) {
-                case MODS -> "MODS";
-                case SETTINGS -> "SET";
-                case PROFILES -> "PROF";
-                case THEME -> "THEME";
-                case WAYPOINTS -> "WAYP";
-            } : tab.title();
             ModuleMenuScreen.MenuChipButton tabButton = new ModuleMenuScreen.MenuChipButton(
-                    tabsLeft + index * (tabWidth + tabGap), 15, tabWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT,
-                    UiTheme.text(label), button -> navigateToTab(tab),
-                    () -> tab == ModuleMenuScreen.Tab.MODS);
+                    tabsLeft + index * (tabWidth + tabGap), 9, tabWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT,
+                    UiTheme.text(tab.title()), button -> navigateToTab(tab),
+                    () -> tab == ModuleMenuScreen.Tab.MODS, tab.icon());
             tabButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                     UiTheme.text(tab.title())));
             addRenderableWidget(tabButton);
         }
-        addRenderableWidget(Button.builder(UiTheme.text("X"), button -> onClose())
-                .bounds(this.width - closeWidth - HtrMenuSpacing.XL, 15,
-                        closeWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
-                .tooltip(net.minecraft.client.gui.components.Tooltip.create(UiTheme.text("Close")))
-                .build());
+        HtrIconButton closeButton = new HtrIconButton(
+                this.width - closeWidth - HtrMenuSpacing.SM, 9, closeWidth,
+                UiTheme.text("Close"), IconTexture.Icon.CLOSE, button -> onClose());
+        closeButton.setTooltip(Tooltip.create(UiTheme.text("Close")));
+        addRenderableWidget(closeButton);
 
         backButton = new BackButton(button -> onClose());
-        backButton.setPosition(panelLeft, 62);
+        backButton.setPosition(panelLeft, 42);
         addRenderableWidget(backButton);
-        searchTop = 84 + moduleDescriptionLines.size() * (this.font.lineHeight + HtrMenuSpacing.XS)
-                + HtrMenuSpacing.SM;
-        searchBox = new EditBox(this.font, panelLeft + HtrMenuSpacing.MD, searchTop,
-                Math.max(1, panelWidth - HtrMenuSpacing.XL), 20,
-                UiTheme.text("Search settings"));
+        boolean hudModule = hasHudControls(module);
+        int resetX = panelLeft + panelWidth - 18;
+        resetAllButton = new HtrIconButton(
+                resetX, 41, 16, UiTheme.text("Reset module options"),
+                IconTexture.Icon.RESET, button -> resetModuleOptions());
+        resetAllButton.setTooltip(Tooltip.create(UiTheme.text("Reset this module's options")));
+        addRenderableWidget(resetAllButton);
+        int moveX = resetX - (hudModule ? 20 : 0);
+        if (hudModule) {
+            moveHudButton = new HtrIconButton(
+                    moveX, 41, 16, UiTheme.text("Edit HUD layout"),
+                    IconTexture.Icon.MOVE, button -> MinecraftScreenAdapter.setScreen(
+                            Minecraft.getInstance(), new HudEditorScreen(
+                                    this, TansClient.modules(), TansClient.preferences(), save, TansClient.hudProfiles())));
+            moveHudButton.setTooltip(Tooltip.create(UiTheme.text("Move this HUD element")));
+            addRenderableWidget(moveHudButton);
+            hudVisibilityButton = Button.builder(UiTheme.text(module.isEnabled() ? "ON" : "OFF"), button -> {
+                        try {
+                            module.setEnabled(!module.isEnabled());
+                            updateHudVisibilityLabel();
+                            save.run();
+                        } catch (IllegalStateException error) {
+                            errorMessage = error.getMessage();
+                        }
+                    })
+                    .bounds(panelLeft + panelWidth - 38, 90, 34, 14)
+                    .tooltip(Tooltip.create(UiTheme.text("Show this HUD element")))
+                    .build();
+            addRenderableWidget(hudVisibilityButton);
+            hudScaleTop = 104;
+            hudScaleTrackLeft = panelLeft + 82;
+            hudScaleTrackRight = panelLeft + panelWidth - 48;
+        }
+        int searchWidth = Math.min(104, Math.max(78, panelWidth / 3));
+        int searchRight = (hudModule ? moveX : resetX) - HtrMenuSpacing.XS;
+        searchTop = 42;
+        searchBox = new EditBox(this.font, searchRight - searchWidth + 14, searchTop,
+                searchWidth - 14, 16, UiTheme.text("Search settings"));
         searchBox.setHint(UiTheme.text("Search settings"));
         searchBox.setValue(searchQuery);
         searchBox.setResponder(value -> {
             searchQuery = value;
-            scrollRows = 0;
+            scrollPixels = 0;
             rebuildFilteredSettings();
             updateSettingLayout();
         });
         addRenderableWidget(searchBox);
-        int sidebarContentLeft = HtrMenuSpacing.XL;
-        int sidebarContentWidth = Math.max(1, sidebarWidth - HtrMenuSpacing.XL);
-        int sidebarButtonHeight = UiTheme.CONTROL_HEIGHT;
-        int sidebarBottom = this.height - HtrMenuSpacing.MD;
-        int editY = sidebarBottom - sidebarButtonHeight;
-        sidebarEditHud = Button.builder(UiTheme.text("Edit HUD layout"), button ->
-                        MinecraftScreenAdapter.setScreen(Minecraft.getInstance(), new HudEditorScreen(
-                                this, TansClient.modules(), TansClient.preferences(), save, TansClient.hudProfiles())))
-                .bounds(sidebarContentLeft, editY, sidebarContentWidth, sidebarButtonHeight)
-                .build();
-        sidebarExport = Button.builder(UiTheme.text("Export config"), button -> {
+        int sidebarContentLeft = 8;
+        int sidebarContentWidth = Math.max(1, sidebarWidth - 16);
+        int sidebarButtonHeight = UiTheme.SMALL_CONTROL_HEIGHT;
+        int sidebarBottom = this.height - 8;
+        int exportY = sidebarBottom - sidebarButtonHeight;
+        sidebarExport = Button.builder(UiTheme.text("EXPORT CONFIG"), button -> {
                     try {
                         errorMessage = "Exported " + TansClient.exportModuleConfig().getFileName();
                     } catch (java.io.IOException error) {
                         errorMessage = "Could not export config: " + error.getMessage();
                     }
                 })
-                .bounds(sidebarContentLeft, editY - (sidebarButtonHeight + HtrMenuSpacing.SM) * 2,
+                .bounds(sidebarContentLeft, exportY,
                         sidebarContentWidth, sidebarButtonHeight)
                 .build();
-        sidebarImport = Button.builder(UiTheme.text("Import config"), button -> {
+        sidebarImport = Button.builder(UiTheme.text("IMPORT CONFIG"), button -> {
                     try {
                         TansClient.importExportedModuleConfig();
                         errorMessage = "Imported module configuration.";
@@ -163,58 +199,78 @@ public final class ModuleOptionsScreen extends Screen {
                         errorMessage = "Could not import config: " + error.getMessage();
                     }
                 })
-                .bounds(sidebarContentLeft, editY - sidebarButtonHeight - HtrMenuSpacing.SM,
+                .bounds(sidebarContentLeft, exportY - sidebarButtonHeight - HtrMenuSpacing.XS,
                         sidebarContentWidth, sidebarButtonHeight)
                 .build();
-        addRenderableWidget(sidebarEditHud);
         addRenderableWidget(sidebarExport);
         addRenderableWidget(sidebarImport);
-
-        if (module instanceof HudModule) {
-            hudScaleTop = searchTop + 20 + HtrMenuSpacing.SM;
-            hudScaleTrackLeft = panelLeft + 100;
-            hudScaleTrackRight = Math.max(hudScaleTrackLeft + 24, panelLeft + panelWidth - 132);
-            hudScaleDown = Button.builder(UiTheme.text("-"), button -> adjustHudScale(-0.05f))
-                    .bounds(panelLeft + panelWidth - 60, hudScaleTop, 24,
-                            UiButtonRenderer.SMALL_BUTTON_HEIGHT)
-                    .build();
-            hudScaleUp = Button.builder(UiTheme.text("+"), button -> adjustHudScale(0.05f))
-                    .bounds(panelLeft + panelWidth - 30, hudScaleTop, 24,
-                            UiButtonRenderer.SMALL_BUTTON_HEIGHT)
-                    .build();
-            addRenderableWidget(hudScaleDown);
-            addRenderableWidget(hudScaleUp);
-            viewportTop = hudScaleTop + 20 + HtrMenuSpacing.MD;
-        } else {
-            viewportTop = searchTop + 20 + HtrMenuSpacing.MD;
+        if (module.id().equals("waypoints")) {
+            addRenderableWidget(Button.builder(UiTheme.text("MANAGE WAYPOINTS"), button -> {
+                        if (parent instanceof ModuleMenuScreen menu) {
+                            menu.showTab(ModuleMenuScreen.Tab.WAYPOINTS);
+                        } else {
+                            MinecraftScreenAdapter.setScreen(Minecraft.getInstance(),
+                                    new ModuleMenuScreen(this, TansClient.modules(), save));
+                        }
+                    })
+                    .bounds(sidebarContentLeft, 84, sidebarContentWidth, sidebarButtonHeight)
+                    .tooltip(Tooltip.create(UiTheme.text("Open the waypoint list and management tools.")))
+                    .build());
         }
-        viewportBottom = this.height - 56;
-        visibleRows = Math.max(1, (viewportBottom - viewportTop + ROW_GAP) / (ROW_HEIGHT + ROW_GAP));
+
+        viewportTop = hudModule ? 118 : 108;
+        viewportBottom = this.height - 46;
 
         for (Setting<?> setting : module.settings()) {
-            settingWidgets.add(createSettingWidgets(setting));
+            if (hasHudControls(module) || setting.section() != OptionSection.HUD) {
+                settingWidgets.add(createSettingWidgets(setting));
+            }
         }
-
-        resetButton = Button.builder(UiTheme.text("Reset to defaults"), button -> {
-                    module.resetSettings();
-                    if (module instanceof HudModule hudModule) {
-                        hudModule.setScale(1.0f);
-                    }
-                    errorMessage = "";
-                    updateControlLabels();
-                    save.run();
-                })
-                .bounds(panelLeft, this.height - HtrMenuSpacing.MD - 20, 138, 20)
-                .build();
-        addRenderableWidget(resetButton);
-        addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
-                .bounds(panelLeft + panelWidth - 80,
-                        this.height - HtrMenuSpacing.MD - 20, 80, 20)
-                .build());
+        for (ModuleKeybind keybind : module.keybinds()) {
+            settingWidgets.add(createKeybindWidgets(keybind));
+        }
+        for (OptionSection section : OptionSection.values()) {
+            if (settingWidgets.stream().noneMatch(row -> row.section() == section)) {
+                continue;
+            }
+            Button header = Button.builder(sectionLabel(section), button -> {
+                        collapsedSections.put(section, !collapsedSections.getOrDefault(section, false));
+                        updateSectionLabel(section);
+                        updateSettingLayout();
+                    })
+                    .bounds(0, 0, 1, SECTION_HEADER_HEIGHT)
+                    .build();
+            Button sectionReset = new HtrIconButton(
+                    0, 0, 16, UiTheme.text("Reset this section"),
+                    IconTexture.Icon.RESET, button -> resetSection(section));
+            sectionReset.setTooltip(Tooltip.create(UiTheme.text("Reset this section")));
+            sectionControls.put(section, new SectionWidgets(header, sectionReset));
+            addRenderableWidget(header);
+            addRenderableWidget(sectionReset);
+        }
 
         rebuildFilteredSettings();
         updateSettingLayout();
         updateControlLabels();
+    }
+
+    private void resetModuleOptions() {
+        module.resetOptions();
+        for (ModuleKeybind keybind : module.keybinds()) {
+            keybind.reset();
+        }
+        if (module instanceof HudModule hudModule) {
+            hudModule.setScale(1.0f);
+        }
+        KeyMapping.resetMapping();
+        Minecraft.getInstance().options.save();
+        awaitingKeybind = null;
+        errorMessage = "";
+        refreshEditors();
+        rebuildFilteredSettings();
+        updateControlLabels();
+        updateSettingLayout();
+        save.run();
     }
 
     private SettingWidgets createSettingWidgets(Setting<?> setting) {
@@ -223,69 +279,99 @@ public final class ModuleOptionsScreen extends Screen {
             Button toggle = new SettingToggleButton(booleanSetting, button -> {
                         booleanSetting.setValue(!booleanSetting.value());
                         updateControlLabels();
+                        rebuildFilteredSettings();
+                        updateSettingLayout();
                         save.run();
                     });
             widgets.add(toggle);
             addRenderableWidget(toggle);
         } else if (setting instanceof NumberSetting numberSetting) {
-            Button decrease = Button.builder(UiTheme.text("−"), button -> {
-                        numberSetting.setValue(Math.max(
-                                numberSetting.minimum(),
-                                numberSetting.value() - numberSetting.step()
-                        ));
-                        save.run();
-                    })
-                    .bounds(0, 0, 28, 20)
-                    .build();
-            Button increase = Button.builder(UiTheme.text("+"), button -> {
-                        numberSetting.setValue(Math.min(
-                                numberSetting.maximum(),
-                                numberSetting.value() + numberSetting.step()
-                        ));
-                        save.run();
-                    })
-                    .bounds(0, 0, 28, 20)
-                    .build();
-            widgets.add(decrease);
-            widgets.add(increase);
-            addRenderableWidget(decrease);
-            addRenderableWidget(increase);
+            widgets.add(createOptionReset(setting));
         } else if (setting instanceof EnumSetting<?> enumSetting) {
-            Button option = Button.builder(Component.empty(), button -> {
+            Button previous = new HtrIconButton(0, 0, 14, UiTheme.text("Previous option"),
+                    IconTexture.Icon.CHEVRON_LEFT, button -> {
+                        previousEnumValue(enumSetting);
+                        updateControlLabels();
+                        rebuildFilteredSettings();
+                        updateSettingLayout();
+                        save.run();
+                    });
+            Button value = Button.builder(Component.empty(), button -> {})
+                    .bounds(0, 0, 32, 14)
+                    .build();
+            Button next = new HtrIconButton(0, 0, 14, UiTheme.text("Next option"),
+                    IconTexture.Icon.CHEVRON_RIGHT, button -> {
                         nextEnumValue(enumSetting);
                         updateControlLabels();
+                        rebuildFilteredSettings();
+                        updateSettingLayout();
                         save.run();
-                    })
-                    .bounds(0, 0, 110, 20)
-                    .build();
-            widgets.add(option);
-            addRenderableWidget(option);
+                    });
+            widgets.add(previous);
+            widgets.add(value);
+            widgets.add(next);
+            addRenderableWidget(previous);
+            addRenderableWidget(value);
+            addRenderableWidget(next);
         } else if (setting instanceof ColorSetting colorSetting) {
             Button color = Button.builder(Component.empty(), button -> {
                         MinecraftScreenAdapter.setScreen(Minecraft.getInstance(), new ColorPickerScreen(this, colorSetting, () -> {
                             updateControlLabels();
+                            rebuildFilteredSettings();
+                            updateSettingLayout();
                             save.run();
                         }));
                     })
-                    .bounds(0, 0, 110, 20)
+                    .bounds(0, 0, 46, 14)
+                    .build();
+            EditBox hex = new EditBox(this.font, 0, 0, 76, 14, UiTheme.text("Hex color"));
+            hex.setMaxLength(9);
+            hex.setValue(String.format(Locale.ROOT, "#%08X", colorSetting.value()));
+            Button apply = Button.builder(UiTheme.text("OK"), button -> {
+                        try {
+                            String value = hex.getValue().trim();
+                            if (value.startsWith("#")) {
+                                value = value.substring(1);
+                            }
+                            if (value.length() == 6) {
+                                value = "FF" + value;
+                            }
+                            if (value.length() != 8) {
+                                throw new IllegalArgumentException("Expected 6 or 8 hex digits.");
+                            }
+                            colorSetting.setValue((int) Long.parseLong(value, 16));
+                            errorMessage = "";
+                            updateControlLabels();
+                            save.run();
+                        } catch (IllegalArgumentException error) {
+                            errorMessage = "Enter a valid 8-digit hex color.";
+                        }
+                    })
+                    .bounds(0, 0, 34, 14)
                     .build();
             widgets.add(color);
+            widgets.add(hex);
+            widgets.add(apply);
             addRenderableWidget(color);
+            addRenderableWidget(hex);
+            addRenderableWidget(apply);
         } else if (setting instanceof StringSetting stringSetting) {
             EditBox editBox = new EditBox(this.font, 0, 0, Math.max(72, cardWidth - 104), 20,
                     UiTheme.text(stringSetting.label()));
             editBox.setMaxLength(stringSetting.maximumLength());
             editBox.setValue(stringSetting.value());
-            Button apply = Button.builder(UiTheme.text("Apply"), button -> {
+            Button apply = Button.builder(UiTheme.text("OK"), button -> {
                         try {
                             stringSetting.setValue(editBox.getValue());
                             errorMessage = "";
+                            rebuildFilteredSettings();
+                            updateSettingLayout();
                             save.run();
                         } catch (IllegalArgumentException error) {
                             errorMessage = error.getMessage();
                         }
                     })
-                    .bounds(0, 0, 60, 20)
+                    .bounds(0, 0, 34, 14)
                     .build();
             widgets.add(editBox);
             widgets.add(apply);
@@ -296,123 +382,342 @@ public final class ModuleOptionsScreen extends Screen {
                     UiTheme.text(listSetting.label()));
             editBox.setMaxLength(512);
             editBox.setValue(String.join(", ", listSetting.value()));
-            Button apply = Button.builder(UiTheme.text("Apply"), button -> {
+            Button apply = Button.builder(UiTheme.text("OK"), button -> {
                         try {
                             listSetting.setValue(parseList(editBox.getValue()));
                             errorMessage = "";
+                            rebuildFilteredSettings();
+                            updateSettingLayout();
                             save.run();
                         } catch (IllegalArgumentException error) {
                             errorMessage = error.getMessage();
                         }
                     })
-                    .bounds(0, 0, 60, 20)
+                    .bounds(0, 0, 34, 14)
                     .build();
             widgets.add(editBox);
             widgets.add(apply);
             addRenderableWidget(editBox);
             addRenderableWidget(apply);
         }
-        if (!widgets.isEmpty()) {
-            Button reset = Button.builder(UiTheme.text("Reset"), button -> resetSetting(setting, widgets))
-                    .bounds(0, 0, 48, 20)
-                    .build();
-            widgets.add(reset);
-            addRenderableWidget(reset);
+        if (!(setting instanceof NumberSetting)) {
+            widgets.add(createOptionReset(setting));
         }
-        return new SettingWidgets(setting, widgets,
-                UiText.wrap(this.font, setting.description(),
-                        Math.max(1, cardWidth - HtrMenuSpacing.XL), 2));
+        return new SettingWidgets(setting, null, setting.section(), widgets);
+    }
+
+    private Button createOptionReset(Setting<?> setting) {
+        Button reset = new HtrIconButton(
+                0, 0, 14, UiTheme.text("Reset " + setting.label()),
+                IconTexture.Icon.RESET, button -> resetSetting(setting, List.of()));
+        reset.setTooltip(Tooltip.create(UiTheme.text("Reset " + setting.label())));
+        reset.visible = !setting.isDefault();
+        addRenderableWidget(reset);
+        return reset;
+    }
+
+    private SettingWidgets createKeybindWidgets(ModuleKeybind keybind) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        Button capture = Button.builder(keyText(keybind), button -> {
+                    awaitingKeybind = keybind;
+                    updateControlLabels();
+                })
+                .bounds(0, 0, 58, 14)
+                .build();
+        Button reset = new HtrIconButton(0, 0, 14, UiTheme.text("Reset " + keybind.label()),
+                IconTexture.Icon.RESET, button -> {
+                    keybind.reset();
+                    KeyMapping.resetMapping();
+                    Minecraft.getInstance().options.save();
+                    awaitingKeybind = null;
+                    updateControlLabels();
+                    save.run();
+                });
+        reset.visible = !isDefaultKeybind(keybind);
+        widgets.add(capture);
+        widgets.add(reset);
+        addRenderableWidget(capture);
+        addRenderableWidget(reset);
+        return new SettingWidgets(null, keybind, OptionSection.KEYBINDS, widgets);
     }
 
     private void updateSettingLayout() {
-        int totalRows = (visibleSettingWidgets.size() + columns - 1) / columns;
-        int maximumScroll = Math.max(0, totalRows - visibleRows);
-        scrollRows = Math.max(0, Math.min(scrollRows, maximumScroll));
-        int firstIndex = scrollRows * columns;
-        int lastIndex = Math.min(visibleSettingWidgets.size(), (scrollRows + visibleRows) * columns);
-
-        for (int index = 0; index < settingWidgets.size(); index++) {
-            SettingWidgets row = settingWidgets.get(index);
-            int visibleIndex = visibleSettingWidgets.indexOf(row);
-            boolean visible = visibleIndex >= firstIndex && visibleIndex < lastIndex;
+        contentHeight = calculateContentHeight();
+        int maximumScroll = Math.max(0, contentHeight - (viewportBottom - viewportTop));
+        scrollPixels = Math.max(0, Math.min(scrollPixels, maximumScroll));
+        for (SettingWidgets row : settingWidgets) {
             for (AbstractWidget widget : row.widgets()) {
-                widget.visible = visible;
+                widget.visible = false;
             }
-            if (!visible || row.widgets().isEmpty()) {
+        }
+        int contentY = viewportTop;
+        for (OptionSection section : OptionSection.values()) {
+            List<SettingWidgets> sectionRows = visibleSettingWidgets.stream()
+                    .filter(row -> row.section() == section)
+                    .toList();
+            SectionWidgets controls = sectionControls.get(section);
+            if (controls == null) {
                 continue;
             }
-
-            int rowIndex = visibleIndex - firstIndex;
-            int column = rowIndex % columns;
-            int line = rowIndex / columns;
-            int left = panelLeft + column * (cardWidth + ROW_GAP);
-            int top = viewportTop + line * (ROW_HEIGHT + ROW_GAP);
-            positionControl(row, left, top);
+            if (sectionRows.isEmpty()) {
+                controls.header().visible = false;
+                controls.reset().visible = false;
+                continue;
+            }
+            int headerY = contentY - scrollPixels;
+            controls.header().setPosition(panelLeft, headerY);
+            controls.header().setWidth(Math.max(1, panelWidth - 22));
+            controls.header().setHeight(SECTION_HEADER_HEIGHT);
+            controls.reset().setPosition(panelLeft + panelWidth - 18, headerY);
+            controls.reset().setHeight(SECTION_HEADER_HEIGHT);
+            controls.header().visible = headerY >= viewportTop
+                    && headerY + SECTION_HEADER_HEIGHT <= viewportBottom;
+            controls.reset().visible = controls.header().visible;
+            updateSectionLabel(section);
+            contentY += SECTION_HEADER_HEIGHT + HtrMenuSpacing.XS;
+            if (collapsedSections.getOrDefault(section, false)) {
+                contentY += HtrMenuSpacing.SM;
+                continue;
+            }
+            int visualRow = 0;
+            for (int index = 0; index < sectionRows.size();) {
+                SettingWidgets row = sectionRows.get(index);
+                boolean toggle = row.setting() instanceof BooleanSetting;
+                int rowLeft = panelLeft + HtrMenuSpacing.SM;
+                int availableWidth = panelWidth - HtrMenuSpacing.LG;
+                int rowWidth = toggle ? Math.max(1, (availableWidth - ROW_GAP) / 2) : availableWidth;
+                int top = contentY + visualRow * (ROW_HEIGHT + ROW_GAP) - scrollPixels;
+                row.setLayout(rowLeft, top, rowWidth);
+                boolean visible = top >= viewportTop && top + ROW_HEIGHT <= viewportBottom;
+                setRowWidgetsVisible(row, visible);
+                if (visible) {
+                    positionControl(row, rowLeft, top, rowWidth);
+                }
+                index++;
+                if (toggle && index < sectionRows.size()
+                        && sectionRows.get(index).setting() instanceof BooleanSetting) {
+                    SettingWidgets second = sectionRows.get(index);
+                    int secondLeft = rowLeft + rowWidth + ROW_GAP;
+                    second.setLayout(secondLeft, top, rowWidth);
+                    setRowWidgetsVisible(second, visible);
+                    if (visible) {
+                        positionControl(second, secondLeft, top, rowWidth);
+                    }
+                    index++;
+                }
+                visualRow++;
+            }
+            contentY += visualRow * (ROW_HEIGHT + ROW_GAP) + HtrMenuSpacing.SM;
         }
+    }
+
+    private void setRowWidgetsVisible(SettingWidgets row, boolean visible) {
+        for (AbstractWidget widget : row.widgets()) {
+            widget.visible = visible;
+        }
+        if (!row.widgets().isEmpty() && row.setting() != null) {
+            row.widgets().get(row.widgets().size() - 1).visible = visible && !row.setting().isDefault();
+        } else if (!row.widgets().isEmpty() && row.keybind() != null) {
+            row.widgets().get(row.widgets().size() - 1).visible = visible
+                    && !isDefaultKeybind(row.keybind());
+        }
+    }
+
+    private int calculateContentHeight() {
+        int height = 0;
+        for (OptionSection section : OptionSection.values()) {
+            int count = 0;
+            for (SettingWidgets row : visibleSettingWidgets) {
+                if (row.section() == section) {
+                    count++;
+                }
+            }
+            if (count == 0) {
+                continue;
+            }
+            height += SECTION_HEADER_HEIGHT + HtrMenuSpacing.XS;
+            if (!collapsedSections.getOrDefault(section, false)) {
+                List<SettingWidgets> sectionRows = visibleSettingWidgets.stream()
+                        .filter(row -> row.section() == section)
+                        .toList();
+                int rows = sectionVisualRows(sectionRows);
+                height += rows * (ROW_HEIGHT + ROW_GAP);
+            }
+            height += HtrMenuSpacing.SM;
+        }
+        return height;
+    }
+
+    private int sectionVisualRows(List<SettingWidgets> rows) {
+        int visualRows = 0;
+        for (int index = 0; index < rows.size();) {
+            boolean toggle = rows.get(index).setting() instanceof BooleanSetting;
+            index++;
+            if (toggle && index < rows.size() && rows.get(index).setting() instanceof BooleanSetting) {
+                index++;
+            }
+            visualRows++;
+        }
+        return visualRows;
     }
 
     private void rebuildFilteredSettings() {
         visibleSettingWidgets.clear();
         String query = searchQuery.toLowerCase(Locale.ROOT).trim();
         for (SettingWidgets row : settingWidgets) {
-            if (query.isEmpty()
-                    || row.setting().label().toLowerCase(Locale.ROOT).contains(query)
-                    || row.setting().description().toLowerCase(Locale.ROOT).contains(query)) {
+            if (row.isVisible() && (query.isEmpty()
+                    || row.label().toLowerCase(Locale.ROOT).contains(query)
+                    || row.description().toLowerCase(Locale.ROOT).contains(query)
+                    || row.section().title().toLowerCase(Locale.ROOT).contains(query))) {
                 visibleSettingWidgets.add(row);
             }
         }
     }
 
-    private void positionControl(SettingWidgets row, int left, int top) {
+    private void positionControl(SettingWidgets row, int left, int top, int width) {
         List<AbstractWidget> widgets = row.widgets();
-        int y = top + SETTING_CONTROL_TOP;
-        int right = left + cardWidth - HtrMenuSpacing.MD;
-        if (widgets.size() > 1) {
-            widgets.get(widgets.size() - 1).setPosition(right - 48, y);
-        }
-        if (row.setting() instanceof BooleanSetting || row.setting() instanceof EnumSetting<?>
-                || row.setting() instanceof ColorSetting) {
-            int width = row.setting() instanceof BooleanSetting ? 68 : 76;
-            widgets.get(0).setWidth(width);
-            widgets.get(0).setPosition(right - width - HtrMenuSpacing.SM - 48, y);
+        int y = top;
+        int right = left + width - 2;
+        AbstractWidget reset = widgets.get(widgets.size() - 1);
+        reset.setPosition(right - 14, y);
+        if (row.keybind() != null) {
+            widgets.get(0).setPosition(right - 74, y);
+            widgets.get(0).setWidth(58);
+        } else if (row.setting() instanceof BooleanSetting) {
+            widgets.get(0).setWidth(34);
+            widgets.get(0).setPosition(right - 34, y);
+        } else if (row.setting() instanceof EnumSetting<?>) {
+            widgets.get(0).setPosition(right - 82, y);
+            widgets.get(1).setPosition(right - 66, y);
+            widgets.get(1).setWidth(32);
+            widgets.get(2).setPosition(right - 32, y);
+            widgets.get(3).setPosition(right - 14, y);
+        } else if (row.setting() instanceof ColorSetting) {
+            widgets.get(0).setPosition(right - 150, y);
+            widgets.get(0).setWidth(18);
+            widgets.get(1).setPosition(right - 128, y);
+            widgets.get(1).setWidth(76);
+            widgets.get(2).setPosition(right - 48, y);
+            widgets.get(2).setWidth(34);
+            widgets.get(3).setPosition(right - 14, y);
         } else if (row.setting() instanceof NumberSetting) {
-            widgets.get(0).setPosition(right - 120, y);
-            widgets.get(1).setPosition(right - 84, y);
+            reset.setPosition(right - 14, y);
         } else if (row.setting() instanceof StringSetting || row.setting() instanceof StringListSetting) {
             AbstractWidget apply = widgets.get(1);
-            apply.setWidth(50);
-            int applyX = right - 48 - HtrMenuSpacing.SM - 50;
+            apply.setWidth(34);
+            int applyX = right - 52;
             apply.setPosition(applyX, y);
-            widgets.get(0).setPosition(left + HtrMenuSpacing.MD, y);
-            widgets.get(0).setWidth(Math.max(48, applyX - HtrMenuSpacing.SM
-                    - (left + HtrMenuSpacing.MD)));
+            widgets.get(0).setPosition(right - 164, y);
+            widgets.get(0).setWidth(108);
+            reset.setPosition(right - 14, y);
         }
     }
 
     private void resetSetting(Setting<?> setting, List<AbstractWidget> widgets) {
         setting.reset();
-        if (setting instanceof StringSetting stringSetting && widgets.get(0) instanceof EditBox editBox) {
-            editBox.setValue(stringSetting.value());
-        } else if (setting instanceof StringListSetting listSetting
-                && widgets.get(0) instanceof EditBox editBox) {
-            editBox.setValue(String.join(", ", listSetting.value()));
-        }
+        refreshEditors();
         errorMessage = "";
         updateControlLabels();
+        rebuildFilteredSettings();
+        updateSettingLayout();
         save.run();
+    }
+
+    private void resetSection(OptionSection section) {
+        for (SettingWidgets row : settingWidgets) {
+            if (row.section() != section) {
+                continue;
+            }
+            if (row.setting() != null) {
+                row.setting().reset();
+            } else if (row.keybind() != null) {
+                row.keybind().reset();
+            }
+        }
+        if (section == OptionSection.HUD && module instanceof HudModule hudModule) {
+            hudModule.setScale(1.0f);
+        }
+        KeyMapping.resetMapping();
+        Minecraft.getInstance().options.save();
+        awaitingKeybind = null;
+        errorMessage = "";
+        refreshEditors();
+        rebuildFilteredSettings();
+        updateControlLabels();
+        updateSettingLayout();
+        save.run();
+    }
+
+    private void refreshEditors() {
+        for (SettingWidgets row : settingWidgets) {
+            if (row.setting() instanceof StringSetting stringSetting
+                    && row.widgets().get(0) instanceof EditBox editBox) {
+                editBox.setValue(stringSetting.value());
+            } else if (row.setting() instanceof StringListSetting listSetting
+                    && row.widgets().get(0) instanceof EditBox editBox) {
+                editBox.setValue(String.join(", ", listSetting.value()));
+            } else if (row.setting() instanceof ColorSetting colorSetting) {
+                for (AbstractWidget widget : row.widgets()) {
+                    if (widget instanceof EditBox editBox) {
+                        editBox.setValue(String.format(Locale.ROOT, "#%08X", colorSetting.value()));
+                    }
+                }
+            }
+        }
     }
 
     private void updateControlLabels() {
         for (SettingWidgets row : settingWidgets) {
-            if (row.setting() instanceof BooleanSetting booleanSetting) {
+            if (row.keybind() != null) {
+                Button button = (Button) row.widgets().get(0);
+                button.setMessage(keyText(row.keybind()));
+                String conflicts = KeybindConflicts.describe(row.keybind().mapping());
+                button.setTooltip(Tooltip.create(UiTheme.text(conflicts.isEmpty()
+                        ? "Click to bind; Esc clears it."
+                        : "Conflict: " + conflicts + ". Binding is allowed.")));
+            } else if (row.setting() instanceof BooleanSetting booleanSetting) {
                 ((Button) row.widgets().get(0)).setMessage(UiTheme.text(booleanSetting.value() ? "ON" : "OFF"));
             } else if (row.setting() instanceof EnumSetting<?> enumSetting) {
-                ((Button) row.widgets().get(0)).setMessage(UiTheme.text(formatEnumValue(enumSetting.value().name())));
+                ((Button) row.widgets().get(1)).setMessage(
+                        UiTheme.text(formatEnumValue(enumSetting.value().name())));
             } else if (row.setting() instanceof ColorSetting colorSetting) {
                 ((Button) row.widgets().get(0)).setMessage(UiTheme.text(
                         String.format(Locale.ROOT, "#%08X", colorSetting.value())));
             }
+            if (row.setting() != null && !row.widgets().isEmpty()) {
+                row.widgets().get(row.widgets().size() - 1).visible = !row.setting().isDefault();
+            } else if (row.keybind() != null && !row.widgets().isEmpty()) {
+                row.widgets().get(row.widgets().size() - 1).visible = !isDefaultKeybind(row.keybind());
+            }
         }
+        updateHudVisibilityLabel();
+    }
+
+    private void updateSectionLabel(OptionSection section) {
+        SectionWidgets controls = sectionControls.get(section);
+        if (controls != null) {
+            controls.header().setMessage(UiTheme.text(section.title().toUpperCase(Locale.ROOT)));
+        }
+    }
+
+    private static Component sectionLabel(OptionSection section) {
+        return UiTheme.text(section.title().toUpperCase(Locale.ROOT));
+    }
+
+    private void updateHudVisibilityLabel() {
+        if (hudVisibilityButton != null) {
+            hudVisibilityButton.setMessage(UiTheme.text(module.isEnabled() ? "ON" : "OFF"));
+        }
+    }
+
+    private static Component keyText(ModuleKeybind keybind) {
+        return UiTheme.text(keybind.mapping().isUnbound()
+                ? "NONE"
+                : keybind.mapping().getTranslatedKeyMessage().getString());
+    }
+
+    private static boolean isDefaultKeybind(ModuleKeybind keybind) {
+        return keybind.serializedKey().equals(keybind.mapping().getDefaultKey().getName());
     }
 
     private void adjustHudScale(float amount) {
@@ -430,51 +735,58 @@ public final class ModuleOptionsScreen extends Screen {
         UiScreenTheme.applyBackground(graphics);
         float progress = transitionProgress();
         int fadeAlpha = Math.round((1.0F - progress) * 96);
+        MenuScale.push(graphics, this.width, this.height);
         if (fadeAlpha > 0) {
             graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, fadeAlpha));
         }
-        MenuScale.push(graphics, this.width, this.height);
 
-        UiShape.rounded(graphics, 0, 0, this.width, this.height, UiTheme.BORDER, 8);
-        UiShape.rounded(graphics, 1, 1, this.width - 1, this.height - 1,
-                MenuScale.withAlpha(UiTheme.PANEL, opacity), 7);
-        UiShape.rounded(graphics, 1, 1, this.width - 1, 54,
-                MenuScale.withAlpha(UiTheme.HEADER, opacity), 7);
-        graphics.fill(1, 53, this.width - 1, 54, UiTheme.ACCENT);
-        UiShape.rounded(graphics, 8, 58, 12 + sidebarWidth, this.height - 10,
+        int panelRight = this.width - UiMetrics.PANEL_MARGIN;
+        int panelBottom = this.height - UiMetrics.PANEL_MARGIN;
+        UiShape.rounded(graphics, UiMetrics.PANEL_MARGIN, UiMetrics.PANEL_MARGIN,
+                panelRight, panelBottom, UiTheme.BORDER, UiMetrics.PANEL_CORNER_RADIUS);
+        UiShape.rounded(graphics, UiMetrics.PANEL_MARGIN + 1, UiMetrics.PANEL_MARGIN + 1,
+                panelRight - 1, panelBottom - 1,
+                MenuScale.withAlpha(UiTheme.PANEL, opacity), UiMetrics.PANEL_CORNER_RADIUS - 1);
+        UiShape.rounded(graphics, UiMetrics.PANEL_MARGIN + 1, UiMetrics.PANEL_MARGIN + 1,
+                panelRight - 1, 70, MenuScale.withAlpha(UiTheme.HEADER, opacity), 15);
+        graphics.fill(UiMetrics.PANEL_MARGIN + 1, 69, panelRight - 1, 70, UiTheme.ACCENT);
+        int sidebarLeft = UiMetrics.PANEL_MARGIN;
+        int sidebarRight = sidebarLeft + sidebarWidth;
+        UiShape.rounded(graphics, sidebarLeft, 70, sidebarRight, panelBottom,
                 MenuScale.withAlpha(UiTheme.SIDEBAR, opacity), 6);
-        graphics.fill(12 + sidebarWidth, 58, 13 + sidebarWidth, this.height - 10, UiTheme.BORDER);
-        IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 27, 28, 16);
-        UiText.drawTracked(graphics, this.font, "HTR CLIENT", 40, 15, UiTheme.TEXT, 1);
+        graphics.fill(sidebarRight - 1, 70, sidebarRight, panelBottom, UiTheme.BORDER);
+        IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 43, 44, 16);
+        UiText.drawTracked(graphics, this.font, "HTR CLIENT", 56, 31, UiTheme.TEXT, 1);
         graphics.text(this.font, UiTheme.text(".gg/htrdx / MODULE LIBRARY"),
-                40, 30, UiTheme.TEXT_MUTED, false);
-        graphics.fill(24, 72, 52, 100, UiTheme.CARD_HOVER);
-        IconTexture.drawModule(graphics, module.id(), 38, 86, 18);
-        UiText.drawTracked(graphics, this.font, "DEFAULT PROFILE", 60, 76, UiTheme.TEXT, 1);
-        graphics.text(this.font, UiTheme.text(module.category().name()), 60, 90, UiTheme.TEXT_MUTED, false);
-        graphics.fill(24, 112, 12 + sidebarWidth - 12, 113, UiTheme.BORDER);
+                56, 46, UiTheme.TEXT_MUTED, false);
+        graphics.fill(sidebarLeft + 16, 84, sidebarLeft + 44, 112, UiTheme.CARD_HOVER);
+        IconTexture.drawModule(graphics, module.id(), sidebarLeft + 30, 98, 18);
+        UiText.drawTracked(graphics, this.font, "DEFAULT PROFILE", sidebarLeft + 52, 88, UiTheme.TEXT, 1);
+        graphics.text(this.font, UiTheme.text(module.category().name()),
+                sidebarLeft + 52, 102, UiTheme.TEXT_MUTED, false);
+        graphics.fill(sidebarLeft + 16, 128, sidebarRight - 12, 129, UiTheme.BORDER);
 
-        UiShape.rounded(graphics, panelLeft, 58, panelLeft + panelWidth, this.height - 46,
+        UiShape.rounded(graphics, panelLeft, 74, panelLeft + panelWidth, this.height - 46,
                 MenuScale.withAlpha(UiTheme.CARD, opacity + 0.15), 6);
-        graphics.fill(panelLeft, 58, panelLeft + panelWidth, 60, TansClient.preferences().themeColor().value());
-        IconTexture.drawBack(graphics, panelLeft + 12, 73, 12);
+        graphics.fill(panelLeft, 74, panelLeft + panelWidth, 76, TansClient.preferences().themeColor().value());
+        IconTexture.drawBack(graphics, panelLeft + 12, 89, 12);
         UiText.drawTracked(graphics, this.font,
                 UiText.clamp(this.font, module.name().toUpperCase(Locale.ROOT), Math.max(1, panelWidth - 180)),
-                panelLeft + 34, 66, UiTheme.TEXT, 1);
+                panelLeft + 34, 82, UiTheme.TEXT, 1);
         for (int line = 0; line < moduleDescriptionLines.size(); line++) {
             graphics.text(this.font, UiTheme.text(moduleDescriptionLines.get(line)),
-                    panelLeft + 34, 84 + line * (this.font.lineHeight + HtrMenuSpacing.XS),
+                    panelLeft + 34, 96,
                     UiTheme.TEXT_SECONDARY, false);
         }
 
         if (module instanceof HudModule hudModule) {
-            graphics.text(this.font, UiTheme.text("Scale"), panelLeft + 12,
-                    hudScaleTop + 6, UiTheme.TEXT, false);
+            graphics.text(this.font, UiTheme.text("SCALE"), panelLeft + 12,
+                    hudScaleTop + 3, UiTheme.TEXT, false);
             graphics.text(this.font, UiTheme.text(String.format(Locale.ROOT, "%.2f", hudModule.scale())),
-                    hudScaleTrackRight + 6, hudScaleTop + 6, UiTheme.TEXT, false);
+                    hudScaleTrackRight + 6, hudScaleTop + 3, UiTheme.TEXT, false);
             int scaleLeft = hudScaleTrackLeft;
             int scaleRight = hudScaleTrackRight;
-            int scaleY = hudScaleTop + 9;
+            int scaleY = hudScaleTop + 8;
             double scaleProgress = (hudModule.scale() - 0.5) / 1.5;
             int scaleFilledTo = scaleLeft + (int) ((scaleRight - scaleLeft) * scaleProgress);
             graphics.fill(scaleLeft, scaleY, scaleRight, scaleY + 3, UiTheme.BORDER);
@@ -482,60 +794,63 @@ public final class ModuleOptionsScreen extends Screen {
             graphics.fill(scaleFilledTo - 3, scaleY - 3, scaleFilledTo + 3, scaleY + 6, UiTheme.TEXT);
         }
 
-        for (int index = scrollRows * columns;
-             index < Math.min(visibleSettingWidgets.size(), (scrollRows + visibleRows) * columns);
-             index++) {
-            SettingWidgets row = visibleSettingWidgets.get(index);
-            if (row.widgets().isEmpty() || !row.widgets().get(0).visible) {
+        graphics.enableScissor(panelLeft, viewportTop, panelLeft + panelWidth, viewportBottom);
+        Component hoveredSettingTooltip = null;
+        for (SettingWidgets row : visibleSettingWidgets) {
+            int left = row.layoutLeft();
+            int top = row.layoutTop();
+            if (row.widgets().isEmpty() || !row.widgets().get(0).visible
+                    || top + ROW_HEIGHT <= viewportTop || top >= viewportBottom) {
                 continue;
             }
-            int visibleIndex = index - scrollRows * columns;
-            int column = visibleIndex % columns;
-            int line = visibleIndex / columns;
-            int left = panelLeft + column * (cardWidth + ROW_GAP);
-            int top = viewportTop + line * (ROW_HEIGHT + ROW_GAP);
-            UiShape.glassPanel(graphics, left, top, left + cardWidth, top + ROW_HEIGHT,
-                    UiTheme.RADIUS_SMALL);
-            graphics.text(this.font, UiTheme.text(UiText.clamp(
-                            this.font, row.setting().label(), cardWidth - HtrMenuSpacing.XL)),
-                    left + HtrMenuSpacing.MD, top + HtrMenuSpacing.MD, UiTheme.TEXT, false);
-            if (!row.descriptionLines().isEmpty()) {
-                for (int descriptionLine = 0; descriptionLine < row.descriptionLines().size(); descriptionLine++) {
-                    graphics.text(this.font, UiTheme.text(row.descriptionLines().get(descriptionLine)),
-                            left + HtrMenuSpacing.MD,
-                            top + HtrMenuSpacing.LG + HtrMenuSpacing.MD
-                                    + descriptionLine * (this.font.lineHeight + HtrMenuSpacing.XS),
-                            UiTheme.TEXT_MUTED, false);
-                }
+            int rowWidth = row.layoutWidth();
+            if ((row.setting() != null || row.keybind() != null)
+                    && mappedMouseX >= left && mappedMouseX < left + rowWidth
+                    && mappedMouseY >= top && mappedMouseY < top + ROW_HEIGHT) {
+                hoveredSettingTooltip = UiTheme.text(row.label()
+                        + (row.description().isBlank() ? "" : "\n" + row.description()));
             }
+            graphics.text(this.font, UiTheme.text(UiText.clamp(
+                            this.font, row.label(), Math.max(20, rowWidth - 92))),
+                    left + 2, top + 3, UiTheme.TEXT, false);
             if (row.setting() instanceof NumberSetting numberSetting) {
-                int trackLeft = left + HtrMenuSpacing.MD;
-                int trackRight = numberTrackRight(left);
-                int trackY = top + SETTING_CONTROL_TOP + HtrMenuSpacing.XS;
-                double sliderProgress = (numberSetting.value() - numberSetting.minimum())
-                        / (numberSetting.maximum() - numberSetting.minimum());
+                int trackLeft = numberTrackLeft(row);
+                int trackRight = numberTrackRight(row);
+                int trackY = top + 6;
+                double range = numberSetting.maximum() - numberSetting.minimum();
+                double sliderProgress = range == 0 ? 0
+                        : (numberSetting.value() - numberSetting.minimum()) / range;
                 int filledTo = trackLeft + (int) ((trackRight - trackLeft) * sliderProgress);
                 graphics.fill(trackLeft, trackY, trackRight, trackY + 3, UiTheme.BORDER);
                 graphics.fill(trackLeft, trackY, filledTo, trackY + 3, UiTheme.ACCENT);
                 graphics.fill(filledTo - 3, trackY - 3, filledTo + 3, trackY + 6, UiTheme.TEXT);
-                graphics.text(this.font, UiTheme.text(String.format(Locale.ROOT, "%.2f", numberSetting.value())),
-                        left + cardWidth - 170, top + SETTING_CONTROL_TOP - HtrMenuSpacing.XS,
+                String formattedNumber = formatNumber(numberSetting);
+                graphics.text(this.font, UiTheme.text(formattedNumber),
+                        trackRight + 4,
+                        top + 3,
                         UiTheme.TEXT_SECONDARY, false);
             } else if (row.setting() instanceof ColorSetting colorSetting) {
-                graphics.fill(left + HtrMenuSpacing.MD, top + SETTING_CONTROL_TOP - HtrMenuSpacing.XS,
-                        left + HtrMenuSpacing.MD + 14, top + SETTING_CONTROL_TOP + HtrMenuSpacing.XS,
+                graphics.fill(left + rowWidth - 150, top + 2,
+                        left + rowWidth - 134, top + 12,
                         colorSetting.value());
+            } else if (row.keybind() != null) {
+                String conflicts = KeybindConflicts.describe(row.keybind().mapping());
+                if (!conflicts.isEmpty()) {
+                    hoveredSettingTooltip = UiTheme.text(row.keybind().label() + "\nConflict: " + conflicts
+                            + "\n" + row.keybind().description());
+                }
             }
         }
 
-        int totalRows = (visibleSettingWidgets.size() + columns - 1) / columns;
-        if (totalRows > visibleRows) {
-            int trackX = panelLeft + panelWidth - 4;
+        graphics.disableScissor();
+        int viewportHeight = viewportBottom - viewportTop;
+        if (contentHeight > viewportHeight) {
+            int trackX = panelLeft + panelWidth - 5;
             int trackTop = viewportTop;
-            int trackHeight = viewportBottom - viewportTop;
-            int thumbHeight = Math.max(24, trackHeight * visibleRows / totalRows);
-            int maximum = totalRows - visibleRows;
-            int thumbTop = trackTop + (trackHeight - thumbHeight) * scrollRows / maximum;
+            int trackHeight = viewportHeight;
+            int thumbHeight = Math.max(24, trackHeight * viewportHeight / contentHeight);
+            int maximum = contentHeight - viewportHeight;
+            int thumbTop = trackTop + (trackHeight - thumbHeight) * scrollPixels / maximum;
             graphics.fill(trackX, trackTop, trackX + 2, trackTop + trackHeight, UiTheme.BORDER);
             graphics.fill(trackX - 1, thumbTop, trackX + 3, thumbTop + thumbHeight, UiTheme.ACCENT);
         }
@@ -554,6 +869,18 @@ public final class ModuleOptionsScreen extends Screen {
                 mappedMouseY,
                 delta
         );
+        IconTexture.drawIcon(graphics, IconTexture.Icon.SEARCH,
+                searchBox.getX() - 8, searchBox.getY() + searchBox.getHeight() / 2, 10);
+        if (hoveredSettingTooltip != null) {
+            graphics.setTooltipForNextFrame(
+                    this.font,
+                    List.of(hoveredSettingTooltip.getVisualOrderText()),
+                    DefaultTooltipPositioner.INSTANCE,
+                    mappedMouseX,
+                    mappedMouseY,
+                    false
+            );
+        }
         MenuScale.pop(graphics);
     }
 
@@ -572,13 +899,13 @@ public final class ModuleOptionsScreen extends Screen {
         double mappedY = MenuScale.mapY(mouseY, this.height);
         if (mappedX >= panelLeft && mappedX <= panelLeft + panelWidth
                 && mappedY >= viewportTop && mappedY < viewportBottom) {
-            int totalRows = (visibleSettingWidgets.size() + columns - 1) / columns;
-            int maximum = Math.max(0, totalRows - visibleRows);
             int steps = CursorScrollModule.instance() != null
                     && CursorScrollModule.instance().isEnabled()
                     ? CursorScrollModule.instance().scrollSteps(verticalAmount)
                     : 1;
-            scrollRows = Math.max(0, Math.min(maximum, scrollRows + (verticalAmount < 0 ? steps : -steps)));
+            scrollPixels = Math.max(0, Math.min(
+                    Math.max(0, contentHeight - (viewportBottom - viewportTop)),
+                    scrollPixels + (verticalAmount < 0 ? steps : -steps) * 40));
             updateSettingLayout();
             return true;
         }
@@ -592,6 +919,10 @@ public final class ModuleOptionsScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (awaitingKeybind != null) {
+            setCapturedKey(InputConstants.Type.MOUSE.getOrCreate(event.button()));
+            return true;
+        }
         MouseButtonEvent mapped = MenuScale.map(event, this.width, this.height);
         if (module instanceof HudModule && mapped.y() >= hudScaleTop + 3 && mapped.y() <= hudScaleTop + 18
                 && mapped.x() >= hudScaleTrackLeft && mapped.x() <= hudScaleTrackRight) {
@@ -599,10 +930,10 @@ public final class ModuleOptionsScreen extends Screen {
             updateHudScaleFromMouse(mapped.x());
             return true;
         }
-        int totalRows = (visibleSettingWidgets.size() + columns - 1) / columns;
-        if (totalRows > visibleRows && mapped.x() >= panelLeft + panelWidth - 10
+        if (contentHeight > viewportBottom - viewportTop && mapped.x() >= panelLeft + panelWidth - 10
                 && mapped.y() >= viewportTop && mapped.y() < viewportBottom) {
             updateScrollFromY(mapped.y());
+            draggingScrollbar = true;
             return true;
         }
         NumberSetting slider = numberSliderAt(mapped.x(), mapped.y());
@@ -617,7 +948,14 @@ public final class ModuleOptionsScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         draggingHudScale = false;
+        draggingScrollbar = false;
         draggingSliderSetting = null;
+        if (sliderChanged) {
+            sliderChanged = false;
+            rebuildFilteredSettings();
+            updateSettingLayout();
+            save.run();
+        }
         return super.mouseReleased(MenuScale.map(event, this.width, this.height));
     }
 
@@ -626,6 +964,10 @@ public final class ModuleOptionsScreen extends Screen {
         MouseButtonEvent mapped = MenuScale.map(event, this.width, this.height);
         if (draggingHudScale) {
             updateHudScaleFromMouse(mapped.x());
+            return true;
+        }
+        if (draggingScrollbar) {
+            updateScrollFromY(mapped.y());
             return true;
         }
         if (draggingSliderSetting != null) {
@@ -639,21 +981,39 @@ public final class ModuleOptionsScreen extends Screen {
         );
     }
 
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (awaitingKeybind == null) {
+            return super.keyPressed(event);
+        }
+        InputConstants.Key key = event.key() == GLFW.GLFW_KEY_ESCAPE
+                ? InputConstants.UNKNOWN
+                : InputConstants.getKey(event);
+        setCapturedKey(key);
+        return true;
+    }
+
+    private void setCapturedKey(InputConstants.Key key) {
+        if (awaitingKeybind == null) {
+            return;
+        }
+        awaitingKeybind.mapping().setKey(key);
+        KeyMapping.resetMapping();
+        Minecraft.getInstance().options.save();
+        awaitingKeybind = null;
+        updateControlLabels();
+        save.run();
+    }
+
     private NumberSetting numberSliderAt(double x, double y) {
-        int first = scrollRows * columns;
-        int end = Math.min(visibleSettingWidgets.size(), (scrollRows + visibleRows) * columns);
-        for (int index = first; index < end; index++) {
-            SettingWidgets row = visibleSettingWidgets.get(index);
+        for (SettingWidgets row : visibleSettingWidgets) {
             if (!(row.setting() instanceof NumberSetting numberSetting)) {
                 continue;
             }
-            int visibleIndex = index - first;
-            int column = visibleIndex % columns;
-            int line = visibleIndex / columns;
-            int left = panelLeft + column * (cardWidth + ROW_GAP);
-            int top = viewportTop + line * (ROW_HEIGHT + ROW_GAP);
-            if (x >= left + 10 && x <= numberTrackRight(left)
-                    && y >= top + 55 && y <= top + 70) {
+            int left = row.layoutLeft();
+            int top = row.layoutTop();
+            if (x >= numberTrackLeft(row) && x <= numberTrackRight(row)
+                    && y >= top && y <= top + ROW_HEIGHT) {
                 return numberSetting;
             }
         }
@@ -661,27 +1021,26 @@ public final class ModuleOptionsScreen extends Screen {
     }
 
     private void updateNumberSlider(NumberSetting setting, double x) {
-        int column = 0;
-        for (int index = scrollRows * columns;
-             index < Math.min(visibleSettingWidgets.size(), (scrollRows + visibleRows) * columns);
-             index++) {
-            if (visibleSettingWidgets.get(index).setting() == setting) {
-                column = (index - scrollRows * columns) % columns;
-                break;
-            }
+        SettingWidgets row = visibleSettingWidgets.stream()
+                .filter(item -> item.setting() == setting)
+                .findFirst()
+                .orElse(null);
+        if (row == null) {
+            return;
         }
-        int left = panelLeft + column * (cardWidth + ROW_GAP);
-        double progress = (x - (left + 10)) / Math.max(1, numberTrackRight(left) - (left + 10));
+        int trackLeft = numberTrackLeft(row);
+        double progress = (x - trackLeft) / Math.max(1, numberTrackRight(row) - trackLeft);
         progress = Math.max(0.0, Math.min(1.0, progress));
-        setting.setValue(setting.minimum() + (setting.maximum() - setting.minimum()) * progress);
-        save.run();
+        double stepCount = Math.round((setting.maximum() - setting.minimum()) * progress / setting.step());
+        double value = Math.min(setting.maximum(), setting.minimum() + stepCount * setting.step());
+        setting.setValue(value);
+        sliderChanged = true;
     }
 
     private void updateScrollFromY(double y) {
-        int totalRows = (visibleSettingWidgets.size() + columns - 1) / columns;
-        int maximum = Math.max(0, totalRows - visibleRows);
         double progress = (y - viewportTop) / Math.max(1, viewportBottom - viewportTop);
-        scrollRows = Math.max(0, Math.min(maximum, (int) Math.round(progress * maximum)));
+        int maximum = Math.max(0, contentHeight - (viewportBottom - viewportTop));
+        scrollPixels = Math.max(0, Math.min(maximum, (int) Math.round(progress * maximum)));
         updateSettingLayout();
     }
 
@@ -689,12 +1048,16 @@ public final class ModuleOptionsScreen extends Screen {
         if (module instanceof HudModule hudModule) {
             double progress = (x - hudScaleTrackLeft) / Math.max(1, hudScaleTrackRight - hudScaleTrackLeft);
             hudModule.setScale((float) (0.5 + Math.max(0.0, Math.min(1.0, progress)) * 1.5));
-            save.run();
+            sliderChanged = true;
         }
     }
 
-    private int numberTrackRight(int left) {
-        return Math.max(left + 24, left + cardWidth - 180);
+    private int numberTrackLeft(SettingWidgets row) {
+        return row.layoutLeft() + Math.max(72, row.layoutWidth() / 2);
+    }
+
+    private int numberTrackRight(SettingWidgets row) {
+        return Math.max(numberTrackLeft(row) + 12, row.layoutLeft() + row.layoutWidth() - 42);
     }
 
     @Override
@@ -715,6 +1078,12 @@ public final class ModuleOptionsScreen extends Screen {
         List<E> values = setting.options();
         int index = values.indexOf(setting.value());
         setting.setValue(values.get((index + 1) % values.size()));
+    }
+
+    private static <E extends Enum<E>> void previousEnumValue(EnumSetting<E> setting) {
+        List<E> values = setting.options();
+        int index = values.indexOf(setting.value());
+        setting.setValue(values.get((index + values.size() - 1) % values.size()));
     }
 
     private static String formatEnumValue(String value) {
@@ -743,13 +1112,89 @@ public final class ModuleOptionsScreen extends Screen {
         return value.length() <= maxLength ? value : value.substring(0, maxLength - 1) + "...";
     }
 
-    private record SettingWidgets(Setting<?> setting, List<AbstractWidget> widgets, List<String> descriptionLines) {}
+    private static String formatNumber(NumberSetting setting) {
+        String number = Math.abs(setting.value() - Math.rint(setting.value())) < 0.000001
+                ? String.format(Locale.ROOT, "%.0f", setting.value())
+                : String.format(Locale.ROOT, "%.2f", setting.value()).replaceAll("0+$", "")
+                        .replaceAll("\\.$", "");
+        return number + setting.unit();
+    }
+
+    private record SectionWidgets(Button header, Button reset) {}
+
+    private static final class SettingWidgets {
+        private final Setting<?> setting;
+        private final ModuleKeybind keybind;
+        private final OptionSection section;
+        private final List<AbstractWidget> widgets;
+        private int layoutLeft;
+        private int layoutTop;
+        private int layoutWidth;
+
+        private SettingWidgets(
+                Setting<?> setting,
+                ModuleKeybind keybind,
+                OptionSection section,
+                List<AbstractWidget> widgets
+        ) {
+            this.setting = setting;
+            this.keybind = keybind;
+            this.section = section;
+            this.widgets = widgets;
+        }
+
+        private Setting<?> setting() {
+            return setting;
+        }
+
+        private ModuleKeybind keybind() {
+            return keybind;
+        }
+
+        private OptionSection section() {
+            return section;
+        }
+
+        private List<AbstractWidget> widgets() {
+            return widgets;
+        }
+
+        private String label() {
+            return setting != null ? setting.label() : keybind.label();
+        }
+
+        private String description() {
+            return setting != null ? setting.description() : keybind.description();
+        }
+
+        private boolean isVisible() {
+            return setting == null || setting.isVisible();
+        }
+
+        private int layoutLeft() {
+            return layoutLeft;
+        }
+
+        private int layoutTop() {
+            return layoutTop;
+        }
+
+        private int layoutWidth() {
+            return layoutWidth;
+        }
+
+        private void setLayout(int left, int top, int width) {
+            layoutLeft = left;
+            layoutTop = top;
+            layoutWidth = width;
+        }
+    }
 
     private static final class SettingToggleButton extends Button implements ThemedButtonContent {
         private final BooleanSetting setting;
 
         private SettingToggleButton(BooleanSetting setting, OnPress onPress) {
-            super(0, 0, 68, 20, Component.empty(), onPress, DEFAULT_NARRATION);
+            super(0, 0, 34, 14, Component.empty(), onPress, DEFAULT_NARRATION);
             this.setting = setting;
         }
 

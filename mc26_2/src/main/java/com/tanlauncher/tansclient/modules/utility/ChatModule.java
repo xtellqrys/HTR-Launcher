@@ -4,6 +4,7 @@ import com.tanlauncher.tansclient.core.Module;
 import com.tanlauncher.tansclient.core.ModuleCategory;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
 import com.tanlauncher.tansclient.setting.NumberSetting;
+import com.tanlauncher.tansclient.setting.OptionSection;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -13,7 +14,10 @@ public final class ChatModule extends Module {
     private static ChatModule instance;
 
     private final NumberSetting backgroundOpacity =
-            addSetting(new NumberSetting("background-opacity", "Background opacity", "", 0.5, 0.0, 1.0, 0.05));
+            addSetting(new NumberSetting("background-opacity", "Background opacity", "", 0.5, 0.0, 1.0, 0.05),
+                    OptionSection.DISPLAY);
+    private final BooleanSetting backgroundEnabled =
+            addSetting(new BooleanSetting("background-enabled", "Background", "", true), OptionSection.DISPLAY);
     private final NumberSetting fontScale =
             addSetting(new NumberSetting("font-scale", "Font scale", "", 1.0, 0.5, 2.0, 0.05));
     private final NumberSetting width =
@@ -46,7 +50,7 @@ public final class ChatModule extends Module {
     }
 
     public double backgroundOpacity() {
-        return backgroundOpacity.value();
+        return backgroundEnabled.value() ? backgroundOpacity.value() : 0.0;
     }
 
     public double fontScale() {

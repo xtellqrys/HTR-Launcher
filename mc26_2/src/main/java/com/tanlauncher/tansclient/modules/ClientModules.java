@@ -44,6 +44,9 @@ import com.tanlauncher.tansclient.modules.utility.ScreenshotHelperModule;
 import com.tanlauncher.tansclient.modules.utility.FreelookModule;
 import com.tanlauncher.tansclient.modules.performance.PerformancePresetModule;
 import com.tanlauncher.tansclient.util.ClientInputState;
+import com.tanlauncher.tansclient.modules.visual.HitboxModule;
+import com.tanlauncher.tansclient.modules.visual.BlockOverlayModule;
+import com.tanlauncher.tansclient.modules.hud.SpeedometerModule;
 
 public final class ClientModules {
     private ClientModules() {}
@@ -91,5 +94,8 @@ public final class ClientModules {
         manager.register(new FreelookModule());
         manager.register(new HitAnimationModule());
         manager.register(new CursorScrollModule());
+        manager.register(new HitboxModule());
+        manager.register(new BlockOverlayModule());
+        manager.register(new SpeedometerModule());
     }
 }

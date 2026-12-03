@@ -60,4 +60,16 @@ class SettingTest {
         StringListSetting items = new StringListSetting("items", "Items", "", List.of(), 1, 16);
         assertThrows(IllegalArgumentException.class, () -> items.setValue(List.of("one", "two")));
     }
+
+    @Test
+    void settingsCanBeConditionallyVisible() {
+        BooleanSetting enabled = new BooleanSetting("enabled", "Enabled", "", false);
+        NumberSetting speed = new NumberSetting("speed", "Speed", "", 1.0, 0.5, 2.0, 0.1, "x");
+        speed.visibleIf(enabled::value);
+
+        assertEquals(false, speed.isVisible());
+        enabled.setValue(true);
+        assertEquals(true, speed.isVisible());
+        assertEquals("x", speed.unit());
+    }
 }

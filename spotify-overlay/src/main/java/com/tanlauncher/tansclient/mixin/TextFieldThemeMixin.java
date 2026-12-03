@@ -1,6 +1,5 @@
 package com.tanlauncher.tansclient.mixin;
 
-import com.tanlauncher.tansclient.TansClient;
 import com.tanlauncher.tansclient.ui.UiButtonRenderer;
 import com.tanlauncher.tansclient.ui.InstalledModsScreen;
 import com.tanlauncher.tansclient.ui.UiTheme;
@@ -34,9 +33,9 @@ public abstract class TextFieldThemeMixin {
             int height
     ) {
         Minecraft client = Minecraft.getInstance();
-        boolean htrClientUi = UiButtonRenderer.isHtrClientUi(client.screen);
+        boolean themedScreen = UiButtonRenderer.isButtonStyleTarget(client.screen);
         if (client.screen instanceof InstalledModsScreen
-                || (!TansClient.preferences().vanillaUiEnabled().value() && !htrClientUi)) {
+                || !themedScreen) {
             graphics.blitSprite(pipeline, sprite, left, top, width, height);
             return;
         }

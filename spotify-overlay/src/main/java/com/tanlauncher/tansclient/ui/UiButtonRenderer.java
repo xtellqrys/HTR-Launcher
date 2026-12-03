@@ -22,11 +22,11 @@ import java.util.WeakHashMap;
 public final class UiButtonRenderer {
     public static final Identifier BUTTON_FONT =
             Identifier.fromNamespaceAndPath("tansclient", "button");
-    public static final int BUTTON_CORNER_RADIUS = 4;
-    public static final int BUTTON_HEIGHT = 20;
-    public static final int SMALL_BUTTON_HEIGHT = 18;
-    public static final float BUTTON_FONT_SIZE = 8.5F;
-    public static final int BUTTON_LABEL_TRACKING = 1;
+    public static final int BUTTON_CORNER_RADIUS = UiMetrics.BUTTON_CORNER_RADIUS;
+    public static final int BUTTON_HEIGHT = UiMetrics.CONTROL_HEIGHT;
+    public static final int SMALL_BUTTON_HEIGHT = UiMetrics.SMALL_CONTROL_HEIGHT;
+    public static final float BUTTON_FONT_SIZE = UiMetrics.BUTTON_FONT_SIZE;
+    public static final int BUTTON_LABEL_TRACKING = UiMetrics.BUTTON_LABEL_TRACKING;
     public static int BUTTON_TEXT = UiTheme.TEXT;
     public static int BUTTON_TEXT_HOVER = UiTheme.TEXT;
     public static int BUTTON_TEXT_DISABLED = UiTheme.TEXT_MUTED;
@@ -43,7 +43,7 @@ public final class UiButtonRenderer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static final long HOVER_TRANSITION_NANOS = 120_000_000L;
-    private static final float MINIMUM_LABEL_SCALE = 0.8F;
+    private static final float MINIMUM_LABEL_SCALE = UiMetrics.TEXT_MINIMUM_SCALE_PERCENT / 100.0F;
     private static final Identifier BUTTON_FONT_JSON =
             Identifier.fromNamespaceAndPath("tansclient", "font/button.json");
     private static final Identifier BUTTON_FONT_FILE =
@@ -367,6 +367,10 @@ public final class UiButtonRenderer {
             BUTTON_LABELS.put(widget, label);
         }
         return drawLabel(graphics, widget, label, horizontalPosition, centerY, availableWidth, centered);
+    }
+
+    public static int measureLabel(String text) {
+        return createLabel(text, null, Integer.MAX_VALUE).trackedWidth;
     }
 
     public static int drawSpacedLabel(

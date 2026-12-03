@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:08.967Z" hostname="TRISTAN" time="0.605">
+<testsuite name="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:06:14.289Z" hostname="TRISTAN" time="0.513">
   <properties/>
-  <testcase name="appliesBlurOnlyToTheRequestedImagePixels()" classname="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" time="0.086"/>
-  <testcase name="writesProcessedPixelsAsPng()" classname="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" time="0.008"/>
+  <testcase name="appliesBlurOnlyToTheRequestedImagePixels()" classname="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" time="0.059"/>
+  <testcase name="writesProcessedPixelsAsPng()" classname="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" time="0.006"/>
   <testcase name="rejectsUnsupportedImageTypes()" classname="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" time="0.003"/>
-  <testcase name="downscalesLargeImagesWithoutChangingTheirAspectRatio()" classname="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" time="0.492"/>
+  <testcase name="downscalesLargeImagesWithoutChangingTheirAspectRatio()" classname="com.tanlauncher.tansclient.config.BackgroundImageProcessorTest" time="0.43"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

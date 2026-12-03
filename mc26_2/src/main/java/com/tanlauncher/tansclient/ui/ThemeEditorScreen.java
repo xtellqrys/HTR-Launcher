@@ -28,12 +28,14 @@ public final class ThemeEditorScreen extends Screen {
 
     private final Screen parent;
     private final List<Button> presetButtons = new ArrayList<>();
-    private EditBox primaryField;
     private EditBox accentField;
-    private EditBox backgroundField;
+    private EditBox gradientStartField;
+    private EditBox gradientEndField;
     private Button radiusLabel;
+    private Button opacityLabel;
     private int[] saturationColors = new int[SV_STEPS];
     private int radius;
+    private int panelOpacity;
     private float hue;
     private float saturation;
     private float brightness;
@@ -56,6 +58,7 @@ public final class ThemeEditorScreen extends Screen {
         this.parent = parent;
         ThemeConfig theme = TansClient.currentTheme();
         radius = theme.cornerRadius();
+        panelOpacity = theme.designTokens().glass().surfaceOpacity();
         resetPresetId = ThemeRegistry.CUSTOM_ID.equals(theme.presetId()) ? "purple" : theme.presetId();
         setPickerColor(theme.accentColor());
     }
@@ -77,12 +80,6 @@ public final class ThemeEditorScreen extends Screen {
             presetButtons.add(addRenderableWidget(button));
         }
         updatePresetButtons();
-        addRenderableWidget(Button.builder(UiTheme.text("Background"), button ->
-                        MinecraftScreenAdapter.setScreen(
-                                Minecraft.getInstance(), new BackgroundEditorScreen(this)))
-                .bounds(contentLeft + contentWidth - 102, 52, 102, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
-                .build());
-
         wheelLeft = contentLeft + 20;
         wheelTop = 142;
         wheelSize = Math.min(132, Math.max(88, contentWidth - 360));
@@ -92,38 +89,50 @@ public final class ThemeEditorScreen extends Screen {
         pickerTop = wheelTop + (wheelSize - pickerHeight) / 2;
 
         int fieldLeft = contentLeft + contentWidth - 180;
-        primaryField = createColorField(fieldLeft, 146, TansClient.currentTheme().primaryColor());
+        gradientStartField = createColorField(fieldLeft, 146, TansClient.currentTheme().gradientStartColor());
         accentField = createColorField(fieldLeft, 178, TansClient.currentTheme().accentColor());
-        backgroundField = createColorField(fieldLeft, 210, TansClient.currentTheme().backgroundColor());
-        addRenderableWidget(primaryField);
+        gradientEndField = createColorField(fieldLeft, 210, TansClient.currentTheme().gradientEndColor());
+        addRenderableWidget(gradientStartField);
         addRenderableWidget(accentField);
-        addRenderableWidget(backgroundField);
+        addRenderableWidget(gradientEndField);
 
-        addRenderableWidget(Button.builder(UiTheme.text("−"), button -> {
+        addRenderableWidget(new HtrIconButton(fieldLeft + 8, 258, 18, UiTheme.text("Decrease corner radius"),
+                IconTexture.Icon.MINUS, button -> {
                     radius = Math.max(2, radius - 1);
                     radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
                     previewFromFields();
-                })
-                .bounds(fieldLeft, 258, 34, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
-                .build());
+                }));
         radiusLabel = Button.builder(UiTheme.text("Radius: " + radius), button -> {})
                 .bounds(fieldLeft + 40, 258, 100, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         radiusLabel.active = false;
         addRenderableWidget(radiusLabel);
-        addRenderableWidget(Button.builder(UiTheme.text("+"), button -> {
+        addRenderableWidget(new HtrIconButton(fieldLeft + 154, 258, 18, UiTheme.text("Increase corner radius"),
+                IconTexture.Icon.PLUS, button -> {
                     radius = Math.min(20, radius + 1);
                     radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
                     previewFromFields();
-                })
-                .bounds(fieldLeft + 146, 258, 34, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
-                .build());
+                }));
 
-        addRenderableWidget(Button.builder(UiTheme.text("Reset to preset"), button -> resetToPreset())
-                .bounds(contentLeft, this.height - 44, 142, UiButtonRenderer.BUTTON_HEIGHT)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text("Use launcher theme"), button -> resetToLauncherTheme())
-                .bounds(contentLeft + 150, this.height - 44, 150, UiButtonRenderer.BUTTON_HEIGHT)
+        addRenderableWidget(new HtrIconButton(fieldLeft + 8, 290, 18, UiTheme.text("Decrease panel opacity"),
+                IconTexture.Icon.MINUS, button -> {
+                    panelOpacity = Math.max(60, panelOpacity - 5);
+                    opacityLabel.setMessage(UiTheme.text(panelOpacity + "%"));
+                    previewFromFields();
+                }));
+        opacityLabel = Button.builder(UiTheme.text(panelOpacity + "%"), button -> {})
+                .bounds(fieldLeft + 40, 290, 100, UiButtonRenderer.BUTTON_HEIGHT)
+                .build();
+        opacityLabel.active = false;
+        addRenderableWidget(opacityLabel);
+        addRenderableWidget(new HtrIconButton(fieldLeft + 154, 290, 18, UiTheme.text("Increase panel opacity"),
+                IconTexture.Icon.PLUS, button -> {
+                    panelOpacity = Math.min(100, panelOpacity + 5);
+                    opacityLabel.setMessage(UiTheme.text(panelOpacity + "%"));
+                    previewFromFields();
+                }));
+        addRenderableWidget(Button.builder(UiTheme.text("RESET"), button -> resetToPreset())
+                .bounds(contentLeft, this.height - 44, 82, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(UiTheme.text("Apply"), button -> persistPreview())
                 .bounds(contentLeft + contentWidth - 166, this.height - 44,
@@ -161,37 +170,15 @@ public final class ThemeEditorScreen extends Screen {
         persistTheme(theme);
     }
 
-    private void resetToLauncherTheme() {
-        try {
-            TansClient.resetThemeOverride();
-            ThemeConfig theme = TansClient.currentTheme();
-            radius = theme.cornerRadius();
-            resetPresetId = ThemeRegistry.CUSTOM_ID.equals(theme.presetId()) ? "purple" : theme.presetId();
-            syncFields(theme);
-            dirty = false;
-            status = "Restored the theme supplied by HTR Launcher.";
-            updatePresetButtons();
-        } catch (IOException error) {
-            status = "Could not restore launcher theme: " + error.getMessage();
-        }
-    }
-
     private void previewFromFields() {
-        Integer primary = parseColor(primaryField.getValue());
+        Integer start = parseColor(gradientStartField.getValue());
         Integer accent = parseColor(accentField.getValue());
-        Integer background = parseColor(backgroundField.getValue());
-        if (primary == null || accent == null || background == null) {
+        Integer end = parseColor(gradientEndField.getValue());
+        if (start == null || accent == null || end == null) {
             return;
         }
         ThemeConfig current = TansClient.currentTheme();
-        ThemeConfig next;
-        if (primary == current.primaryColor()
-                && accent == current.accentColor()
-                && background == current.backgroundColor()) {
-            next = current.withCornerRadius(radius);
-        } else {
-            next = current.withCustomColors(primary, accent, background, radius);
-        }
+        ThemeConfig next = current.withThemeEditorValues(accent, start, end, panelOpacity, radius);
         if (!next.equals(current)) {
             TansClient.previewThemeOverride(next);
             dirty = true;
@@ -238,11 +225,13 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     private void syncFields(ThemeConfig theme) {
-        primaryField.setValue(formatColor(theme.primaryColor()));
+        gradientStartField.setValue(formatColor(theme.gradientStartColor()));
         accentField.setValue(formatColor(theme.accentColor()));
-        backgroundField.setValue(formatColor(theme.backgroundColor()));
+        gradientEndField.setValue(formatColor(theme.gradientEndColor()));
         radius = theme.cornerRadius();
+        panelOpacity = theme.designTokens().glass().surfaceOpacity();
         radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
+        opacityLabel.setMessage(UiTheme.text(panelOpacity + "%"));
         setPickerColor(theme.accentColor());
         updatePresetButtons();
     }
@@ -406,13 +395,20 @@ public final class ThemeEditorScreen extends Screen {
         graphics.fill(markerX - 3, markerY - 3, markerX + 4, markerY + 4, UiTheme.BORDER);
         graphics.fill(markerX - 2, markerY - 2, markerX + 3, markerY + 3, UiTheme.TEXT);
 
-        drawColorRow(graphics, "Primary", primaryField, 146);
+        drawColorRow(graphics, "Gradient start", gradientStartField, 146);
         drawColorRow(graphics, "Accent", accentField, 178);
-        drawColorRow(graphics, "Background", backgroundField, 210);
+        drawColorRow(graphics, "Gradient end", gradientEndField, 210);
         graphics.text(this.font, UiTheme.text("Corner radius"), contentLeft + contentWidth - 180,
                 265, UiTheme.TEXT_SECONDARY);
-        graphics.text(this.font, UiTheme.text("Applied globally; HUD profile layouts are unchanged."),
-                contentLeft, 320, UiTheme.TEXT_MUTED);
+        graphics.text(this.font, UiTheme.text("Panel opacity"), contentLeft + contentWidth - 180,
+                297, UiTheme.TEXT_SECONDARY);
+        UiShape.rounded(graphics, contentLeft + 20, 292, contentLeft + 160, 328,
+                UiTheme.BORDER, UiTheme.RADIUS_SMALL);
+        UiShape.rounded(graphics, contentLeft + 21, 293, contentLeft + 159, 327,
+                UiTheme.withAlpha(UiTheme.PANEL, panelOpacity * 255 / 100), UiTheme.RADIUS_SMALL);
+        graphics.text(this.font, UiTheme.text("LIVE PREVIEW"), contentLeft + 30, 305, UiTheme.TEXT);
+        graphics.fillGradient(contentLeft + 24, 317, contentLeft + 156, 323,
+                TansClient.currentTheme().gradientStartColor(), TansClient.currentTheme().gradientEndColor());
         if (!status.isBlank()) {
             graphics.text(this.font, UiTheme.text(status), contentLeft, this.height - 62,
                     status.startsWith("Could not") ? UiTheme.DANGER : UiTheme.TEXT_SECONDARY);

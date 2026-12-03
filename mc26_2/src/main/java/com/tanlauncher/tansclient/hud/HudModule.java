@@ -26,6 +26,9 @@ public abstract class HudModule extends Module {
 
     private int x = 8;
     private int y = 8;
+    private float xPercent = 0.01F;
+    private float yPercent = 0.01F;
+    private boolean normalizedPosition = true;
     private float scale = 1.0f;
     private final NumberSetting opacity = addSetting(
             new NumberSetting("hud-opacity", "HUD opacity", "", 0.85, 0.0, 1.0, 0.05)
@@ -74,6 +77,18 @@ public abstract class HudModule extends Module {
         return y;
     }
 
+    public final float xPercent() {
+        return xPercent;
+    }
+
+    public final float yPercent() {
+        return yPercent;
+    }
+
+    public final boolean hasNormalizedPosition() {
+        return normalizedPosition;
+    }
+
     public final float scale() {
         return scale;
     }
@@ -109,31 +124,50 @@ public abstract class HudModule extends Module {
         int elementHeight = renderedHeight(client, globalScale);
         int boundedX = Math.clamp(screenX, 0, Math.max(0, screenWidth - elementWidth));
         int boundedY = Math.clamp(screenY, 0, Math.max(0, screenHeight - elementHeight));
-        int nextX = switch (anchor.value()) {
-            case TOP_LEFT, BOTTOM_LEFT -> boundedX;
-            case TOP_RIGHT, BOTTOM_RIGHT -> Math.max(0, screenWidth - boundedX - elementWidth);
-        };
-        int nextY = switch (anchor.value()) {
-            case TOP_LEFT, TOP_RIGHT -> boundedY;
-            case BOTTOM_LEFT, BOTTOM_RIGHT -> Math.max(0, screenHeight - boundedY - elementHeight);
-        };
-        moveTo(nextX, nextY);
+        xPercent = normalizedOffset(boundedX, screenWidth, elementWidth, horizontalAlignment(anchor.value()));
+        yPercent = normalizedOffset(boundedY, screenHeight, elementHeight, verticalAlignment(anchor.value()));
+        x = boundedX;
+        y = boundedY;
+        normalizedPosition = true;
     }
 
     public final void setScale(float scale) {
-        setLayout(x, y, scale);
+        validateScale(scale);
+        this.scale = scale;
     }
 
     public final void setLayout(int x, int y, float scale) {
         if (x < 0 || y < 0) {
             throw new IllegalArgumentException("HUD module positions must be non-negative.");
         }
-        if (!Float.isFinite(scale) || scale < MIN_SCALE || scale > MAX_SCALE) {
-            throw new IllegalArgumentException("HUD module scale must be between 0.5 and 2.0.");
-        }
+        validateScale(scale);
         this.x = x;
         this.y = y;
         this.scale = scale;
+        normalizedPosition = false;
+    }
+
+    public final void setNormalizedLayout(float xPercent, float yPercent, float scale) {
+        if (!Float.isFinite(xPercent) || xPercent < -1.0F || xPercent > 1.0F
+                || !Float.isFinite(yPercent) || yPercent < -1.0F || yPercent > 1.0F) {
+            throw new IllegalArgumentException("HUD position percentages must be between -1.0 and 1.0.");
+        }
+        validateScale(scale);
+        this.xPercent = xPercent;
+        this.yPercent = yPercent;
+        this.scale = scale;
+        normalizedPosition = true;
+    }
+
+    private static void validateScale(float scale) {
+        if (!Float.isFinite(scale) || scale < MIN_SCALE || scale > MAX_SCALE) {
+            throw new IllegalArgumentException("HUD module scale must be between 0.5 and 2.0.");
+        }
+    }
+
+    public static float apparentScale(Minecraft client, float preferenceScale) {
+        double guiScale = client.getWindow().getGuiScale();
+        return preferenceScale / (float) Math.max(1.0, guiScale);
     }
 
     public final int renderedWidth(Minecraft client) {
@@ -155,21 +189,82 @@ public abstract class HudModule extends Module {
     public final int screenX(Minecraft client, float globalScale) {
         int width = client.getWindow().getGuiScaledWidth();
         int elementWidth = renderedWidth(client, globalScale);
-        int position = switch (anchor.value()) {
-            case TOP_LEFT, BOTTOM_LEFT -> x;
-            case TOP_RIGHT, BOTTOM_RIGHT -> width - x - elementWidth;
-        };
+        ensureNormalizedPosition(client, globalScale);
+        int position = anchoredPosition(xPercent, width, elementWidth,
+                horizontalAlignment(anchor.value()));
         return Math.clamp(position, 0, Math.max(0, width - elementWidth));
     }
 
     public final int screenY(Minecraft client, float globalScale) {
         int height = client.getWindow().getGuiScaledHeight();
         int elementHeight = renderedHeight(client, globalScale);
-        int position = switch (anchor.value()) {
-            case TOP_LEFT, TOP_RIGHT -> y;
-            case BOTTOM_LEFT, BOTTOM_RIGHT -> height - y - elementHeight;
-        };
+        ensureNormalizedPosition(client, globalScale);
+        int position = anchoredPosition(yPercent, height, elementHeight,
+                verticalAlignment(anchor.value()));
         return Math.clamp(position, 0, Math.max(0, height - elementHeight));
+    }
+
+    public final int screenXForSize(Minecraft client, int elementWidth, float globalScale) {
+        int width = client.getWindow().getGuiScaledWidth();
+        ensureNormalizedPosition(client, globalScale);
+        return Math.clamp(anchoredPosition(xPercent, width, elementWidth,
+                horizontalAlignment(anchor.value())), 0, Math.max(0, width - elementWidth));
+    }
+
+    public final int screenYForSize(Minecraft client, int elementHeight, float globalScale) {
+        int height = client.getWindow().getGuiScaledHeight();
+        ensureNormalizedPosition(client, globalScale);
+        return Math.clamp(anchoredPosition(yPercent, height, elementHeight,
+                verticalAlignment(anchor.value())), 0, Math.max(0, height - elementHeight));
+    }
+
+    private void ensureNormalizedPosition(Minecraft client, float globalScale) {
+        if (normalizedPosition) {
+            return;
+        }
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        xPercent = normalizedOffset(x, width, renderedWidth(client, globalScale),
+                horizontalAlignment(anchor.value()));
+        yPercent = normalizedOffset(y, height, renderedHeight(client, globalScale),
+                verticalAlignment(anchor.value()));
+        normalizedPosition = true;
+    }
+
+    private static int anchoredPosition(float offset, int screenSize, int elementSize, Alignment alignment) {
+        return switch (alignment) {
+            case START -> Math.round(offset * screenSize);
+            case CENTER -> Math.round((screenSize - elementSize) / 2.0F + offset * screenSize);
+            case END -> Math.round(screenSize - elementSize - offset * screenSize);
+        };
+    }
+
+    private static float normalizedOffset(int position, int screenSize, int elementSize, Alignment alignment) {
+        if (screenSize <= 0) {
+            return 0.0F;
+        }
+        float offset = switch (alignment) {
+            case START -> position / (float) screenSize;
+            case CENTER -> (position - (screenSize - elementSize) / 2.0F) / screenSize;
+            case END -> (screenSize - elementSize - position) / (float) screenSize;
+        };
+        return Math.clamp(offset, -1.0F, 1.0F);
+    }
+
+    private static Alignment horizontalAlignment(Anchor anchor) {
+        return switch (anchor) {
+            case TOP_LEFT, CENTER_LEFT, BOTTOM_LEFT -> Alignment.START;
+            case TOP_CENTER, CENTER, BOTTOM_CENTER -> Alignment.CENTER;
+            case TOP_RIGHT, CENTER_RIGHT, BOTTOM_RIGHT -> Alignment.END;
+        };
+    }
+
+    private static Alignment verticalAlignment(Anchor anchor) {
+        return switch (anchor) {
+            case TOP_LEFT, TOP_CENTER, TOP_RIGHT -> Alignment.START;
+            case CENTER_LEFT, CENTER, CENTER_RIGHT -> Alignment.CENTER;
+            case BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT -> Alignment.END;
+        };
     }
 
     public final boolean contains(Minecraft client, double mouseX, double mouseY) {
@@ -257,9 +352,20 @@ public abstract class HudModule extends Module {
 
     public enum Anchor {
         TOP_LEFT,
+        TOP_CENTER,
         TOP_RIGHT,
+        CENTER_LEFT,
+        CENTER,
+        CENTER_RIGHT,
         BOTTOM_LEFT,
+        BOTTOM_CENTER,
         BOTTOM_RIGHT
+    }
+
+    private enum Alignment {
+        START,
+        CENTER,
+        END
     }
 
     public enum BackgroundStyle {

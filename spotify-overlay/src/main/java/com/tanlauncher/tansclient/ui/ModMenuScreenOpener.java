@@ -18,8 +18,7 @@ public final class ModMenuScreenOpener {
     public static void open(Screen parent) {
         Minecraft client = Minecraft.getInstance();
         if (!FabricLoader.getInstance().isModLoaded("modmenu")) {
-            showError(client, parent,
-                    new IllegalStateException("Mod Menu is not installed."));
+            client.setScreen(new InstalledModsScreen(parent));
             return;
         }
 

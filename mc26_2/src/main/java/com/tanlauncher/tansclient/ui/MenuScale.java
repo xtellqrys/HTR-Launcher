@@ -6,9 +6,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
 final class MenuScale {
-    private static final float MAX_PANEL_WIDTH = 1180.0f;
-    private static final float MAX_PANEL_HEIGHT = 820.0f;
-
     private MenuScale() {}
 
     static float valueX() {
@@ -20,17 +17,15 @@ final class MenuScale {
     }
 
     private static float value() {
-        int width = Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledWidth());
-        int height = Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledHeight());
-        float widthScale = Math.min(1.0f, MAX_PANEL_WIDTH / width);
-        float heightScale = Math.min(1.0f, MAX_PANEL_HEIGHT / height);
-        return TansClient.preferences().menuScale().value().floatValue()
-                * Math.min(widthScale, heightScale);
+        return UiMetrics.viewportScale()
+                * TansClient.preferences().menuScale().value().floatValue();
     }
 
     static void push(GuiGraphicsExtractor graphics, int width, int height) {
+        int viewportWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        int viewportHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
         graphics.pose().pushMatrix();
-        graphics.pose().translate(width / 2.0f, height / 2.0f);
+        graphics.pose().translate(viewportWidth / 2.0f, viewportHeight / 2.0f);
         graphics.pose().scale(valueX(), valueY());
         graphics.pose().translate(-width / 2.0f, -height / 2.0f);
     }
@@ -40,11 +35,13 @@ final class MenuScale {
     }
 
     static double mapX(double x, int width) {
-        return width / 2.0 + (x - width / 2.0) / valueX();
+        return UiMetrics.toVirtualCoordinate(
+                x, Minecraft.getInstance().getWindow().getGuiScaledWidth(), width, valueX());
     }
 
     static double mapY(double y, int height) {
-        return height / 2.0 + (y - height / 2.0) / valueY();
+        return UiMetrics.toVirtualCoordinate(
+                y, Minecraft.getInstance().getWindow().getGuiScaledHeight(), height, valueY());
     }
 
     static MouseButtonEvent map(MouseButtonEvent event, int width, int height) {

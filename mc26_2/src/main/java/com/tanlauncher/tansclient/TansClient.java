@@ -7,6 +7,8 @@ import com.tanlauncher.tansclient.config.ModuleConfig;
 import com.tanlauncher.tansclient.config.ClientPreferences;
 import com.tanlauncher.tansclient.config.ThemeConfig;
 import com.tanlauncher.tansclient.core.ModuleManager;
+import com.tanlauncher.tansclient.core.Module;
+import com.tanlauncher.tansclient.core.ModuleKeybind;
 import com.tanlauncher.tansclient.hud.HudProfileStore;
 import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.hud.HudEditorScreen;
@@ -21,6 +23,8 @@ import com.tanlauncher.tansclient.modules.visual.FullbrightModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
 import com.tanlauncher.tansclient.modules.visual.ParticleChangerModule;
 import com.tanlauncher.tansclient.modules.utility.WaypointModule;
+import com.tanlauncher.tansclient.modules.visual.HitboxModule;
+import com.tanlauncher.tansclient.modules.visual.BlockOverlayModule;
 import com.tanlauncher.tansclient.ui.ModuleMenuScreen;
 import com.tanlauncher.tansclient.ui.BackgroundManager;
 import com.tanlauncher.tansclient.ui.PerformanceBenchmarkScreen;
@@ -52,7 +56,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class TansClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
@@ -76,6 +82,7 @@ public final class TansClient implements ClientModInitializer {
     private static KeyMapping mediaPlayPauseKey;
     private static KeyMapping mediaPreviousKey;
     private static KeyMapping mediaNextKey;
+    private static final Map<String, KeyMapping> GLOBAL_KEYBINDS = new LinkedHashMap<>();
     private static HudProfileStore hudProfiles;
     private static long pendingMenuOpenAt;
 
@@ -169,13 +176,21 @@ public final class TansClient implements ClientModInitializer {
                 GLFW.GLFW_KEY_F8,
                 htrCategory
         ));
+        GLOBAL_KEYBINDS.put("open-menu", menuKey);
+        GLOBAL_KEYBINDS.put("edit-hud", hudEditorKey);
+        registerModuleKeybinds(htrCategory);
+        try {
+            ModuleConfig.loadKeybinds(moduleConfigPath, MODULES, GLOBAL_KEYBINDS, LOGGER);
+        } catch (IOException error) {
+            LOGGER.error("Could not load HTR Client Mod keybind configuration.", error);
+        }
         ClientTickEvents.END_CLIENT_TICK.register(INPUT::tick);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             MediaPlayerModule media = mediaPlayer();
             boolean previousPressed = mediaPreviousKey.consumeClick();
             boolean nextPressed = mediaNextKey.consumeClick();
             boolean playPausePressed = mediaPlayPauseKey.consumeClick();
-            if (media != null && media.isEnabled()) {
+            if (MinecraftScreenAdapter.getScreen(client) == null && media != null && media.isEnabled()) {
                 media.tick();
                 if (previousPressed) {
                     media.previous();
@@ -189,7 +204,8 @@ public final class TansClient implements ClientModInitializer {
             }
             ZoomModule module = ZoomModule.instance();
             if (module != null) {
-                module.tick(zoomKey.isDown());
+                boolean noScreen = MinecraftScreenAdapter.getScreen(client) == null;
+                module.tick(noScreen && zoomKey.isDown(), noScreen && zoomKey.consumeClick());
             }
             FullbrightModule.enforceServerSafety();
             FullbrightModule fullbright = FullbrightModule.instance();
@@ -201,12 +217,23 @@ public final class TansClient implements ClientModInitializer {
                 preset.tick();
             }
             ScreenshotHelperModule screenshot = ScreenshotHelperModule.instance();
-            if (screenshot != null && screenshotKey.consumeClick()) {
+            boolean screenshotPressed = screenshotKey.consumeClick();
+            if (MinecraftScreenAdapter.getScreen(client) == null && screenshot != null && screenshotPressed) {
                 screenshot.capture(client);
+            }
+            for (Module registeredModule : MODULES.all()) {
+                for (ModuleKeybind binding : registeredModule.keybinds()) {
+                    boolean pressed = binding.mapping().consumeClick();
+                    if (binding.isModuleToggle() && pressed
+                            && MinecraftScreenAdapter.getScreen(client) == null && !registeredModule.isLocked()) {
+                        registeredModule.setEnabled(!registeredModule.isEnabled());
+                        saveModuleConfig();
+                    }
+                }
             }
             FreelookModule freelook = FreelookModule.instance();
             if (freelook != null) {
-                freelook.tick(freelookKey.isDown());
+                freelook.tick(MinecraftScreenAdapter.getScreen(client) == null && freelookKey.isDown());
             }
             CursorScrollModule cursor = CursorScrollModule.instance();
             if (cursor != null) {
@@ -216,6 +243,8 @@ public final class TansClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(ParticleChangerModule::tick);
         ClientTickEvents.END_CLIENT_TICK.register(WaypointModule::tick);
         LevelRenderEvents.COLLECT_SUBMITS.register(WaypointModule::render);
+        LevelRenderEvents.COLLECT_SUBMITS.register(HitboxModule::render);
+        LevelRenderEvents.COLLECT_SUBMITS.register(BlockOverlayModule::render);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean menuKeyPressed = menuKey.consumeClick();
             boolean editHudPressed = hudEditorKey.consumeClick();
@@ -276,9 +305,14 @@ public final class TansClient implements ClientModInitializer {
                 }
             });
             float tickDelta = tickCounter.getGameTimeDeltaPartialTick(false);
+            ZoomModule zoom = ZoomModule.instance();
+            if (zoom != null && zoom.hideHudWhileZoomed()) {
+                return;
+            }
             for (var module : MODULES.hudModules()) {
                 if (module.isEnabled() && module instanceof HudModule hudModule) {
-                    hudModule.render(client, graphics, tickDelta, PREFERENCES.globalHudScale().value().floatValue());
+                    hudModule.render(client, graphics, tickDelta, HudModule.apparentScale(
+                            client, PREFERENCES.globalHudScale().value().floatValue()));
                 }
             }
             ToggleSneakSprintModule toggleModule = ToggleSneakSprintModule.instance();
@@ -437,7 +471,7 @@ public final class TansClient implements ClientModInitializer {
             }
         }
         try {
-            ModuleConfig.save(moduleConfigPath, MODULES, PREFERENCES);
+            ModuleConfig.save(moduleConfigPath, MODULES, PREFERENCES, GLOBAL_KEYBINDS);
         } catch (IOException error) {
             LOGGER.error("Could not save HTR Client Mod module configuration.", error);
         }
@@ -446,7 +480,7 @@ public final class TansClient implements ClientModInitializer {
     public static Path exportModuleConfig() throws IOException {
         requireModuleConfigPath();
         Path exportPath = moduleConfigPath.resolveSibling("modules-export.json");
-        ModuleConfig.save(exportPath, MODULES, PREFERENCES);
+        ModuleConfig.save(exportPath, MODULES, PREFERENCES, GLOBAL_KEYBINDS);
         return exportPath;
     }
 
@@ -456,10 +490,44 @@ public final class TansClient implements ClientModInitializer {
         if (!Files.isRegularFile(exportPath)) {
             throw new IOException("No exported module configuration exists yet.");
         }
-        if (!ModuleConfig.load(exportPath, MODULES, PREFERENCES, LOGGER)) {
+        if (!ModuleConfig.load(exportPath, MODULES, PREFERENCES, GLOBAL_KEYBINDS, LOGGER)) {
             throw new IOException("The exported module configuration is invalid.");
         }
-        ModuleConfig.save(moduleConfigPath, MODULES, PREFERENCES);
+        Minecraft.getInstance().options.save();
+        ModuleConfig.save(moduleConfigPath, MODULES, PREFERENCES, GLOBAL_KEYBINDS);
+    }
+
+    private static void registerModuleKeybinds(KeyMapping.Category category) {
+        for (Module module : MODULES.all()) {
+            KeyMapping toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                    "key.tansclient.module_toggle." + module.id(),
+                    InputConstants.Type.KEYSYM,
+                    -1,
+                    category
+            ));
+            module.registerKeybind(new ModuleKeybind(
+                    "toggle",
+                    "Toggle module",
+                    "Enables or disables " + module.name() + " when no screen is open.",
+                    toggle,
+                    true
+            ));
+        }
+        MediaPlayerModule media = mediaPlayer();
+        if (media != null) {
+            media.registerKeybind(new ModuleKeybind(
+                    "play-pause", "Play/Pause", "Toggle playback.", mediaPlayPauseKey, false));
+            media.registerKeybind(new ModuleKeybind(
+                    "previous", "Previous", "Play the previous track.", mediaPreviousKey, false));
+            media.registerKeybind(new ModuleKeybind(
+                    "next", "Next", "Play the next track.", mediaNextKey, false));
+        }
+        MODULES.find("zoom").ifPresent(module -> module.registerKeybind(new ModuleKeybind(
+                "hold-to-zoom", "Hold to zoom", "Hold the key to zoom the camera.", zoomKey, false)));
+        MODULES.find("freelook").ifPresent(module -> module.registerKeybind(new ModuleKeybind(
+                "hold-to-freelook", "Hold to freelook", "Hold the key to move the camera independently.", freelookKey, false)));
+        MODULES.find("screenshot-helper").ifPresent(module -> module.registerKeybind(new ModuleKeybind(
+                "capture", "Take screenshot", "Capture a screenshot.", screenshotKey, false)));
     }
 
     private static void requireModuleConfigPath() throws IOException {

@@ -58,8 +58,9 @@ public final class ScoreboardModule extends HudModule {
         }
 
         ClientPreferences preferences = TansClient.preferences();
-        float effectiveScale = scale() * scoreboardScale.value().floatValue()
-                * preferences.globalHudScale().value().floatValue();
+        float globalScale = HudModule.apparentScale(
+                client, preferences.globalHudScale().value().floatValue());
+        float effectiveScale = scale() * scoreboardScale.value().floatValue() * globalScale;
         graphics.pose().pushMatrix();
         try {
             int width = Math.max(100, cachedWidth + 16);
@@ -68,16 +69,8 @@ public final class ScoreboardModule extends HudModule {
             int screenHeight = graphics.guiHeight();
             int elementWidth = (int) Math.ceil(width * effectiveScale);
             int elementHeight = (int) Math.ceil(height * effectiveScale);
-            int x = switch (anchor()) {
-                case TOP_LEFT, BOTTOM_LEFT -> x();
-                case TOP_RIGHT, BOTTOM_RIGHT -> screenWidth - x() - elementWidth;
-            };
-            int y = switch (anchor()) {
-                case TOP_LEFT, TOP_RIGHT -> y();
-                case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - y() - elementHeight;
-            };
-            x = Math.clamp(x, 0, Math.max(0, screenWidth - elementWidth));
-            y = Math.clamp(y, 0, Math.max(0, screenHeight - elementHeight));
+            int x = screenXForSize(client, elementWidth, globalScale);
+            int y = screenYForSize(client, elementHeight, globalScale);
             graphics.pose().translate(x, y);
             graphics.pose().scale(effectiveScale, effectiveScale);
             if (backgroundStyle() == BackgroundStyle.SOLID) {

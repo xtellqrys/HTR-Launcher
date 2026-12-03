@@ -1,6 +1,8 @@
 package com.tanlauncher.tansclient.hud;
 
 import com.tanlauncher.tansclient.core.ModuleManager;
+import com.tanlauncher.tansclient.core.Module;
+import com.tanlauncher.tansclient.core.ModuleCategory;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,6 +81,48 @@ class HudProfileStoreTest {
         assertThrows(IllegalArgumentException.class, () -> store.delete("Default"));
     }
 
+    @Test
+    void persistsNormalizedHudPositionAndNinePointAnchor() throws IOException {
+        Path path = temporaryDirectory.resolve("normalized-hud-profiles.json");
+        ModuleManager manager = new ModuleManager();
+        TestHudModule module = new TestHudModule("fps");
+        manager.register(module);
+        module.setAnchor(HudModule.Anchor.CENTER_RIGHT);
+        module.setNormalizedLayout(0.08F, -0.12F, 1.25F);
+
+        HudProfileStore store = HudProfileStore.load(path, manager, LoggerFactory.getLogger("hud-profile-test"));
+        store.create("Centered");
+        module.setAnchor(HudModule.Anchor.TOP_LEFT);
+        module.setNormalizedLayout(0.01F, 0.01F, 1.0F);
+        store.select("Default");
+
+        assertEquals(HudModule.Anchor.CENTER_RIGHT, module.anchor());
+        assertEquals(0.08F, module.xPercent(), 0.0001F);
+        assertEquals(-0.12F, module.yPercent(), 0.0001F);
+        assertEquals(1.25F, module.scale());
+    }
+
+    @Test
+    void persistsNonHudModuleSettingsPerProfile() throws IOException {
+        ModuleManager manager = new ModuleManager();
+        TestOptionModule module = new TestOptionModule();
+        manager.register(module);
+        HudProfileStore store = HudProfileStore.load(
+                temporaryDirectory.resolve("all-module-profiles.json"),
+                manager,
+                LoggerFactory.getLogger("hud-profile-test")
+        );
+
+        store.create("Detailed");
+        module.showDetails.setValue(true);
+        store.save();
+
+        store.select("Default");
+        assertFalse(module.showDetails.value());
+        store.select("Detailed");
+        assertTrue(module.showDetails.value());
+    }
+
     private static final class TestHudModule extends HudModule {
         private final BooleanSetting showAverage = addSetting(
                 new BooleanSetting("show-average", "Show average", "", false)
@@ -104,6 +148,17 @@ class HudProfileStoreTest {
                 net.minecraft.client.gui.GuiGraphics graphics,
                 float tickDelta
         ) {
+        }
+    }
+
+    private static final class TestOptionModule extends Module {
+        private final BooleanSetting showDetails = addSetting(
+                new BooleanSetting("show-details", "Show details", "", false)
+        );
+
+        private TestOptionModule() {
+            super("option-test", "Option Test", "Non-HUD test module.", ModuleCategory.VISUAL,
+                    false, false, false);
         }
     }
 }

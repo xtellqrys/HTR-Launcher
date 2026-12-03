@@ -12,32 +12,38 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 public final class UiPreferencesScreen extends Screen {
-    private static final int PANEL_WIDTH = 640;
-    private static final int PANEL_HEIGHT = 520;
-    private static final int CONTROL_WIDTH = 250;
-    private static final int ROW_GAP = 36;
+    private static final int PANEL_WIDTH = 520;
+    private static final int PANEL_HEIGHT = 350;
+    private static final int CONTROL_WIDTH = 220;
+    private static final int ROW_GAP = 26;
 
     private final Screen parent;
+    private final boolean advancedOpen;
     private HtrScreenChrome.Panel panel;
     private int contentTop;
     private int controlLeft;
 
     public UiPreferencesScreen(Screen parent) {
+        this(parent, false);
+    }
+
+    private UiPreferencesScreen(Screen parent, boolean advancedOpen) {
         super(UiTheme.text("HTR UI settings"));
         this.parent = parent;
+        this.advancedOpen = advancedOpen;
     }
 
     @Override
     protected void init() {
         panel = HtrScreenChrome.layout(this.width, this.height, PANEL_WIDTH, PANEL_HEIGHT);
-        contentTop = panel.top() + 88;
-        controlLeft = panel.left() + panel.width() - CONTROL_WIDTH - UiTheme.SPACE_4;
+        contentTop = panel.top() + 76;
+        controlLeft = panel.left() + panel.width() - CONTROL_WIDTH - UiTheme.SPACE_3;
         int controlWidth = Math.min(CONTROL_WIDTH, panel.width() - UiTheme.SPACE_4 * 2);
         ClientPreferences preferences = TansClient.preferences();
 
-        addRenderableWidget(Button.builder(UiTheme.text(screenThemeLabel()), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text(buttonStyleLabel()), button -> {
                     preferences.vanillaUiEnabled().setValue(!preferences.vanillaUiEnabled().value());
-                    button.setMessage(UiTheme.text(screenThemeLabel()));
+                    button.setMessage(UiTheme.text(buttonStyleLabel()));
                     TansClient.saveModuleConfig();
                 })
                 .bounds(controlLeft, rowY(0), controlWidth, UiTheme.CONTROL_HEIGHT)
@@ -65,45 +71,49 @@ public final class UiPreferencesScreen extends Screen {
                 .bounds(controlLeft, rowY(3), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
 
-        addRenderableWidget(Button.builder(UiTheme.text("−"), button -> adjust(preferences.vanillaUiOpacity(), -1))
-                .bounds(controlLeft, rowY(4), 78, UiTheme.CONTROL_HEIGHT)
-                .build());
+        addRenderableWidget(new HtrIconButton(controlLeft + 11, rowY(4), 20, UiTheme.text("Decrease tint opacity"),
+                IconTexture.Icon.MINUS, button -> adjust(preferences.vanillaUiOpacity(), -1)));
         Button opacityValue = Button.builder(UiTheme.text(opacityLabel()), button -> {})
-                .bounds(controlLeft + 86, rowY(4), 78, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft + 48, rowY(4), 68, UiTheme.CONTROL_HEIGHT)
                 .build();
         opacityValue.active = false;
         addRenderableWidget(opacityValue);
-        addRenderableWidget(Button.builder(UiTheme.text("+"), button -> adjust(preferences.vanillaUiOpacity(), 1))
-                .bounds(controlLeft + 172, rowY(4), 78, UiTheme.CONTROL_HEIGHT)
-                .build());
+        addRenderableWidget(new HtrIconButton(controlLeft + 133, rowY(4), 20,
+                UiTheme.text("Increase tint opacity"), IconTexture.Icon.PLUS,
+                button -> adjust(preferences.vanillaUiOpacity(), 1)));
 
-        addRenderableWidget(Button.builder(UiTheme.text("−"), button -> adjust(preferences.vanillaUiTextScale(), -1))
-                .bounds(controlLeft, rowY(5), 78, UiTheme.CONTROL_HEIGHT)
-                .build());
+        addRenderableWidget(new HtrIconButton(controlLeft + 11, rowY(5), 20, UiTheme.text("Decrease text size"),
+                IconTexture.Icon.MINUS, button -> adjust(preferences.vanillaUiTextScale(), -1)));
         Button textScaleValue = Button.builder(UiTheme.text(textScaleLabel()), button -> {})
-                .bounds(controlLeft + 86, rowY(5), 78, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft + 48, rowY(5), 68, UiTheme.CONTROL_HEIGHT)
                 .build();
         textScaleValue.active = false;
         addRenderableWidget(textScaleValue);
-        addRenderableWidget(Button.builder(UiTheme.text("+"), button -> adjust(preferences.vanillaUiTextScale(), 1))
-                .bounds(controlLeft + 172, rowY(5), 78, UiTheme.CONTROL_HEIGHT)
-                .build());
+        addRenderableWidget(new HtrIconButton(controlLeft + 133, rowY(5), 20,
+                UiTheme.text("Increase text size"), IconTexture.Icon.PLUS,
+                button -> adjust(preferences.vanillaUiTextScale(), 1)));
 
-        addRenderableWidget(Button.builder(UiTheme.text(shadowLabel()), button -> {
+        addRenderableWidget(Button.builder(UiTheme.text(advancedOpen ? "ADVANCED -" : "ADVANCED +"), button ->
+                        Minecraft.getInstance().setScreen(new UiPreferencesScreen(parent, !advancedOpen)))
+                .bounds(controlLeft, rowY(6), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .build());
+        if (advancedOpen) {
+            addRenderableWidget(Button.builder(UiTheme.text(shadowLabel()), button -> {
                     preferences.vanillaUiTextShadow().setValue(!preferences.vanillaUiTextShadow().value());
                     button.setMessage(UiTheme.text(shadowLabel()));
                     TansClient.saveModuleConfig();
                 })
-                .bounds(controlLeft, rowY(6), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft, rowY(7), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
-        addRenderableWidget(Button.builder(UiTheme.text(unicodeFontLabel()), button -> {
+            addRenderableWidget(Button.builder(UiTheme.text(unicodeFontLabel()), button -> {
                     Minecraft client = Minecraft.getInstance();
                     client.options.forceUnicodeFont().set(!client.options.forceUnicodeFont().get());
                     client.options.save();
                     button.setMessage(UiTheme.text(unicodeFontLabel()));
                 })
-                .bounds(controlLeft, rowY(7), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .bounds(controlLeft, rowY(8), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
+        }
         addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
                 .bounds(panel.left() + panel.width() - 96, panel.top() + panel.height() - 36,
                         76, UiButtonRenderer.BUTTON_HEIGHT)
@@ -124,7 +134,7 @@ public final class UiPreferencesScreen extends Screen {
                 Math.min(setting.maximum(), setting.value() + setting.step() * direction)
         ));
         TansClient.saveModuleConfig();
-        Minecraft.getInstance().setScreen(new UiPreferencesScreen(parent));
+        Minecraft.getInstance().setScreen(new UiPreferencesScreen(parent, advancedOpen));
     }
 
     @Override
@@ -132,16 +142,18 @@ public final class UiPreferencesScreen extends Screen {
         panel = HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
                 PANEL_WIDTH, PANEL_HEIGHT, "HTR GAME UI", "APPEARANCE, ACCESSIBILITY, AND MENU LAYOUT");
         String[] labels = {
-                "Use vanilla look",
+                "Button style",
                 "Menu background blur",
                 "Use launcher theme",
                 "Animated background",
                 "Tint opacity",
                 "Text size",
-                "Text shadow",
-                "Font rendering"
+                "Advanced",
+                "Screen text shadow",
+                "Unicode font"
         };
-        for (int index = 0; index < labels.length; index++) {
+        int visibleLabels = advancedOpen ? labels.length : 7;
+        for (int index = 0; index < visibleLabels; index++) {
             graphics.drawString(this.font, UiTheme.text(labels[index]),
                     panel.left() + UiTheme.SPACE_4, rowY(index) + UiTheme.SPACE_2, UiTheme.TEXT_SECONDARY);
         }
@@ -153,9 +165,9 @@ public final class UiPreferencesScreen extends Screen {
         Minecraft.getInstance().setScreen(parent);
     }
 
-    private static String screenThemeLabel() {
-        return "Use vanilla look: "
-                + (TansClient.preferences().vanillaUiEnabled().value() ? "Off" : "On");
+    private static String buttonStyleLabel() {
+        return "BUTTON STYLE: "
+                + (TansClient.preferences().vanillaUiEnabled().value() ? "HTR" : "VANILLA");
     }
 
     private static String blurLabel() {

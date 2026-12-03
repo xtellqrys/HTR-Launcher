@@ -7,6 +7,9 @@ import com.tanlauncher.tansclient.media.MediaBridgeClient;
 import com.tanlauncher.tansclient.media.MediaBridgeClient.MediaState;
 import com.tanlauncher.tansclient.setting.ColorSetting;
 import com.tanlauncher.tansclient.setting.EnumSetting;
+import com.tanlauncher.tansclient.setting.BooleanSetting;
+import com.tanlauncher.tansclient.setting.NumberSetting;
+import com.tanlauncher.tansclient.setting.OptionSection;
 import com.tanlauncher.tansclient.ui.UiShape;
 import com.tanlauncher.tansclient.ui.UiTheme;
 import net.minecraft.client.Minecraft;
@@ -26,7 +29,19 @@ public final class MediaPlayerModule extends HudModule {
     private static final Identifier ARTWORK_TEXTURE =
             Identifier.fromNamespaceAndPath("tansclient", "media_artwork");
     private final EnumSetting<Layout> layout = addSetting(new EnumSetting<>(
-            "layout", "Layout", "Choose compact or full media details.", Layout.class, Layout.COMPACT));
+            "layout", "Layout", "Choose compact or full media details.", Layout.class, Layout.COMPACT),
+            OptionSection.DISPLAY);
+    private final BooleanSetting showAlbumArt = addSetting(
+            new BooleanSetting("show-album-art", "Show album art", "", true), OptionSection.DISPLAY);
+    private final BooleanSetting showProgress = addSetting(
+            new BooleanSetting("show-progress", "Show progress bar", "", true), OptionSection.DISPLAY);
+    private final BooleanSetting showArtist = addSetting(
+            new BooleanSetting("show-artist", "Show artist", "", true), OptionSection.DISPLAY);
+    private final BooleanSetting scrollTitle = addSetting(
+            new BooleanSetting("scroll-title", "Scroll long titles", "", true), OptionSection.DISPLAY);
+    private final NumberSetting autoHideDelay = addSetting(
+            new NumberSetting("auto-hide-delay", "Auto-hide delay", "", 0, 0, 300, 5, " s"),
+            OptionSection.BEHAVIOR);
     private final ColorSetting titleColor = addSetting(new ColorSetting(
             "title-color", "Title color", "", 0xFFF0F0F2));
     private final ColorSetting artistColor = addSetting(new ColorSetting(
@@ -37,6 +52,8 @@ public final class MediaPlayerModule extends HudModule {
     private final MediaBridgeClient bridge = new MediaBridgeClient();
     private String loadedArtworkKey = "";
     private boolean hasArtwork;
+    private long lastActiveAt;
+    private int titleScrollOffset;
 
     public MediaPlayerModule() {
         super("media-player", "Media Player", "Shows and controls the active Windows media session.", false);
@@ -71,22 +88,34 @@ public final class MediaPlayerModule extends HudModule {
     @Override
     protected void renderContent(Minecraft client, GuiGraphics graphics, float tickDelta) {
         MediaState state = bridge.state();
+        if (state.active()) {
+            lastActiveAt = System.currentTimeMillis();
+        } else if (autoHideDelay.value() > 0 && lastActiveAt > 0
+                && System.currentTimeMillis() - lastActiveAt > autoHideDelay.value() * 1000) {
+            return;
+        }
         updateArtwork(client, state);
         int width = contentWidth(client);
         int height = contentHeight(client);
         HudDrawing.background(this, graphics, width, height, true);
 
         int coverSize = layout.value() == Layout.FULL ? 54 : 44;
-        drawCover(graphics, coverSize);
-        int textX = coverSize + 12;
+        boolean drawArtwork = showAlbumArt.value();
+        if (drawArtwork) {
+            drawCover(graphics, coverSize);
+        }
+        int textX = drawArtwork ? coverSize + 12 : 8;
         int textWidth = width - textX - 8;
         String title = state.active() ? nonBlank(state.title(), "Unknown track") : "Nothing playing";
+        title = scrollTitle.value() ? scrollingTitle(title, textWidth) : title;
         HudDrawing.drawText(this, client, graphics, truncate(client, title, textWidth),
                 textX, 7, titleColor.value(), true);
         String subtitle = state.active() ? nonBlank(state.artist(), "Unknown artist")
                 : bridge.lastError().isEmpty() ? "Windows media session" : "Media controls unavailable";
-        HudDrawing.drawText(this, client, graphics, truncate(client, subtitle, textWidth),
-                textX, 20, artistColor.value(), false);
+        if (showArtist.value()) {
+            HudDrawing.drawText(this, client, graphics, truncate(client, subtitle, textWidth),
+                    textX, 20, artistColor.value(), false);
+        }
 
         if (layout.value() == Layout.FULL) {
             String sourceDetails = String.join(" · ",
@@ -94,7 +123,9 @@ public final class MediaPlayerModule extends HudModule {
                     nonBlank(state.sourceName(), "Windows media session")).replaceFirst("^ · | · $", "");
             HudDrawing.drawText(this, client, graphics, truncate(client, sourceDetails, textWidth),
                     textX, 31, artistColor.value(), false);
-            drawProgress(client, graphics, state, textX, width - textX - 8);
+            if (showProgress.value()) {
+                drawProgress(client, graphics, state, textX, width - textX - 8);
+            }
             drawControls(client, graphics, state, 117, 70);
         } else {
             drawControls(client, graphics, state, textX, 34);
@@ -154,6 +185,18 @@ public final class MediaPlayerModule extends HudModule {
         Minecraft.getInstance().execute(() -> Minecraft.getInstance().getTextureManager().release(ARTWORK_TEXTURE));
         loadedArtworkKey = "";
         hasArtwork = false;
+    }
+
+    private String scrollingTitle(String title, int width) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.font.width(title) <= width || title.length() < 3) {
+            titleScrollOffset = 0;
+            return title;
+        }
+        String padded = title + "   ";
+        int start = (int) (System.currentTimeMillis() / 400 % padded.length());
+        String rotated = padded.substring(start) + padded.substring(0, start);
+        return truncate(client, rotated, width);
     }
 
     private void drawCover(GuiGraphics graphics, int size) {

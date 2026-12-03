@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.hud.HudProfileStoreTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:10.365Z" hostname="TRISTAN" time="0.021">
+<testsuite name="com.tanlauncher.tansclient.hud.HudProfileStoreTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:06:15.349Z" hostname="TRISTAN" time="0.019">
   <properties/>
-  <testcase name="persistsAndRestoresProfileModuleSettingsAndLayout()" classname="com.tanlauncher.tansclient.hud.HudProfileStoreTest" time="0.012"/>
-  <testcase name="supportsProfileImportRenameAndDeletionWithoutRemovingBuiltIns()" classname="com.tanlauncher.tansclient.hud.HudProfileStoreTest" time="0.007"/>
+  <testcase name="persistsAndRestoresProfileModuleSettingsAndLayout()" classname="com.tanlauncher.tansclient.hud.HudProfileStoreTest" time="0.008"/>
+  <testcase name="supportsProfileImportRenameAndDeletionWithoutRemovingBuiltIns()" classname="com.tanlauncher.tansclient.hud.HudProfileStoreTest" time="0.003"/>
+  <testcase name="persistsNormalizedHudPositionAndNinePointAnchor()" classname="com.tanlauncher.tansclient.hud.HudProfileStoreTest" time="0.002"/>
+  <testcase name="persistsNonHudModuleSettingsPerProfile()" classname="com.tanlauncher.tansclient.hud.HudProfileStoreTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

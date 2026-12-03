@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.config.ThemeConfigTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-02T15:57:10.302Z" hostname="TRISTAN" time="0.06">
+<testsuite name="com.tanlauncher.tansclient.config.ThemeConfigTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:06:15.301Z" hostname="TRISTAN" time="0.045">
   <properties/>
-  <testcase name="customAccentUpdatesAccentAndGradientAndHsvConversion()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.005"/>
-  <testcase name="fallsBackForInvalidColorAndRadius()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.013"/>
+  <testcase name="customAccentUpdatesAccentAndGradientAndHsvConversion()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.004"/>
+  <testcase name="fallsBackForInvalidColorAndRadius()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.005"/>
   <testcase name="loadsLauncherPaletteAndRadius()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.003"/>
   <testcase name="rejectsUnknownThemePresetIds()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.001"/>
-  <testcase name="appliesAndPersistsThemePresets()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.004"/>
-  <testcase name="suppliesGradientDefaultsForExistingThemeFiles()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.003"/>
-  <testcase name="savesAndReloadsEditableThemeOverrides()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.03"/>
-  <system-out><![CDATA[[23:57:10] [Test worker/WARN]: Ignoring invalid HTR theme color 'primaryColor'.
-[23:57:10] [Test worker/WARN]: Ignoring out-of-range HTR theme corner radius.
-[23:57:10] [Test worker/WARN]: Ignoring out-of-range HTR design token 'blurRadius'.
-[23:57:10] [Test worker/WARN]: Ignoring out-of-range HTR design token 'borderOpacity'.
-[23:57:10] [Test worker/WARN]: Ignoring out-of-range HTR design token 'borderOpacity'.
+  <testcase name="themeEditorValuesUpdateGradientOpacityAndRadiusWithinBounds()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.001"/>
+  <testcase name="appliesAndPersistsThemePresets()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.003"/>
+  <testcase name="suppliesGradientDefaultsForExistingThemeFiles()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.005"/>
+  <testcase name="savesAndReloadsEditableThemeOverrides()" classname="com.tanlauncher.tansclient.config.ThemeConfigTest" time="0.019"/>
+  <system-out><![CDATA[[21:06:15] [Test worker/WARN]: Ignoring invalid HTR theme color 'primaryColor'.
+[21:06:15] [Test worker/WARN]: Ignoring out-of-range HTR theme corner radius.
+[21:06:15] [Test worker/WARN]: Ignoring out-of-range HTR design token 'blurRadius'.
+[21:06:15] [Test worker/WARN]: Ignoring out-of-range HTR design token 'borderOpacity'.
+[21:06:15] [Test worker/WARN]: Ignoring out-of-range HTR design token 'borderOpacity'.
 ]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

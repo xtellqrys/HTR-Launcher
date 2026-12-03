@@ -88,12 +88,21 @@ public final class BackgroundEditorScreen extends Screen {
         page = Math.max(0, Math.min(page, Math.max(0, (imageFiles.size() - 1) / pageSize)));
         int pages = Math.max(1, (imageFiles.size() + pageSize - 1) / pageSize);
         if (pages > 1) {
-            addRenderableWidget(Button.builder(UiTheme.text("<"), button -> reopen(page - 1))
-                    .bounds(imageListLeft + imageListWidth - 44, imageListTop - 2, 20, 16)
-                    .build()).active = page > 0;
-            addRenderableWidget(Button.builder(UiTheme.text(">"), button -> reopen(page + 1))
-                    .bounds(imageListLeft + imageListWidth - 20, imageListTop - 2, 20, 16)
-                    .build()).active = page + 1 < pages;
+            HtrIconButton previous = new HtrIconButton(
+                    imageListLeft + imageListWidth - 44, imageListTop - 2, 16,
+                    UiTheme.text("Previous page"), IconTexture.Icon.CHEVRON_LEFT,
+                    button -> reopen(page - 1));
+            previous.active = page > 0;
+            previous.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                    UiTheme.text("Previous page")));
+            addRenderableWidget(previous);
+            HtrIconButton next = new HtrIconButton(
+                    imageListLeft + imageListWidth - 20, imageListTop - 2, 16,
+                    UiTheme.text("Next page"), IconTexture.Icon.CHEVRON_RIGHT,
+                    button -> reopen(page + 1));
+            next.active = page + 1 < pages;
+            next.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiTheme.text("Next page")));
+            addRenderableWidget(next);
         }
         for (int row = 0; row < visibleRows; row++) {
             int imageIndex = page * pageSize + row;

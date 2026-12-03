@@ -214,7 +214,7 @@ public final class HudEditorScreen extends Screen {
 
     private boolean toolbarAreaIsClear(int top) {
         Minecraft client = Minecraft.getInstance();
-        float globalScale = preferences.globalHudScale().value().floatValue();
+        float globalScale = HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue());
         int right = panelLeft + panelWidth;
         int bottom = top + panelHeight;
         for (HudModule module : hudModules) {
@@ -267,7 +267,7 @@ public final class HudEditorScreen extends Screen {
         }
 
         Minecraft client = Minecraft.getInstance();
-        float globalScale = preferences.globalHudScale().value().floatValue();
+        float globalScale = HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue());
         clearDisabledSelection();
         if (dragging != null) {
             int guideX = dragging.screenX(client, globalScale);
@@ -398,7 +398,7 @@ public final class HudEditorScreen extends Screen {
             return false;
         }
         Minecraft client = Minecraft.getInstance();
-        float globalScale = preferences.globalHudScale().value().floatValue();
+        float globalScale = HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue());
         for (int index = hudModules.size() - 1; index >= 0; index--) {
             HudModule module = hudModules.get(index);
             if (!module.isEnabled()) {
@@ -441,7 +441,7 @@ public final class HudEditorScreen extends Screen {
             );
         }
         Minecraft client = Minecraft.getInstance();
-        float globalScale = preferences.globalHudScale().value().floatValue();
+        float globalScale = HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue());
         if (resizing != null) {
             double change = (event.x() - resizeStartX + event.y() - resizeStartY)
                     / (resizeStartWidth + (double) resizeStartHeight);
@@ -496,7 +496,7 @@ public final class HudEditorScreen extends Screen {
             }
         }
         Minecraft client = Minecraft.getInstance();
-        float globalScale = preferences.globalHudScale().value().floatValue();
+        float globalScale = HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue());
         for (HudModule module : hudModules) {
             if (!module.isEnabled()) {
                 continue;
@@ -560,7 +560,8 @@ public final class HudEditorScreen extends Screen {
                 : event.key() == GLFW.GLFW_KEY_DOWN ? nudge : 0;
         if (deltaX != 0 || deltaY != 0) {
             Minecraft client = Minecraft.getInstance();
-            float globalScale = preferences.globalHudScale().value().floatValue();
+            float globalScale = HudModule.apparentScale(
+                    client, preferences.globalHudScale().value().floatValue());
             selected.moveToScreen(
                     selected.screenX(client, globalScale) + deltaX,
                     selected.screenY(client, globalScale) + deltaY,
@@ -640,7 +641,7 @@ public final class HudEditorScreen extends Screen {
     private void resetLayout() {
         for (HudModule module : hudModules) {
             module.setAnchor(HudModule.Anchor.TOP_LEFT);
-            module.setLayout(8, 8, 1.0f);
+            module.setNormalizedLayout(0.01F, 0.01F, 1.0F);
         }
         statusMessage = "HUD positions, anchors, and scales reset.";
         save.run();
@@ -697,8 +698,11 @@ public final class HudEditorScreen extends Screen {
     ) {
         int best = Math.clamp(position, 0, maxPosition);
         int bestDistance = SNAP_DISTANCE + 1;
-        int[] edgeCandidates = {0, maxPosition};
-        for (int candidate : edgeCandidates) {
+        int screenExtent = horizontal
+                ? client.getWindow().getGuiScaledWidth()
+                : client.getWindow().getGuiScaledHeight();
+        int[] snapCandidates = {0, maxPosition, Math.max(0, (screenExtent - elementSize) / 2)};
+        for (int candidate : snapCandidates) {
             int distance = Math.abs(position - candidate);
             if (distance <= SNAP_DISTANCE && distance < bestDistance) {
                 best = candidate;

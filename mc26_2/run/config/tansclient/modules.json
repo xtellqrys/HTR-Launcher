@@ -1,5 +1,154 @@
 {
   "schemaVersion": 1,
+  "keybinds": {
+    "global": {
+      "open-menu": "key.keyboard.right.shift",
+      "edit-hud": "key.keyboard.right.alt"
+    },
+    "modules": {
+      "fps": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "clock": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "memory": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "armor-status": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "cps": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "key-strokes": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "coordinates": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "day-counter": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "direction-hud": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "potion-effects": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "potion-counter": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "item-counter": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "ping": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "media-player": {
+        "toggle": "key.keyboard.unknown",
+        "play-pause": "key.keyboard.f8",
+        "previous": "key.keyboard.f6",
+        "next": "key.keyboard.f7"
+      },
+      "server-address": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "reach-display": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "combo-counter": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "cooldowns": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "scoreboard": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "titles": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "attack-indicator": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "view-angles": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "saturation": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "crosshair": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "hit-color": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "particle-changer": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "time-changer": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "toggle-sneak-sprint": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "zoom": {
+        "toggle": "key.keyboard.unknown",
+        "hold-to-zoom": "key.keyboard.c"
+      },
+      "waypoints": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "tab-editor": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "chat": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "nick-hider": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "custom-skies": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "nametags": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "fullbright": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "low-fire": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "screenshot-helper": {
+        "toggle": "key.keyboard.unknown",
+        "capture": "key.keyboard.f9"
+      },
+      "performance-preset": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "freelook": {
+        "toggle": "key.keyboard.unknown",
+        "hold-to-freelook": "key.keyboard.v"
+      },
+      "hit-animation": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "cursor-scroll": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "hitbox": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "block-overlay": {
+        "toggle": "key.keyboard.unknown"
+      },
+      "speedometer": {
+        "toggle": "key.keyboard.unknown"
+      }
+    }
+  },
   "modules": {
     "fps": {
       "enabled": false,
@@ -13,6 +162,19 @@
         "hud-font": "INTER",
         "hud-anchor": "TOP_LEFT",
         "label": "FPS",
+        "show-label": true,
+        "show-average": false,
+        "show-minimum": false,
+        "show-maximum": false,
+        "update-rate": 250.0,
+        "green-threshold": 60.0,
+        "yellow-threshold": 30.0,
+        "green-color": "#FF72C99B",
+        "yellow-color": "#FFE3B341",
+        "red-color": "#FFEA6A6A",
+        "color-by-threshold": true,
+        "text-shadow": false,
+        "alignment": "LEFT",
         "color": "#FFF0F0F2",
         "background": true,
         "show-min-average": false
@@ -74,7 +236,13 @@
         "hud-background": "MODULE_DEFAULT",
         "hud-font": "INTER",
         "hud-anchor": "TOP_LEFT",
-        "show-durability": true
+        "show-durability": true,
+        "show-held-item": false,
+        "hide-when-empty": false,
+        "durability-format": "PERCENT",
+        "orientation": "HORIZONTAL",
+        "warning-threshold": 20.0,
+        "warning-color": "#FFFF6B6B"
       },
       "hud": {
         "x": 8,
@@ -294,6 +462,11 @@
         "hud-font": "INTER",
         "hud-anchor": "TOP_LEFT",
         "layout": "COMPACT",
+        "show-album-art": true,
+        "show-progress": true,
+        "show-artist": true,
+        "scroll-title": true,
+        "auto-hide-delay": 0.0,
         "title-color": "#FFF0F0F2",
         "artist-color": "#FFB7BAC6",
         "progress-color": "#FF9B80FF"
@@ -336,6 +509,16 @@
         "hud-font": "INTER",
         "hud-anchor": "TOP_LEFT",
         "decimals": 2.0,
+        "show-label": true,
+        "hit-timeout": 10.0,
+        "hide-when-empty": false,
+        "color-by-range": true,
+        "close-threshold": 3.0,
+        "mid-threshold": 5.0,
+        "close-color": "#FF72C99B",
+        "mid-color": "#FFE3B341",
+        "far-color": "#FFEA6A6A",
+        "text-shadow": false,
         "color": "#FFF0F0F2",
         "background": true
       },
@@ -547,7 +730,12 @@
       "favorite": false,
       "settings": {
         "multiplier": 4.0,
-        "transition-ms": 160.0
+        "transition-ms": 160.0,
+        "toggle-mode": false,
+        "smooth-zoom": true,
+        "minimum-fov": 5.0,
+        "maximum-fov": 110.0,
+        "hide-hud": false
       }
     },
     "waypoints": {
@@ -578,6 +766,7 @@
       "favorite": false,
       "settings": {
         "background-opacity": 0.5,
+        "background-enabled": true,
         "font-scale": 1.0,
         "width": 0.8,
         "height": 0.443,
@@ -664,6 +853,62 @@
         "cursor-style": "ARROW",
         "scroll-multiplier": 1.0
       }
+    },
+    "hitbox": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "chroma": false,
+        "chroma-speed": 1.0,
+        "render-distance": 64.0,
+        "fill-opacity": 0.0,
+        "fill": false,
+        "eye-line": true,
+        "look-line": true,
+        "hide-own-first-person": true,
+        "player-color": "#80FFFFFF",
+        "eye-line-color": "#FFFF55FF",
+        "look-line-color": "#FFFFFF55",
+        "hostile-color": "#80FF5555",
+        "passive-color": "#8055FF55",
+        "item-color": "#80FFFF55",
+        "projectile-color": "#805555FF",
+        "other-color": "#80FFFFFF"
+      }
+    },
+    "block-overlay": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "outline-color": "#FF72C99B",
+        "fill-color": "#3372C99B",
+        "fill": true
+      }
+    },
+    "speedometer": {
+      "enabled": false,
+      "favorite": false,
+      "settings": {
+        "hud-opacity": 0.85,
+        "hud-tint": "#FFFFFFFF",
+        "hud-background-color": "#990B0D12",
+        "hud-corner-radius": 4.0,
+        "hud-background": "MODULE_DEFAULT",
+        "hud-font": "INTER",
+        "hud-anchor": "TOP_LEFT",
+        "unit": "MPS",
+        "show-label": true,
+        "text-shadow": false,
+        "color": "#FFF0F0F2",
+        "background": true
+      },
+      "hud": {
+        "x": 8,
+        "y": 8,
+        "scale": 1.0,
+        "xPercent": 0.01,
+        "yPercent": 0.01
+      }
     }
   },
   "preferences": {
@@ -681,6 +926,6 @@
     "globalHudScale": 1.0,
     "menuScale": 1.0,
     "menuOpacity": 0.65,
-    "themeColor": "#FF79A9E8"
+    "themeColor": "#FFB18CFF"
   }
 }

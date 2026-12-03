@@ -58,34 +58,53 @@ public final class IconTexture {
             Map.entry("performance-preset", 38),
             Map.entry("freelook", 39),
             Map.entry("hit-animation", 40),
-            Map.entry("cursor-scroll", 41)
+            Map.entry("cursor-scroll", 41),
+            Map.entry("hitbox", 45),
+            Map.entry("block-overlay", 46),
+            Map.entry("speedometer", 47)
     );
-    private static final int[][] GEAR_DIRECTIONS = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
-
     private IconTexture() {}
 
     public enum Icon {
-        GEAR,
-        THEME,
-        SKINS,
-        MODULES,
-        ACCOUNT,
-        SINGLEPLAYER,
-        MULTIPLAYER,
-        QUIT
+        GEAR("settings"),
+        THEME("palette"),
+        SKINS("user-round"),
+        MODULES("grid-2x2"),
+        ACCOUNT("user-round"),
+        SINGLEPLAYER("user-round"),
+        MULTIPLAYER("users-round"),
+        QUIT("log-out"),
+        RESET("rotate-ccw"),
+        MOVE("move"),
+        CLOSE("x"),
+        BACK("arrow-left"),
+        SEARCH("search"),
+        KEYBOARD("keyboard"),
+        CHEVRON_LEFT("chevron-left"),
+        CHEVRON_RIGHT("chevron-right"),
+        CHEVRON_DOWN("chevron-down"),
+        PLUS("plus"),
+        MINUS("minus"),
+        WAYPOINT("map-pin"),
+        COLOR("paintbrush"),
+        UPLOAD("file-up"),
+        DOWNLOAD("file-down"),
+        DELETE("trash-2"),
+        EDIT("pencil");
+
+        private final Identifier texture;
+
+        Icon(String file) {
+            texture = Identifier.fromNamespaceAndPath(
+                    "tansclient", "textures/gui/icons/" + file + ".png");
+        }
     }
 
     public static void drawIcon(GuiGraphics graphics, Icon icon, int centerX, int centerY, int size) {
-        switch (icon) {
-            case GEAR -> drawGear(graphics, centerX, centerY, size);
-            case THEME -> drawTheme(graphics, centerX, centerY, size);
-            case SKINS -> drawSkin(graphics, centerX, centerY, size);
-            case MODULES -> drawModules(graphics, centerX, centerY, size);
-            case ACCOUNT -> drawAccount(graphics, centerX, centerY, size);
-            case SINGLEPLAYER -> drawPlayer(graphics, centerX, centerY, size);
-            case MULTIPLAYER -> drawPlayers(graphics, centerX, centerY, size);
-            case QUIT -> drawExit(graphics, centerX, centerY, size);
-        }
+        int left = centerX - size / 2;
+        int top = centerY - size / 2;
+        graphics.blit(RenderPipelines.GUI_TEXTURED, icon.texture, left, top,
+                0, 0, size, size, 64, 64, UiTheme.ACCENT);
     }
 
     public static void drawModule(GuiGraphics graphics, String id, int centerX, int centerY, int size) {
@@ -119,25 +138,11 @@ public final class IconTexture {
     }
 
     public static void drawGear(GuiGraphics graphics, int centerX, int centerY, int size) {
-        int unit = Math.max(1, size / 8);
-        int color = UiTheme.TEXT;
-        graphics.fill(centerX - unit, centerY - unit, centerX + unit + 1, centerY + unit + 1, color);
-        for (int[] direction : GEAR_DIRECTIONS) {
-            int x = centerX + direction[0] * unit * 2;
-            int y = centerY + direction[1] * unit * 2;
-            graphics.fill(x - unit / 2, y - unit / 2, x + unit, y + unit, color);
-        }
+        drawIcon(graphics, Icon.GEAR, centerX, centerY, size);
     }
 
     public static void drawBack(GuiGraphics graphics, int centerX, int centerY, int size) {
-        int unit = Math.max(1, size / 6);
-        int color = UiTheme.TEXT;
-        graphics.fill(centerX - unit, centerY - unit * 3, centerX, centerY - unit * 2, color);
-        graphics.fill(centerX - unit * 2, centerY - unit * 2, centerX - unit, centerY - unit, color);
-        graphics.fill(centerX - unit * 3, centerY - unit, centerX - unit * 2, centerY + unit, color);
-        graphics.fill(centerX - unit * 2, centerY + unit, centerX - unit, centerY + unit * 2, color);
-        graphics.fill(centerX - unit, centerY + unit * 2, centerX, centerY + unit * 3, color);
-        graphics.fill(centerX, centerY - unit, centerX + unit * 3, centerY + unit, color);
+        drawIcon(graphics, Icon.BACK, centerX, centerY, size);
     }
 
     public static void drawStar(GuiGraphics graphics, int centerX, int centerY, boolean filled) {

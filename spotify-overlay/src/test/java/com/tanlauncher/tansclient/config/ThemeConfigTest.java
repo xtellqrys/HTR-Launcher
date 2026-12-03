@@ -146,6 +146,20 @@ class ThemeConfigTest {
     }
 
     @Test
+    void themeEditorValuesUpdateGradientOpacityAndRadiusWithinBounds() {
+        ThemeConfig edited = ThemeConfig.defaults()
+                .withThemeEditorValues(0x00123456, 0x00654321, 0x00010203, 140, 25);
+
+        assertEquals("custom", edited.presetId());
+        assertEquals(0xFF123456, edited.accentColor());
+        assertEquals(0xFF654321, edited.gradientStartColor());
+        assertEquals(0xFF010203, edited.gradientEndColor());
+        assertEquals(20, edited.cornerRadius());
+        assertEquals(20, edited.designTokens().radii().panel());
+        assertEquals(100, edited.designTokens().glass().surfaceOpacity());
+    }
+
+    @Test
     void rejectsUnknownThemePresetIds() {
         org.junit.jupiter.api.Assertions.assertThrows(
                 IllegalArgumentException.class,

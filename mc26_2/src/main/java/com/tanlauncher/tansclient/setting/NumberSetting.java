@@ -7,6 +7,7 @@ public final class NumberSetting extends Setting<Double> {
     private final double minimum;
     private final double maximum;
     private final double step;
+    private final String unit;
 
     public NumberSetting(
             String id,
@@ -16,6 +17,19 @@ public final class NumberSetting extends Setting<Double> {
             double minimum,
             double maximum,
             double step
+    ) {
+        this(id, label, description, defaultValue, minimum, maximum, step, "");
+    }
+
+    public NumberSetting(
+            String id,
+            String label,
+            String description,
+            double defaultValue,
+            double minimum,
+            double maximum,
+            double step,
+            String unit
     ) {
         super(id, label, description, defaultValue);
         if (!Double.isFinite(minimum) || !Double.isFinite(maximum) || minimum > maximum) {
@@ -27,6 +41,7 @@ public final class NumberSetting extends Setting<Double> {
         this.minimum = minimum;
         this.maximum = maximum;
         this.step = step;
+        this.unit = unit == null ? "" : unit;
         validate(defaultValue);
     }
 
@@ -40,6 +55,10 @@ public final class NumberSetting extends Setting<Double> {
 
     public double step() {
         return step;
+    }
+
+    public String unit() {
+        return unit;
     }
 
     @Override

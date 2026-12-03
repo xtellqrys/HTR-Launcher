@@ -157,6 +157,35 @@ public record ThemeConfig(
                 reduceMotion, designTokens, successColor, dangerColor, presetId);
     }
 
+    public ThemeConfig withThemeEditorValues(
+            int accent,
+            int gradientStart,
+            int gradientEnd,
+            int panelOpacity,
+            int radius
+    ) {
+        int boundedRadius = Math.max(2, Math.min(20, radius));
+        int boundedOpacity = Math.max(60, Math.min(100, panelOpacity));
+        Glass glass = designTokens.glass();
+        DesignTokens updatedTokens = new DesignTokens(
+                designTokens.spacing(),
+                designTokens.typography(),
+                new Radii(designTokens.radii().sm(), designTokens.radii().md(),
+                        designTokens.radii().lg(), boundedRadius, designTokens.radii().pill()),
+                new Glass(boundedOpacity, glass.strongSurfaceOpacity(), glass.subtleSurfaceOpacity(),
+                        glass.blurRadius(), glass.borderOpacity(), glass.highlightOpacity(),
+                        glass.shadowOpacity(), glass.shadowBlur()),
+                designTokens.motion()
+        );
+        int opaqueAccent = 0xFF000000 | (accent & 0x00FFFFFF);
+        int opaqueStart = 0xFF000000 | (gradientStart & 0x00FFFFFF);
+        int opaqueEnd = 0xFF000000 | (gradientEnd & 0x00FFFFFF);
+        return new ThemeConfig(primaryColor, opaqueAccent, backgroundColor, boundedRadius,
+                opaqueStart, mix(opaqueStart, opaqueEnd, 0.5), opaqueEnd, gradientAngle,
+                fontFamily, blurEnabled, reduceMotion, updatedTokens, successColor, dangerColor,
+                ThemeRegistry.CUSTOM_ID);
+    }
+
     public void save(Path path) throws IOException {
         Path parent = path.getParent();
         if (parent != null) {

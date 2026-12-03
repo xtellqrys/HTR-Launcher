@@ -5,6 +5,8 @@ import com.tanlauncher.tansclient.util.MinecraftScreenAdapter;
 import com.tanlauncher.tansclient.TansClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,17 +30,31 @@ public final class UiScreenTheme {
     }
 
     public static void applyBackground(GuiGraphicsExtractor graphics) {
+        applyBackground(graphics, true);
+    }
+
+    public static void applyBackgroundAfterVanillaBackground(GuiGraphicsExtractor graphics) {
+        applyBackground(graphics, false);
+    }
+
+    private static void applyBackground(GuiGraphicsExtractor graphics, boolean requestBlur) {
         Minecraft client = Minecraft.getInstance();
-        if (MinecraftScreenAdapter.getScreen(client) instanceof ModuleMenuScreen) {
+        Screen screen = MinecraftScreenAdapter.getScreen(client);
+        if (screen instanceof ModuleMenuScreen || screen instanceof ModuleOptionsScreen) {
+            if (requestBlur && client.level == null) {
+                blurBackgroundIfEnabled(graphics);
+            }
             return;
         }
-        if (!UiButtonRenderer.supportsThemedScreenChrome(MinecraftScreenAdapter.getScreen(client))) {
+        if (!UiButtonRenderer.supportsThemedScreenChrome(screen)) {
             return;
         }
-        boolean htrClientUi = UiButtonRenderer.isHtrClientUi(MinecraftScreenAdapter.getScreen(client));
-        boolean optionsScreen = MinecraftScreenAdapter.getScreen(client) instanceof OptionsScreen;
-        if (UiButtonRenderer.usesFlatMenuButtons(MinecraftScreenAdapter.getScreen(client))) {
-            blurBackgroundIfEnabled(graphics);
+        boolean htrClientUi = UiButtonRenderer.isHtrClientUi(screen);
+        boolean optionsScreen = screen instanceof OptionsScreen;
+        if (UiButtonRenderer.usesFlatMenuButtons(screen)) {
+            if (requestBlur) {
+                blurBackgroundIfEnabled(graphics);
+            }
             int alpha = (int) Math.round(TansClient.preferences().menuOpacity().value() * 255);
             drawThemeBackground(graphics, 0, 0, graphics.guiWidth(), graphics.guiHeight(), alpha);
             return;
@@ -46,7 +62,9 @@ public final class UiScreenTheme {
         if (!TansClient.preferences().vanillaUiEnabled().value() && !htrClientUi) {
             return;
         }
-        blurBackgroundIfEnabled(graphics);
+        if (requestBlur) {
+            blurBackgroundIfEnabled(graphics);
+        }
         double opacity = htrClientUi || optionsScreen
                 ? TansClient.preferences().menuOpacity().value()
                 : TansClient.preferences().vanillaUiOpacity().value();

@@ -38,13 +38,6 @@ public final class HtrOptionsScreen extends Screen {
                 Button.builder(UiTheme.text("HTR game UI settings"), button ->
                                 MinecraftScreenAdapter.setScreen(client, new UiPreferencesScreen(this)))
                         .bounds(0, 0, buttonWidth, buttonHeight).build(),
-                Button.builder(UiTheme.text(vanillaLookLabel()), button -> {
-                            var setting = TansClient.preferences().vanillaUiEnabled();
-                            setting.setValue(!setting.value());
-                            button.setMessage(UiTheme.text(vanillaLookLabel()));
-                            TansClient.saveModuleConfig();
-                        })
-                        .bounds(0, 0, buttonWidth, buttonHeight).build(),
                 Button.builder(UiTheme.text(loadingScreenLabel()), button -> {
                             var setting = TansClient.preferences().htrLoadingScreen();
                             setting.setValue(!setting.value());
@@ -67,10 +60,6 @@ public final class HtrOptionsScreen extends Screen {
         addRenderableWidget(Button.builder(UiTheme.text("Done"), button -> onClose())
                 .bounds(panel.left() + panel.width() - 92, panel.top() + panel.height() - 22, 76, 18)
                 .build());
-    }
-
-    private static String vanillaLookLabel() {
-        return "Use vanilla look: " + (TansClient.preferences().vanillaUiEnabled().value() ? "Off" : "On");
     }
 
     private static String loadingScreenLabel() {

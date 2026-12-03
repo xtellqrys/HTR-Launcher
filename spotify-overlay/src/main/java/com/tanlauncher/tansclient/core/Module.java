@@ -1,6 +1,8 @@
 package com.tanlauncher.tansclient.core;
 
 import com.tanlauncher.tansclient.setting.Setting;
+import com.tanlauncher.tansclient.setting.ColorSetting;
+import com.tanlauncher.tansclient.setting.OptionSection;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,6 +20,7 @@ public abstract class Module {
     private final boolean isNew;
     private final boolean locked;
     private final Map<String, Setting<?>> settings = new LinkedHashMap<>();
+    private final Map<String, ModuleKeybind> keybinds = new LinkedHashMap<>();
     private boolean enabled;
     private boolean favorite;
 
@@ -60,7 +63,23 @@ public abstract class Module {
         if (settings.putIfAbsent(setting.id(), setting) != null) {
             throw new IllegalArgumentException("Duplicate setting id: " + setting.id());
         }
+        setting.setSection(setting.id().startsWith("hud-")
+                ? OptionSection.HUD
+                : setting instanceof ColorSetting ? OptionSection.COLORS : OptionSection.DISPLAY);
         return setting;
+    }
+
+    protected final <S extends Setting<?>> S addSetting(S setting, OptionSection section) {
+        S added = addSetting(setting);
+        added.setSection(section);
+        return added;
+    }
+
+    public final void registerKeybind(ModuleKeybind keybind) {
+        Objects.requireNonNull(keybind, "keybind");
+        if (keybinds.putIfAbsent(keybind.id(), keybind) != null) {
+            throw new IllegalArgumentException("Duplicate module keybind id: " + keybind.id());
+        }
     }
 
     public final String id() {
@@ -111,6 +130,10 @@ public abstract class Module {
         return settings.get(settingId);
     }
 
+    public final List<ModuleKeybind> keybinds() {
+        return List.copyOf(keybinds.values());
+    }
+
     public final void setEnabled(boolean enabled) {
         if (locked && this.enabled != enabled) {
             throw new IllegalStateException("Locked module cannot be toggled: " + id);
@@ -129,6 +152,11 @@ public abstract class Module {
 
     public final void resetSettings() {
         settings.values().forEach(Setting::reset);
+    }
+
+    public final void resetOptions() {
+        resetSettings();
+        keybinds.values().forEach(ModuleKeybind::reset);
     }
 
     protected void onEnable() {}
