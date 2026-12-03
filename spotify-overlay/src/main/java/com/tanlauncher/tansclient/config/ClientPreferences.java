@@ -15,8 +15,8 @@ public final class ClientPreferences {
             "Blocks optional client features that may violate server rules.", true);
     private final BooleanSetting vanillaUiEnabled = new BooleanSetting(
             "vanilla-ui-enabled",
-            "Use vanilla look",
-            "Use Minecraft's native menu colors and control style.",
+            "Button style",
+            "Choose HTR-themed or vanilla screen controls.",
             true
     );
     private final BooleanSetting vanillaUiBlurEnabled = new BooleanSetting(

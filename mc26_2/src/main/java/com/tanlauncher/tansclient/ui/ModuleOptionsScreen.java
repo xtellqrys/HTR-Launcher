@@ -114,7 +114,8 @@ public final class ModuleOptionsScreen extends Screen {
             ModuleMenuScreen.Tab tab = ModuleMenuScreen.Tab.values()[index];
             ModuleMenuScreen.MenuChipButton tabButton = new ModuleMenuScreen.MenuChipButton(
                     tabsLeft + index * (tabWidth + tabGap), 9, tabWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT,
-                    UiTheme.text(tab.title()), button -> navigateToTab(tab),
+                    UiTheme.text(ModuleMenuScreen.tabDisplayTitle(tab, tabWidth)),
+                    button -> navigateToTab(tab),
                     () -> tab == ModuleMenuScreen.Tab.MODS, tab.icon());
             tabButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                     UiTheme.text(tab.title())));
@@ -757,7 +758,7 @@ public final class ModuleOptionsScreen extends Screen {
         graphics.fill(sidebarRight - 1, 70, sidebarRight, panelBottom, UiTheme.BORDER);
         IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 43, 44, 16);
         UiText.drawTracked(graphics, this.font, "HTR CLIENT", 56, 31, UiTheme.TEXT, 1);
-        graphics.text(this.font, UiTheme.text(".gg/htrdx / MODULE LIBRARY"),
+        graphics.text(this.font, UiTheme.text("MODULE OPTIONS"),
                 56, 46, UiTheme.TEXT_MUTED, false);
         graphics.fill(sidebarLeft + 16, 84, sidebarLeft + 44, 112, UiTheme.CARD_HOVER);
         IconTexture.drawModule(graphics, module.id(), sidebarLeft + 30, 98, 18);

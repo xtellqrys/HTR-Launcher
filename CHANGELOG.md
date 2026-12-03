@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.36
+
+### HTR Client
+- Fix multiplayer controls and server-list layout across GUI scales and screen sizes.
+- Normalize module search so punctuation and spacing do not prevent matches such as `hit_` → Hitbox.
+- Keep module-library tabs and headings readable in narrow layouts, and label the theme selector consistently as Button style.
+- Rebuild and embed both supported Minecraft client JARs with these changes.
+
+### Development and release
+- Keep the CurseForge API key out of the example environment file; local `.env` remains ignored.
+
 ## 1.0.32
 
 ### HTR Client fonts

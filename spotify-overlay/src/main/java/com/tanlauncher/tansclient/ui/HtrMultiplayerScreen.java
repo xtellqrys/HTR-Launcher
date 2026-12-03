@@ -44,15 +44,16 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
     @Override
     protected void init() {
         super.init();
-        listTop = 90;
         int availableWidth = Math.max(1, this.width - 32);
         int tabWidth = Math.min(140, availableWidth);
+        MultiplayerLayout.Layout layout = MultiplayerLayout.calculate(this.width, this.height, 1);
         serversTabButton = Button.builder(UiTheme.text("Your Servers"), button -> {})
-                .bounds((this.width - tabWidth) / 2, 30, tabWidth, 18)
+                .bounds((this.width - tabWidth) / 2, layout.searchTop(), tabWidth, layout.searchHeight())
                 .build();
         addRenderableWidget(serversTabButton);
         int searchWidth = Math.min(420, availableWidth);
-        searchBox = new EditBox(this.font, (this.width - searchWidth) / 2, 52, searchWidth, 20,
+        searchBox = new EditBox(this.font, (this.width - searchWidth) / 2,
+                layout.searchTop() + layout.searchHeight() + 4, searchWidth, layout.searchHeight(),
                 UiTheme.text("Search servers"));
         searchBox.setHint(UiTheme.text("Search name, address, or MOTD"));
         searchBox.setValue(searchText);
@@ -87,12 +88,15 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
         }
         int availableWidth = Math.max(1, this.width - 32);
         int tabWidth = Math.min(140, availableWidth);
+        MultiplayerLayout.Layout headerLayout = MultiplayerLayout.calculate(this.width, this.height, 1);
         serversTabButton.setWidth(tabWidth);
-        serversTabButton.setPosition((this.width - tabWidth) / 2, 30);
+        serversTabButton.setHeight(headerLayout.searchHeight());
+        serversTabButton.setPosition((this.width - tabWidth) / 2, headerLayout.searchTop());
         int searchWidth = Math.min(420, availableWidth);
         searchBox.setWidth(searchWidth);
-        searchBox.setPosition((this.width - searchWidth) / 2, 52);
-        listTop = 90;
+        searchBox.setHeight(headerLayout.searchHeight());
+        searchBox.setPosition((this.width - searchWidth) / 2,
+                headerLayout.searchTop() + headerLayout.searchHeight() + 4);
         List<Button> actionButtons = buttons();
         actionButtons.remove(serversTabButton);
         actionButtons.remove(favoriteButton);
@@ -101,28 +105,24 @@ public final class HtrMultiplayerScreen extends JoinMultiplayerScreen {
     }
 
     private void positionListAndActions(List<Button> actionButtons) {
-        int actionWidth = Math.max(1, Math.min(660, this.width - 32));
-        int columns = Math.min(actionButtons.size(),
-                actionWidth >= 540 ? 3 : actionWidth >= 360 ? 2 : 1);
-        int rows = (actionButtons.size() + columns - 1) / columns;
-        int buttonHeight = 20;
-        int gap = 4;
-        int footerTop = this.height - 12 - rows * (buttonHeight + gap) + gap;
+        MultiplayerLayout.Layout layout = MultiplayerLayout.calculate(
+                this.width, this.height, actionButtons.size());
+        listTop = layout.listTop();
         serverSelectionList.updateSizeAndPosition(
                 this.width,
-                Math.max(100, footerTop - listTop - 8),
+                layout.listHeight(),
                 0,
                 listTop
         );
-        int actionLeft = (this.width - actionWidth) / 2;
-        int buttonWidth = Math.max(1, (actionWidth - (columns - 1) * 6) / columns);
+        int actionLeft = (this.width - layout.actionWidth()) / 2;
         for (int index = 0; index < actionButtons.size(); index++) {
             Button button = actionButtons.get(index);
-            button.setWidth(buttonWidth);
-            button.setHeight(buttonHeight);
+            button.setWidth(layout.buttonWidth());
+            button.setHeight(layout.buttonHeight());
             button.setPosition(
-                    actionLeft + (index % columns) * (buttonWidth + 6),
-                    footerTop + (index / columns) * (buttonHeight + gap)
+                    actionLeft + (index % layout.columns()) * (layout.buttonWidth() + layout.columnGap()),
+                    layout.footerTop() + (index / layout.columns())
+                            * (layout.buttonHeight() + layout.buttonGap())
             );
         }
     }

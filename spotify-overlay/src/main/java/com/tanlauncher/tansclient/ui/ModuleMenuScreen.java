@@ -165,7 +165,8 @@ public final class ModuleMenuScreen extends Screen {
             Tab tab = Tab.values()[index];
             MenuChipButton tabButton = new MenuChipButton(
                     tabsLeft + index * (tabWidth + tabGap), 9, tabWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT,
-                    UiTheme.text(tab.title), button -> selectTab(tab), () -> selectedTab == tab, tab.icon());
+                    UiTheme.text(tabDisplayTitle(tab, tabWidth)), button -> selectTab(tab),
+                    () -> selectedTab == tab, tab.icon());
             tabButton.setTooltip(Tooltip.create(UiTheme.text(tab.title)));
             addRenderableWidget(tabButton);
         }
@@ -802,7 +803,7 @@ public final class ModuleMenuScreen extends Screen {
         graphics.fill(5, 35, panelRight - 1, 36, UiTheme.ACCENT);
         IconTexture.drawIcon(graphics, IconTexture.Icon.MODULES, 19, 20, 16);
         UiText.drawTracked(graphics, this.font, "HTR CLIENT", 32, 12, UiTheme.TEXT, 1);
-        graphics.drawString(this.font, UiTheme.text(".gg/htrdx / MODULE LIBRARY"),
+        graphics.drawString(this.font, UiTheme.text("MODULE LIBRARY"),
                 32, 23, UiTheme.TEXT_MUTED, false);
 
         renderSidebar(graphics, opacity);
@@ -1355,9 +1356,8 @@ public final class ModuleMenuScreen extends Screen {
         filteredModules.clear();
         String query = searchText.toLowerCase(Locale.ROOT).trim();
         for (Module module : modules.all()) {
-            if (!matchesFilter(module) || (!query.isEmpty()
-                    && !module.name().toLowerCase(Locale.ROOT).contains(query)
-                    && !module.description().toLowerCase(Locale.ROOT).contains(query))) {
+            if (!matchesFilter(module)
+                    || !ModuleSearch.matches(query, module.name(), module.description())) {
                 continue;
             }
             filteredModules.add(module);
@@ -1549,6 +1549,20 @@ public final class ModuleMenuScreen extends Screen {
         double bearing = Math.toDegrees(Math.atan2(dx, -dz));
         int directionIndex = Math.floorMod((int) Math.round((bearing + 22.5) / 45.0), directions.length);
         return String.format(Locale.ROOT, "%.1fm %s", distance, directions[directionIndex]);
+    }
+
+    static String tabDisplayTitle(Tab tab, int width) {
+        String title = tab.title();
+        if (UiButtonRenderer.measureLabel(title) + 20 <= width) {
+            return title;
+        }
+        return switch (tab) {
+            case MODS -> "MODS";
+            case SETTINGS -> "SET";
+            case PROFILES -> "PROF";
+            case THEME -> "THEME";
+            case WAYPOINTS -> "WAYPTS";
+        };
     }
 
     enum Tab {
