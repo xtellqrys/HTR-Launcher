@@ -9,10 +9,10 @@ use std::{
 
 pub const TAN_CLIENT_FILE_NAME: &str = "tansclient-0.1.0+mc1.21.11.jar";
 pub const TAN_CLIENT_26_2_FILE_NAME: &str = "tansclient-0.1.0+mc26.2.jar";
-const TAN_CLIENT_SHA1: &str = "fa59273949cb944f44f719130044841eca995d38";
-const TAN_CLIENT_26_2_SHA1: &str = "e7f1d0e717eca9920ce8a897c555b86145c4cd8f";
-const TAN_CLIENT_SIZE: u64 = 1_912_856;
-const TAN_CLIENT_26_2_SIZE: u64 = 1_915_159;
+const TAN_CLIENT_SHA1: &str = "cf9fbd8be848e4ac20784fe968a3195a6a0ffa95";
+const TAN_CLIENT_26_2_SHA1: &str = "8ab65432e4b390d25a1cbf03ce0b726f972e1e3a";
+const TAN_CLIENT_SIZE: u64 = 1_912_862;
+const TAN_CLIENT_26_2_SIZE: u64 = 1_915_165;
 const LEGACY_OVERLAY_FILE_NAME: &str = "tans-spotify-overlay-1.0.0.jar";
 const TAN_CLIENT_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc1.21.11.jar");
 const TAN_CLIENT_26_2_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc26.2.jar");
@@ -399,7 +399,7 @@ mod tests {
         TAN_CLIENT_26_2_JAR, TAN_CLIENT_26_2_SHA1, TAN_CLIENT_26_2_SIZE, TAN_CLIENT_FILE_NAME,
         TAN_CLIENT_JAR, TAN_CLIENT_SHA1, TAN_CLIENT_SIZE,
     };
-    use serde_json::json;
+    use serde_json::{json, Value};
     use sha1::{Digest, Sha1};
     use std::{
         fs,
@@ -438,10 +438,24 @@ mod tests {
                 let mut definition = String::new();
                 font.read_to_string(&mut definition)
                     .expect("read embedded font");
-                assert!(
-                    definition.contains("\"file\": \"tansclient:roboto-medium.ttf\""),
-                    "{path} must include the static Roboto font fallback"
+                let definition: Value =
+                    serde_json::from_str(&definition).expect("parse embedded font definition");
+                let providers = definition["providers"]
+                    .as_array()
+                    .expect("font providers must be an array");
+                assert_eq!(
+                    providers[0]["file"], "tansclient:roboto-medium.ttf",
+                    "{path} must prioritize the static Roboto font"
                 );
+                assert_eq!(
+                    providers[1]["file"]
+                        .as_str()
+                        .map(|file| file.to_ascii_lowercase()),
+                    Some("tansclient:inter/intervariable.ttf".to_string()),
+                    "{path} must keep Inter as a secondary provider"
+                );
+                assert_eq!(providers[2]["id"], "minecraft:default");
+                assert_eq!(providers[3]["id"], "minecraft:uniform");
             }
             for path in [
                 "assets/tansclient/font/inter.json",

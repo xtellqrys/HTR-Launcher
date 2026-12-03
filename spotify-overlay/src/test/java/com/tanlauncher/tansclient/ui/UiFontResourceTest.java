@@ -22,9 +22,9 @@ class UiFontResourceTest {
                     new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             JsonArray providers = definition.getAsJsonArray("providers");
 
-            assertEquals("tansclient:inter/InterVariable.ttf",
-                    providers.get(0).getAsJsonObject().get("file").getAsString());
             assertEquals("tansclient:roboto-medium.ttf",
+                    providers.get(0).getAsJsonObject().get("file").getAsString());
+            assertEquals("tansclient:inter/InterVariable.ttf",
                     providers.get(1).getAsJsonObject().get("file").getAsString());
             assertEquals("minecraft:default",
                     providers.get(2).getAsJsonObject().get("id").getAsString());
@@ -41,10 +41,10 @@ class UiFontResourceTest {
                     new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             JsonArray providers = definition.getAsJsonArray("providers");
 
-            assertEquals("tansclient:inter/InterVariable.ttf",
+            assertEquals("tansclient:roboto-medium.ttf",
                     providers.get(0).getAsJsonObject().get("file").getAsString());
             assertEquals(40.0, providers.get(0).getAsJsonObject().get("size").getAsDouble());
-            assertEquals("tansclient:roboto-medium.ttf",
+            assertEquals("tansclient:inter/InterVariable.ttf",
                     providers.get(1).getAsJsonObject().get("file").getAsString());
             assertEquals(40.0, providers.get(1).getAsJsonObject().get("size").getAsDouble());
             assertEquals("minecraft:default",

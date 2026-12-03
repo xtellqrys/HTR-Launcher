@@ -207,9 +207,9 @@ public final class UiTheme {
         try (InputStream jsonStream = UiTheme.class.getResourceAsStream(
                      "/assets/tansclient/font/inter.json");
              InputStream fontStream = UiTheme.class.getResourceAsStream(
-                     "/assets/tansclient/font/inter/InterVariable.ttf")) {
+                     "/assets/tansclient/font/roboto-medium.ttf")) {
             if (jsonStream == null || fontStream == null) {
-                throw new IOException("Bundled Inter font resources are missing.");
+                throw new IOException("Bundled HTR font resources are missing.");
             }
 
             JsonObject definition = JsonParser.parseReader(
@@ -218,7 +218,7 @@ public final class UiTheme {
             if (providers == null) {
                 throw new IllegalStateException("Inter font definition has no providers.");
             }
-            boolean hasInter = false;
+            boolean hasRoboto = false;
             boolean hasVanillaFallback = false;
             boolean hasUnicodeFallback = false;
             for (JsonElement element : providers) {
@@ -230,10 +230,10 @@ public final class UiTheme {
                 String type = typeValue.getAsString();
                 JsonElement file = provider.get("file");
                 JsonElement id = provider.get("id");
-                hasInter |= type.equals("ttf")
+                hasRoboto |= type.equals("ttf")
                         && file != null
                         && file.isJsonPrimitive()
-                        && file.getAsString().equals("tansclient:inter/InterVariable.ttf");
+                        && file.getAsString().equals("tansclient:roboto-medium.ttf");
                 hasVanillaFallback |= type.equals("reference")
                         && id != null
                         && id.isJsonPrimitive()
@@ -243,18 +243,18 @@ public final class UiTheme {
                         && id.isJsonPrimitive()
                         && id.getAsString().equals("minecraft:uniform");
             }
-            if (!hasInter || !hasVanillaFallback || !hasUnicodeFallback) {
+            if (!hasRoboto || !hasVanillaFallback || !hasUnicodeFallback) {
                 throw new IllegalStateException(
-                        "Inter font definition is missing its provider or a vanilla glyph fallback.");
+                        "HTR font definition is missing Roboto or a vanilla glyph fallback.");
             }
 
             Font font = Font.createFont(Font.TRUETYPE_FONT, fontStream);
             if (font.canDisplayUpTo("HTR Launcher 0123456789 AaZz?!-") >= 0) {
-                throw new FontFormatException("Inter is missing required launcher glyphs.");
+                throw new FontFormatException("Roboto is missing required launcher glyphs.");
             }
             return new FontDescription.Resource(fontIdentifier);
         } catch (IOException | FontFormatException | IllegalStateException | JsonParseException error) {
-            LOGGER.warn("HTR Inter font could not be loaded; using Minecraft's default font.", error);
+            LOGGER.warn("HTR UI font could not be loaded; using Minecraft's default font.", error);
             return FontDescription.DEFAULT;
         }
     }

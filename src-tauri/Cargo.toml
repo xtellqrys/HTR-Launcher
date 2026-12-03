@@ -1,6 +1,6 @@
 [package]
 name = "htr-launcher"
-version = "1.0.30"
+version = "1.0.31"
 description = ".gg-htrdx Minecraft Launcher"
 authors = ["Tan"]
 edition = "2021"
@@ -39,6 +39,7 @@ tiny_http = "0.12"
 uuid = { version = "1", features = ["serde"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 tauri-plugin-updater = "2"
+tauri-plugin-single-instance = "2"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }

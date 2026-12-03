@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.31
+
+### Launcher startup
+- Restore the existing launcher window when the app is opened again, preventing duplicate background instances and tray icons.
+- Prioritize the bundled static Roboto font for HTR menus to avoid missing glyphs when Inter fails to render on a system.
+
 ## 1.0.30
 
 ### HTR Client fonts
