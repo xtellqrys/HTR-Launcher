@@ -142,6 +142,13 @@ pub struct Memory {
     max: u32,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameResolution {
+    width: u32,
+    height: u32,
+}
+
 #[derive(Debug, Serialize)]
 pub struct LaunchResult {
     pub success: bool,
@@ -737,6 +744,7 @@ pub fn launch(
     java_path: &str,
     extra_jvm_args: &[String],
     memory: &Memory,
+    resolution: Option<GameResolution>,
     _resource_packs: &[String],
     app: tauri::AppHandle,
     children: &Mutex<HashMap<u32, Child>>,
@@ -750,6 +758,7 @@ pub fn launch(
         java_path,
         extra_jvm_args,
         memory,
+        resolution,
         app,
         children,
         cancelled,
@@ -772,6 +781,7 @@ fn launch_inner(
     java_path: &str,
     extra_jvm_args: &[String],
     memory: &Memory,
+    resolution: Option<GameResolution>,
     app: tauri::AppHandle,
     children: &Mutex<HashMap<u32, Child>>,
     cancelled: &AtomicBool,
@@ -782,6 +792,11 @@ fn launch_inner(
     validate_version_id(version_id)?;
     if memory.min == 0 || memory.min > memory.max || memory.max > 65536 {
         return Err("Memory settings must satisfy 0 < minimum ≤ maximum ≤ 65536 MB.".into());
+    }
+    if let Some(resolution) = &resolution {
+        if !(640..=7680).contains(&resolution.width) || !(360..=4320).contains(&resolution.height) {
+            return Err("Custom resolution must be between 640×360 and 7680×4320.".into());
+        }
     }
     if !Path::new(java_path).is_file() {
         return Err(
@@ -885,6 +900,14 @@ fn launch_inner(
     );
     let jvm_args = substitute_args(jvm_args, &replacements);
     let mut game_args = substitute_args(game_args, &replacements);
+    if let Some(resolution) = resolution {
+        game_args.extend([
+            "--width".to_string(),
+            resolution.width.to_string(),
+            "--height".to_string(),
+            resolution.height.to_string(),
+        ]);
+    }
     if game_args.is_empty() {
         game_args.extend([
             "--username".into(),
