@@ -53,6 +53,7 @@ public final class ModuleMenuScreen extends Screen {
     private final ModuleManager modules;
     private final Runnable save;
     private final Map<Module, CardWidgets> cardWidgets = new LinkedHashMap<>();
+    private final List<CardWidgets> visibleCardWidgets = new ArrayList<>();
     private final Map<Module, String> moduleTitles = new LinkedHashMap<>();
     private final Map<Module, String> moduleDescriptions = new LinkedHashMap<>();
     private final Map<Module, Integer> filteredModuleIndices = new LinkedHashMap<>();
@@ -313,6 +314,7 @@ public final class ModuleMenuScreen extends Screen {
         }
 
         cardWidgets.clear();
+        visibleCardWidgets.clear();
         moduleTitles.clear();
         moduleDescriptions.clear();
         for (Module module : modules.all()) {
@@ -425,6 +427,12 @@ public final class ModuleMenuScreen extends Screen {
                     refreshCards();
                 });
         favorite.setTooltip(Tooltip.create(UiTheme.text("Toggle favorite for " + module.name())));
+        status.visible = false;
+        gear.visible = false;
+        favorite.visible = false;
+        status.active = false;
+        gear.active = false;
+        favorite.active = false;
         return new CardWidgets(module, status, gear, favorite);
     }
 
@@ -1403,43 +1411,58 @@ public final class ModuleMenuScreen extends Screen {
         int lastRow = (int) Math.ceil((displayedScrollOffset + viewportHeight) / stride);
         int end = Math.min(filteredModules.size(),
                 Math.max(start, lastRow * columns));
-        for (CardWidgets widgets : cardWidgets.values()) {
-            int index = filteredModuleIndices.getOrDefault(widgets.module, -1);
-            boolean inViewport = index >= start && index < end;
-            boolean fullyVisible = false;
-            if (inViewport) {
-                int column = index % columns;
-                int row = index / columns;
-                int left = contentLeft + column * (cardWidth + CARD_GAP);
-                int cardTop = CONTENT_TOP
-                        + row * stride - (int) Math.round(displayedScrollOffset);
-                fullyVisible = cardTop >= CONTENT_TOP
-                        && cardTop + cardHeight <= CONTENT_TOP + viewportHeight;
-                int padding = cardHorizontalPadding(cardWidth);
-                int controlHeight = cardButtonHeight();
-                int controlGap = HtrMenuSpacing.SM;
-                int controlWidth = Math.max(1, (cardWidth - padding * 2 - controlGap) / 2);
-                widgets.favorite.setPosition(left + padding, cardTop + padding);
-                widgets.favorite.setWidth(18);
-                widgets.favorite.setHeight(18);
-                int controlY = cardTop + cardHeight - padding - controlHeight;
-                widgets.gear.setPosition(left + padding + controlWidth + controlGap, controlY);
-                widgets.gear.setWidth(controlWidth);
-                widgets.gear.setHeight(controlHeight);
-                widgets.status.setPosition(left + padding, controlY);
-                widgets.status.setWidth(controlWidth);
-                widgets.status.setHeight(controlHeight);
+        for (CardWidgets widgets : visibleCardWidgets) {
+            widgets.status.visible = false;
+            widgets.gear.visible = false;
+            widgets.favorite.visible = false;
+            widgets.status.active = false;
+            widgets.gear.active = false;
+            widgets.favorite.active = false;
+            Integer index = filteredModuleIndices.get(widgets.module);
+            if (index != null && index < cardHoverStrength.length) {
+                cardHoverStrength[index] = 0.0F;
             }
+        }
+        visibleCardWidgets.clear();
+
+        for (int index = start; index < end; index++) {
+            Module module = filteredModules.get(index);
+            CardWidgets widgets = cardWidgets.get(module);
+            if (widgets == null) {
+                continue;
+            }
+            int column = index % columns;
+            int row = index / columns;
+            int left = contentLeft + column * (cardWidth + CARD_GAP);
+            int cardTop = CONTENT_TOP + row * stride - (int) Math.round(displayedScrollOffset);
+            boolean fullyVisible = cardTop >= CONTENT_TOP
+                    && cardTop + cardHeight <= CONTENT_TOP + viewportHeight;
             if (!fullyVisible) {
-                if (index >= 0 && index < cardHoverStrength.length) {
-                    cardHoverStrength[index] = 0.0F;
-                }
+                cardHoverStrength[index] = 0.0F;
+                continue;
             }
-            widgets.status.visible = fullyVisible;
-            widgets.gear.visible = fullyVisible;
-            widgets.favorite.visible = fullyVisible;
-            widgets.status.active = fullyVisible && !widgets.module.isLocked();
-            widgets.gear.active = fullyVisible && !widgets.module.isLocked();
+
+            int padding = cardHorizontalPadding(cardWidth);
+            int controlHeight = cardButtonHeight();
+            int controlGap = HtrMenuSpacing.SM;
+            int controlWidth = Math.max(1, (cardWidth - padding * 2 - controlGap) / 2);
+            widgets.favorite.setPosition(left + padding, cardTop + padding);
+            widgets.favorite.setWidth(18);
+            widgets.favorite.setHeight(18);
+            int controlY = cardTop + cardHeight - padding - controlHeight;
+            widgets.gear.setPosition(left + padding + controlWidth + controlGap, controlY);
+            widgets.gear.setWidth(controlWidth);
+            widgets.gear.setHeight(controlHeight);
+            widgets.status.setPosition(left + padding, controlY);
+            widgets.status.setWidth(controlWidth);
+            widgets.status.setHeight(controlHeight);
+            widgets.status.visible = true;
+            widgets.gear.visible = true;
+            widgets.favorite.visible = true;
+            widgets.status.active = !module.isLocked();
+            widgets.gear.active = !module.isLocked();
+            widgets.favorite.active = true;
+            visibleCardWidgets.add(widgets);
         }
     }
 

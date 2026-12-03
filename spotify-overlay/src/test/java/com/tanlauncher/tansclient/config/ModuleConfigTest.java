@@ -84,7 +84,29 @@ class ModuleConfigTest {
         assertTrue(ModuleConfig.load(path, manager, preferences, LoggerFactory.getLogger("module-config-test")));
         assertTrue(preferences.vanillaUiEnabled().value());
         JsonObject migrated = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
-        assertEquals(2, migrated.get("schemaVersion").getAsInt());
+        assertEquals(3, migrated.get("schemaVersion").getAsInt());
+        assertTrue(migrated.getAsJsonObject("preferences")
+                .get("vanillaUiEnabled").getAsBoolean());
+    }
+
+    @Test
+    void migratesCurrentSchemaVanillaButtonPreferenceToHtrOnce() throws IOException {
+        Path path = temporaryDirectory.resolve("previous-ui.json");
+        ModuleManager manager = new ModuleManager();
+        manager.register(new TestModule());
+        ClientPreferences preferences = new ClientPreferences();
+        preferences.vanillaUiEnabled().setValue(false);
+        ModuleConfig.save(path, manager, preferences);
+
+        JsonObject root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        root.addProperty("schemaVersion", 2);
+        Files.writeString(path, root.toString());
+
+        preferences.vanillaUiEnabled().setValue(false);
+        assertTrue(ModuleConfig.load(path, manager, preferences, LoggerFactory.getLogger("module-config-test")));
+        assertTrue(preferences.vanillaUiEnabled().value());
+        JsonObject migrated = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        assertEquals(3, migrated.get("schemaVersion").getAsInt());
         assertTrue(migrated.getAsJsonObject("preferences")
                 .get("vanillaUiEnabled").getAsBoolean());
     }

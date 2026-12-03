@@ -24,8 +24,9 @@ import java.util.Map;
 import java.util.Objects;
 
 public final class ModuleConfig {
-    private static final int SCHEMA_VERSION = 2;
+    private static final int SCHEMA_VERSION = 3;
     private static final int LEGACY_SCHEMA_VERSION = 1;
+    private static final int PREVIOUS_SCHEMA_VERSION = 2;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private ModuleConfig() {}
@@ -74,7 +75,8 @@ public final class ModuleConfig {
             return false;
         }
         int schemaVersion = root.get("schemaVersion").getAsInt();
-        if (schemaVersion != LEGACY_SCHEMA_VERSION && schemaVersion != SCHEMA_VERSION) {
+        if (schemaVersion != LEGACY_SCHEMA_VERSION && schemaVersion != PREVIOUS_SCHEMA_VERSION
+                && schemaVersion != SCHEMA_VERSION) {
             logger.warn("Ignoring unsupported HTR Client Mod module configuration schema.");
             return false;
         }
@@ -118,12 +120,12 @@ public final class ModuleConfig {
                 loadHudPosition(hudModule, moduleJson, logger);
             }
         }
-        if (schemaVersion == LEGACY_SCHEMA_VERSION && preferences != null) {
+        if (schemaVersion < SCHEMA_VERSION && preferences != null) {
             preferences.vanillaUiEnabled().setValue(true);
             root.addProperty("schemaVersion", SCHEMA_VERSION);
             root.add("preferences", preferences.toJson());
             persistRoot(path, root);
-            logger.info("Migrated HTR Client settings to the themed button style.");
+            logger.info("Migrated HTR Client settings to schema {} and themed button style.", SCHEMA_VERSION);
         }
         return true;
     }

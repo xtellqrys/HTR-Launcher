@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.37
+
+### HTR Client UI
+- Migrate existing UI preference configs to the HTR button theme by default.
+- Prevent HUD module descriptions from colliding with the Show HUD control.
+- Restore vanilla slot frames in the Armor Status HUD and reduce per-frame HUD/library layout work.
+
 ## 1.0.36
 
 ### HTR Client

@@ -9,6 +9,8 @@ import com.tanlauncher.tansclient.setting.NumberSetting;
 import com.tanlauncher.tansclient.setting.OptionSection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,6 +27,8 @@ public final class ArmorStatusModule extends HudModule {
     }
 
     private static final int SLOT_WIDTH = 20;
+    private static final Identifier SLOT_SPRITE =
+            Identifier.fromNamespaceAndPath("minecraft", "container/slot");
     private static final EquipmentSlot[] ARMOR_SLOTS = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
@@ -78,6 +82,7 @@ public final class ArmorStatusModule extends HudModule {
                     : client.player.getMainHandItem();
             int x = orientation.value() == Orientation.HORIZONTAL ? 4 + slot * SLOT_WIDTH : 4;
             int y = orientation.value() == Orientation.VERTICAL ? 2 + slot * SLOT_WIDTH : 2;
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, x - 1, y - 1, 18, 18);
             if (!stack.isEmpty()) {
                 graphics.item(stack, x, y);
                 graphics.itemDecorations(client.font, stack, x, y);

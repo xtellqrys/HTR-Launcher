@@ -9,6 +9,7 @@ class ClientPreferencesTest {
     void enablesLauncherThemeAndAnimatedMenuBackgroundByDefault() {
         ClientPreferences preferences = new ClientPreferences();
 
+        assertTrue(preferences.vanillaUiEnabled().value());
         assertTrue(preferences.useLauncherTheme().value());
         assertTrue(preferences.animatedBackground().value());
     }

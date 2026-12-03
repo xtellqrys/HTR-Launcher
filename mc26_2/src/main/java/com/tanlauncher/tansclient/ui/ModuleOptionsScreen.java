@@ -99,7 +99,8 @@ public final class ModuleOptionsScreen extends Screen {
         sidebarWidth = (int) Math.round(this.width * 0.21);
         panelLeft = 4 + sidebarWidth + HtrMenuSpacing.MD;
         panelWidth = this.width - panelLeft - 8;
-        moduleDescriptionLines = UiText.wrap(this.font, module.description(), panelWidth - 28, 1);
+        int descriptionWidth = panelWidth - (hasHudControls(module) ? 84 : 28);
+        moduleDescriptionLines = UiText.wrap(this.font, module.description(), descriptionWidth, 1);
         cardWidth = panelWidth;
         collapsedSections.putIfAbsent(OptionSection.HUD, true);
 

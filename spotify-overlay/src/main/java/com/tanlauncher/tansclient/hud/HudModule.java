@@ -283,13 +283,20 @@ public abstract class HudModule extends Module {
     }
 
     public final void render(Minecraft client, GuiGraphics graphics, float tickDelta, float globalScale) {
+        int contentWidth = contentWidth(client);
+        int contentHeight = contentHeight(client);
+        float effectiveScale = scale * globalScale;
+        int elementWidth = Math.max(1, (int) Math.ceil(contentWidth * scale * globalScale));
+        int elementHeight = Math.max(1, (int) Math.ceil(contentHeight * scale * globalScale));
         graphics.pose().pushMatrix();
         try {
-            graphics.pose().translate(screenX(client, globalScale), screenY(client, globalScale));
-            float effectiveScale = scale * globalScale;
+            graphics.pose().translate(
+                    screenXForSize(client, elementWidth, globalScale),
+                    screenYForSize(client, elementHeight, globalScale)
+            );
             graphics.pose().scale(effectiveScale, effectiveScale);
             if (backgroundStyle.value() == BackgroundStyle.SOLID) {
-                HudDrawing.solidBackground(this, graphics, contentWidth(client), contentHeight(client));
+                HudDrawing.solidBackground(this, graphics, contentWidth, contentHeight);
             }
             renderContent(client, graphics, tickDelta);
         } finally {
