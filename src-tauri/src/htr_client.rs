@@ -9,9 +9,9 @@ use std::{
 
 pub const TAN_CLIENT_FILE_NAME: &str = "tansclient-0.1.0+mc1.21.11.jar";
 pub const TAN_CLIENT_26_2_FILE_NAME: &str = "tansclient-0.1.0+mc26.2.jar";
-const TAN_CLIENT_SHA1: &str = "cf9fbd8be848e4ac20784fe968a3195a6a0ffa95";
+const TAN_CLIENT_SHA1: &str = "e02305e4651620d2cf9f4e7c4ac7aea448f81af8";
 const TAN_CLIENT_26_2_SHA1: &str = "8ab65432e4b390d25a1cbf03ce0b726f972e1e3a";
-const TAN_CLIENT_SIZE: u64 = 1_912_862;
+const TAN_CLIENT_SIZE: u64 = 1_912_849;
 const TAN_CLIENT_26_2_SIZE: u64 = 1_915_165;
 const LEGACY_OVERLAY_FILE_NAME: &str = "tans-spotify-overlay-1.0.0.jar";
 const TAN_CLIENT_JAR: &[u8] = include_bytes!("../resources/tansclient-0.1.0+mc1.21.11.jar");
@@ -427,6 +427,15 @@ mod tests {
         for jar in [TAN_CLIENT_JAR, TAN_CLIENT_26_2_JAR] {
             let mut archive =
                 zip::ZipArchive::new(std::io::Cursor::new(jar)).expect("open embedded client jar");
+            for entry in archive.file_names() {
+                if entry.starts_with("assets/tansclient/font/") {
+                    assert_eq!(
+                        entry,
+                        entry.to_ascii_lowercase(),
+                        "font resource path {entry} must be lowercase"
+                    );
+                }
+            }
             archive
                 .by_name("assets/tansclient/font/roboto-medium.ttf")
                 .expect("find static Roboto fallback font");
@@ -448,10 +457,7 @@ mod tests {
                     "{path} must prioritize the static Roboto font"
                 );
                 assert_eq!(
-                    providers[1]["file"]
-                        .as_str()
-                        .map(|file| file.to_ascii_lowercase()),
-                    Some("tansclient:inter/intervariable.ttf".to_string()),
+                    providers[1]["file"], "tansclient:inter/intervariable.ttf",
                     "{path} must keep Inter as a secondary provider"
                 );
                 assert_eq!(providers[2]["id"], "minecraft:default");

@@ -24,7 +24,7 @@ class UiFontResourceTest {
 
             assertEquals("tansclient:roboto-medium.ttf",
                     providers.get(0).getAsJsonObject().get("file").getAsString());
-            assertEquals("tansclient:inter/InterVariable.ttf",
+            assertEquals("tansclient:inter/intervariable.ttf",
                     providers.get(1).getAsJsonObject().get("file").getAsString());
             assertEquals("minecraft:default",
                     providers.get(2).getAsJsonObject().get("id").getAsString());
@@ -44,7 +44,7 @@ class UiFontResourceTest {
             assertEquals("tansclient:roboto-medium.ttf",
                     providers.get(0).getAsJsonObject().get("file").getAsString());
             assertEquals(40.0, providers.get(0).getAsJsonObject().get("size").getAsDouble());
-            assertEquals("tansclient:inter/InterVariable.ttf",
+            assertEquals("tansclient:inter/intervariable.ttf",
                     providers.get(1).getAsJsonObject().get("file").getAsString());
             assertEquals(40.0, providers.get(1).getAsJsonObject().get("size").getAsDouble());
             assertEquals("minecraft:default",
@@ -86,7 +86,7 @@ class UiFontResourceTest {
     @Test
     void packagedInterContainsCommonLauncherGlyphs() throws Exception {
         try (InputStream stream = UiFontResourceTest.class.getResourceAsStream(
-                "/assets/tansclient/font/inter/InterVariable.ttf")) {
+                "/assets/tansclient/font/inter/intervariable.ttf")) {
             assertTrue(stream != null, "Inter font must be packaged as a classpath resource");
             Font font = Font.createFont(Font.TRUETYPE_FONT, stream);
             assertEquals(-1, font.canDisplayUpTo("HTR Launcher .gg/htrdx 0123456789 AaZz?!-"));
@@ -101,13 +101,13 @@ class UiFontResourceTest {
                     new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
             JsonArray providers = definition.getAsJsonArray("providers");
 
-            assertEquals("tansclient:fraktur/UnifrakturMaguntia-Book.ttf",
+            assertEquals("tansclient:fraktur/unifrakturmaguntia-book.ttf",
                     providers.get(0).getAsJsonObject().get("file").getAsString());
             assertEquals("minecraft:default",
                     providers.get(1).getAsJsonObject().get("id").getAsString());
         }
         try (InputStream stream = UiFontResourceTest.class.getResourceAsStream(
-                "/assets/tansclient/font/fraktur/UnifrakturMaguntia-Book.ttf")) {
+                "/assets/tansclient/font/fraktur/unifrakturmaguntia-book.ttf")) {
             assertTrue(stream != null, "Fraktur font must be packaged for the title wordmark");
             Font font = Font.createFont(Font.TRUETYPE_FONT, stream);
             assertEquals(-1, font.canDisplayUpTo(".gg/htrdx"));

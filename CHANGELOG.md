@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.32
+
+### HTR Client fonts
+- Use lowercase font resource paths so Minecraft can load Inter and Fraktur font providers.
+- Check that embedded font paths and provider references remain lowercase.
+
 ## 1.0.31
 
 ### Launcher startup
