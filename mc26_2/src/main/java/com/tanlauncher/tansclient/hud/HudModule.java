@@ -2,6 +2,7 @@ package com.tanlauncher.tansclient.hud;
 
 import com.tanlauncher.tansclient.core.Module;
 import com.tanlauncher.tansclient.core.ModuleCategory;
+import com.tanlauncher.tansclient.setting.BooleanSetting;
 import com.tanlauncher.tansclient.setting.ColorSetting;
 import com.tanlauncher.tansclient.setting.EnumSetting;
 import com.tanlauncher.tansclient.setting.NumberSetting;
@@ -33,11 +34,26 @@ public abstract class HudModule extends Module {
     private final NumberSetting opacity = addSetting(
             new NumberSetting("hud-opacity", "HUD opacity", "", 0.85, 0.0, 1.0, 0.05)
     );
+    private final NumberSetting backgroundOpacity = addSetting(
+            new NumberSetting("hud-background-opacity", "Background opacity", "", 0.85, 0.0, 1.0, 0.05)
+    );
     private final ColorSetting tint = addSetting(
             new ColorSetting("hud-tint", "HUD color tint", "", 0xFFFFFFFF)
     );
+    private final ColorSetting textColor = addSetting(
+            new ColorSetting("hud-text-color", "Text color", "", 0xFFFFFFFF)
+    );
+    private final BooleanSetting textShadow = addSetting(
+            new BooleanSetting("hud-text-shadow", "Text shadow", "", false)
+    );
     private final ColorSetting backgroundColor = addSetting(
             new ColorSetting("hud-background-color", "HUD background color", "", 0x990B0D12)
+    );
+    private final ColorSetting borderColor = addSetting(
+            new ColorSetting("hud-border-color", "Border color", "", 0x66FFFFFF)
+    );
+    private final NumberSetting borderThickness = addSetting(
+            new NumberSetting("hud-border-thickness", "Border thickness", "", 1, 0, 4, 1)
     );
     private final NumberSetting cornerRadius = addSetting(
             new NumberSetting("hud-corner-radius", "HUD corner radius", "", 4, 0, 20, 1)
@@ -46,9 +62,9 @@ public abstract class HudModule extends Module {
             new EnumSetting<>(
                     "hud-background",
                     "HUD background",
-                    "Module default keeps existing per-module background options.",
+                    "Choose a shared flat panel or keep the module's background.",
                     BackgroundStyle.class,
-                    BackgroundStyle.MODULE_DEFAULT
+                    BackgroundStyle.SOLID
             )
     );
     private final EnumSetting<FontStyle> fontStyle = addSetting(
@@ -107,6 +123,26 @@ public abstract class HudModule extends Module {
 
     public final double opacity() {
         return opacity.value();
+    }
+
+    public final double backgroundOpacity() {
+        return backgroundOpacity.value();
+    }
+
+    public final int textColor() {
+        return textColor.value();
+    }
+
+    public final boolean textShadow() {
+        return textShadow.value();
+    }
+
+    public final int borderColor() {
+        return borderColor.value();
+    }
+
+    public final int borderThickness() {
+        return borderThickness.value().intValue();
     }
 
     public final int cornerRadius() {
@@ -320,7 +356,18 @@ public abstract class HudModule extends Module {
     }
 
     public final int styledBackgroundColor() {
-        return styledColor(backgroundColor.value());
+        int color = styledColor(backgroundColor.value());
+        int alpha = Math.round(((color >>> 24) & 0xFF) * (float) backgroundOpacity());
+        return (alpha << 24) | (color & 0x00FFFFFF);
+    }
+
+    public final int styledTextColor(int color) {
+        int base = textColor.value();
+        int alpha = ((color >>> 24) & 0xFF) * ((base >>> 24) & 0xFF) / 255;
+        int red = ((color >>> 16) & 0xFF) * ((base >>> 16) & 0xFF) / 255;
+        int green = ((color >>> 8) & 0xFF) * ((base >>> 8) & 0xFF) / 255;
+        int blue = (color & 0xFF) * (base & 0xFF) / 255;
+        return alpha << 24 | red << 16 | green << 8 | blue;
     }
 
     public final FormattedCharSequence formattedText(String text) {

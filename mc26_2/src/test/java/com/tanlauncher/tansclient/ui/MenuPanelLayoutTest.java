@@ -7,13 +7,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MenuPanelLayoutTest {
     private static final int[][] RESOLUTIONS = {
-            {854, 480}, {1280, 720}, {1920, 1080}, {1524, 802}
+            {854, 480}, {1280, 720}, {1920, 1080}, {1524, 802}, {3840, 2160}
     };
 
     @Test
+    void pauseMenuStartsNearTheTopAndStaysAboveTheFooter() {
+        int fontHeight = 9;
+        int footerHeight = fontHeight + 4;
+
+        for (int screenHeight : new int[]{192, 240, 302, 480, 720}) {
+            int buttonHeight = Math.max(10, Math.min(20, (screenHeight - 70) / 7));
+            int gap = Math.min(4, Math.max(1, screenHeight / 90));
+            int menuTop = HtrPauseScreen.menuTop(
+                    screenHeight, fontHeight, buttonHeight, gap);
+            int groupBottom = menuTop + buttonHeight * 6 + gap * 5;
+
+            assertTrue(menuTop - fontHeight - gap >= 0);
+            assertTrue(groupBottom <= screenHeight - footerHeight);
+            assertTrue(menuTop <= fontHeight + gap + 12);
+        }
+    }
+
+    @Test
     void libraryAndOptionsShareAContainedMenuViewportAtCommonScales() {
-        assertEquals(UiMetrics.MENU_VIRTUAL_WIDTH, 490);
-        assertEquals(UiMetrics.MENU_VIRTUAL_HEIGHT, 302);
+        assertEquals(UiMetrics.MENU_VIRTUAL_WIDTH, 960);
+        assertEquals(UiMetrics.MENU_VIRTUAL_HEIGHT, 540);
 
         for (int[] resolution : RESOLUTIONS) {
             for (int guiScale : new int[]{1, 2, 3, 4, 5,
@@ -37,9 +55,9 @@ class MenuPanelLayoutTest {
                         "menu panel must remain centered horizontally");
                 assertEquals(0.0, top * 2 + panelHeight - viewportHeight, 0.001,
                         "menu panel must remain centered vertically");
-                assertEquals(0.5104, UiMetrics.MENU_VIRTUAL_WIDTH
+                assertEquals(1.0, UiMetrics.MENU_VIRTUAL_WIDTH
                         / (double) UiMetrics.VIRTUAL_WIDTH, 0.001);
-                assertEquals(0.5593, UiMetrics.MENU_VIRTUAL_HEIGHT
+                assertEquals(1.0, UiMetrics.MENU_VIRTUAL_HEIGHT
                         / (double) UiMetrics.VIRTUAL_HEIGHT, 0.001);
             }
         }

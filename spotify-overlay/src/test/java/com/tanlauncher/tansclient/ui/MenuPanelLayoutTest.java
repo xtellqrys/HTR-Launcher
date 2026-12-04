@@ -46,23 +46,20 @@ class MenuPanelLayoutTest {
     }
 
     @Test
-    void pauseMenuAndTitleStayCenteredAboveTheFooter() {
+    void pauseMenuStartsNearTheTopAndStaysAboveTheFooter() {
         int fontHeight = 9;
         int footerHeight = fontHeight + 4;
 
-        for (int screenHeight : new int[]{240, 302, 480, 720}) {
+        for (int screenHeight : new int[]{192, 240, 302, 480, 720}) {
             int buttonHeight = Math.max(10, Math.min(20, (screenHeight - 70) / 7));
             int gap = Math.min(4, Math.max(1, screenHeight / 90));
-            int availableHeight = screenHeight - footerHeight;
-            int groupHeight = fontHeight + gap + buttonHeight * 6 + gap * 5;
-            int menuTop = HtrPauseScreen.centeredMenuTop(
+            int menuTop = HtrPauseScreen.menuTop(
                     screenHeight, fontHeight, buttonHeight, gap);
-            int groupTop = menuTop - fontHeight - gap;
             int groupBottom = menuTop + buttonHeight * 6 + gap * 5;
 
-            assertTrue(groupTop >= 0);
-            assertTrue(groupBottom <= availableHeight);
-            assertTrue(Math.abs(availableHeight - (groupTop * 2 + groupHeight)) <= 1);
+            assertTrue(menuTop - fontHeight - gap >= 0);
+            assertTrue(groupBottom <= screenHeight - footerHeight);
+            assertTrue(menuTop <= fontHeight + gap + 12);
         }
     }
 

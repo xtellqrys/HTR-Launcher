@@ -12,19 +12,14 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.options.SkinCustomizationScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.function.Supplier;
 
 public final class HtrTitleScreen extends Screen {
-    private static final int TITLE_LOGO_BUTTON_GAP = 12;
-    private static final int TITLE_LOGO_HEIGHT = 40;
-    private static final FontDescription TITLE_WORDMARK_FONT = new FontDescription.Resource(
-            Identifier.fromNamespaceAndPath("tansclient", "fraktur"));
-    private static final Component TITLE_WORDMARK = Component.literal(".gg/htrdx")
-            .withStyle(style -> style.withFont(TITLE_WORDMARK_FONT));
+    private static final int TITLE_LOGO_BUTTON_GAP = 16;
+    private static final int TITLE_LOGO_HEIGHT = UiTheme.WORDMARK_HEIGHT;
+    private static final Component TITLE_WORDMARK = UiTheme.wordmark();
 
     private long openedAtNanos;
     private int titleLogoY;
@@ -101,9 +96,9 @@ public final class HtrTitleScreen extends Screen {
         );
         addRenderableWidget(accountButton);
 
-        int iconSize = 30;
+        int iconSize = 36;
         int iconGap = 12;
-        int iconY = Math.max(8, this.height - 44);
+        int iconY = Math.max(8, this.height - 50);
         int iconLeft = (this.width - iconSize * 3 - iconGap * 2) / 2;
         addRenderableWidget(new HtrMenuButton(iconLeft, iconY, iconSize, iconSize,
                 UiTheme.text("Mods"), IconTexture.Icon.MODULES, true,

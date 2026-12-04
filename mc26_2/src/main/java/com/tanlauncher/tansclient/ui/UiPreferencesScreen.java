@@ -14,10 +14,10 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 public final class UiPreferencesScreen extends MenuScaledScreen {
-    private static final int PANEL_WIDTH = 520;
-    private static final int PANEL_HEIGHT = 350;
-    private static final int CONTROL_WIDTH = 220;
-    private static final int ROW_GAP = 20;
+    private static final int PANEL_WIDTH = 760;
+    private static final int PANEL_HEIGHT = 430;
+    private static final int CONTROL_WIDTH = 300;
+    private static final int ROW_GAP = 24;
 
     private final Screen parent;
     private final boolean advancedOpen;

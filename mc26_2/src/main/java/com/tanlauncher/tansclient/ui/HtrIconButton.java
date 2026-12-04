@@ -26,6 +26,7 @@ public final class HtrIconButton extends Button implements ThemedButtonContent {
 
     @Override
     public void renderThemedContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        IconTexture.drawIcon(graphics, icon, getX() + width / 2, getY() + height / 2, 12);
+        int iconSize = Math.min(16, Math.max(10, Math.min(width, height) - 2));
+        IconTexture.drawIcon(graphics, icon, getX() + width / 2, getY() + height / 2, iconSize);
     }
 }

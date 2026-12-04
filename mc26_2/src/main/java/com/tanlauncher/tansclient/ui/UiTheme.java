@@ -23,6 +23,9 @@ import java.nio.charset.StandardCharsets;
 public final class UiTheme {
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static final Identifier INTER_FONT = Identifier.fromNamespaceAndPath("tansclient", "inter");
+    private static final FontDescription WORDMARK_FONT = new FontDescription.Resource(
+            Identifier.fromNamespaceAndPath("tansclient", "fraktur"));
+    public static final int WORDMARK_HEIGHT = 40;
     private static ThemeConfig currentTheme = ThemeConfig.defaults();
     private static final int[] GRADIENT_LOOKUP = new int[256];
     public static int BG = 0xFF120E1B;
@@ -49,16 +52,16 @@ public final class UiTheme {
     public static int TEXT_MUTED = 0xFF818A98;
     public static int ACCENT = 0xFFB18CFF;
     public static int ACCENT_2 = 0xFFB18CFF;
-    public static int BUTTON_FILL = 0xFF21133F;
-    public static int BUTTON_HOVER_FILL = 0xFF2A1A4A;
-    public static int BUTTON_SELECTED_FILL = 0xFF493075;
-    public static int BUTTON_SELECTED_HOVER_FILL = 0xFF5A4184;
-    public static int BUTTON_PRESSED_FILL = 0xFF180F2B;
-    public static int BUTTON_DISABLED_FILL = 0xFF1B1525;
-    public static int BUTTON_BORDER = 0xFF3A2270;
-    public static int BUTTON_HOVER_BORDER = 0xFF8468B8;
-    public static int BUTTON_SELECTED_BORDER = 0xFF705294;
-    public static int BUTTON_DISABLED_BORDER = 0xFF302641;
+    public static int BUTTON_FILL = ACCENT;
+    public static int BUTTON_HOVER_FILL = 0xFFBFA1FF;
+    public static int BUTTON_SELECTED_FILL = ACCENT;
+    public static int BUTTON_SELECTED_HOVER_FILL = BUTTON_HOVER_FILL;
+    public static int BUTTON_PRESSED_FILL = 0xFF8E70CD;
+    public static int BUTTON_DISABLED_FILL = 0xFF57436E;
+    public static int BUTTON_BORDER = ACCENT;
+    public static int BUTTON_HOVER_BORDER = BUTTON_HOVER_FILL;
+    public static int BUTTON_SELECTED_BORDER = BUTTON_HOVER_FILL;
+    public static int BUTTON_DISABLED_BORDER = BUTTON_DISABLED_FILL;
     public static int SUCCESS = 0xFF66D49B;
     public static int DANGER = 0xFFFF7A7A;
     public static int LOCKED = 0xFF818A98;
@@ -127,16 +130,17 @@ public final class UiTheme {
         SHADOW = withAlpha(0x000000, alpha(glass.shadowOpacity()));
         ACCENT = palette.accent();
         ACCENT_2 = palette.accent();
-        BUTTON_FILL = palette.buttonFill();
-        BUTTON_HOVER_FILL = palette.buttonHoverFill();
-        BUTTON_SELECTED_FILL = palette.buttonSelectedFill();
-        BUTTON_SELECTED_HOVER_FILL = palette.buttonSelectedHoverFill();
-        BUTTON_PRESSED_FILL = palette.buttonPressedFill();
-        BUTTON_DISABLED_FILL = palette.buttonDisabledFill();
-        BUTTON_BORDER = palette.buttonBorder();
-        BUTTON_HOVER_BORDER = palette.buttonHoverBorder();
-        BUTTON_SELECTED_BORDER = palette.buttonSelectedBorder();
-        BUTTON_DISABLED_BORDER = palette.buttonDisabledBorder();
+        int hoverAccent = mix(accent, 0xFFFFFF, 0.14);
+        BUTTON_FILL = 0xFF000000 | accent;
+        BUTTON_HOVER_FILL = 0xFF000000 | hoverAccent;
+        BUTTON_SELECTED_FILL = BUTTON_FILL;
+        BUTTON_SELECTED_HOVER_FILL = BUTTON_HOVER_FILL;
+        BUTTON_PRESSED_FILL = 0xFF000000 | mix(accent, background, 0.20);
+        BUTTON_DISABLED_FILL = 0xFF000000 | mix(accent, background, 0.62);
+        BUTTON_BORDER = BUTTON_FILL;
+        BUTTON_HOVER_BORDER = BUTTON_HOVER_FILL;
+        BUTTON_SELECTED_BORDER = BUTTON_HOVER_FILL;
+        BUTTON_DISABLED_BORDER = BUTTON_DISABLED_FILL;
         cacheGradientColors();
         SUCCESS = theme.successColor();
         DANGER = theme.dangerColor();
@@ -190,6 +194,10 @@ public final class UiTheme {
 
     public static Component text(Component text) {
         return text.copy().withStyle(style -> style.withFont(FONT));
+    }
+
+    public static Component wordmark() {
+        return Component.literal(".gg/htrdx").withStyle(style -> style.withFont(WORDMARK_FONT));
     }
 
     private static FontDescription resolveFont(String fontFamily) {

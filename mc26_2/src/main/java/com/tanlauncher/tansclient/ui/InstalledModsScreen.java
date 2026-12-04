@@ -422,7 +422,8 @@ public final class InstalledModsScreen extends MenuScaledScreen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        prepareMenuBackground(graphics);
+        UiScreenTheme.applyBackgroundAfterVanillaBackground(graphics);
+        BackgroundManager.renderForScreen(graphics, this, graphics.guiWidth(), graphics.guiHeight());
     }
 
     @Override

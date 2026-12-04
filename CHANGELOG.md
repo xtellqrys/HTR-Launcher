@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.41
+
+### Launcher Play dashboard
+- Remove Play-screen skin management and the welcome player head.
+- Keep Account, Version, and Profile cards aligned with equal widths at supported desktop sizes.
+
+### HTR Client UI
+- Unify button surfaces with the theme accent and restore the shared Fraktur wordmark and pause-menu placement.
+- Remove the non-interactive module-options arrow and improve scaled tooltip behavior.
+- Port the UI updates to Minecraft 26.2 and refresh both embedded client JARs and their manifest.
+
 ## 1.0.37
 
 ### HTR Client UI

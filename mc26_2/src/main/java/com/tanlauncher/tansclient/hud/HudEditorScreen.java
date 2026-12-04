@@ -268,6 +268,11 @@ public final class HudEditorScreen extends Screen {
 
         Minecraft client = Minecraft.getInstance();
         float globalScale = HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue());
+        if (client.player != null
+                && dragging == null && resizing == null
+                && HudLayoutResolver.resolveOverlaps(hudModules, client, globalScale)) {
+            save.run();
+        }
         clearDisabledSelection();
         if (dragging != null) {
             int guideX = dragging.screenX(client, globalScale);
@@ -642,6 +647,12 @@ public final class HudEditorScreen extends Screen {
         for (HudModule module : hudModules) {
             module.setAnchor(HudModule.Anchor.TOP_LEFT);
             module.setNormalizedLayout(0.01F, 0.01F, 1.0F);
+        }
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null) {
+            HudLayoutResolver.resolveOverlaps(
+                    hudModules, client,
+                    HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue()));
         }
         statusMessage = "HUD positions, anchors, and scales reset.";
         save.run();

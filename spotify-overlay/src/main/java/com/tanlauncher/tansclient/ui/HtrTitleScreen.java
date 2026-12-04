@@ -15,9 +15,9 @@ import net.minecraft.world.entity.player.PlayerSkin;
 import java.util.function.Supplier;
 
 public final class HtrTitleScreen extends Screen {
-    private static final int TITLE_LOGO_BUTTON_GAP = 12;
-    private static final int TITLE_LOGO_HEIGHT = 40;
-    private static final Component TITLE_WORDMARK = Component.literal(".gg/htrdx");
+    private static final int TITLE_LOGO_BUTTON_GAP = 16;
+    private static final int TITLE_LOGO_HEIGHT = UiTheme.WORDMARK_HEIGHT;
+    private static final Component TITLE_WORDMARK = UiTheme.wordmark();
 
     private long openedAtNanos;
     private int titleLogoY;

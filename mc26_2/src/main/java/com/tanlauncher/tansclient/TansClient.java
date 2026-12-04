@@ -12,6 +12,7 @@ import com.tanlauncher.tansclient.core.ModuleKeybind;
 import com.tanlauncher.tansclient.hud.HudProfileStore;
 import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.hud.HudEditorScreen;
+import com.tanlauncher.tansclient.hud.HudLayoutResolver;
 import com.tanlauncher.tansclient.modules.ClientModules;
 import com.tanlauncher.tansclient.modules.hud.MediaPlayerModule;
 import com.tanlauncher.tansclient.modules.utility.ToggleSneakSprintModule;
@@ -309,10 +310,14 @@ public final class TansClient implements ClientModInitializer {
             if (zoom != null && zoom.hideHudWhileZoomed()) {
                 return;
             }
+            float globalScale = HudModule.apparentScale(
+                    client, PREFERENCES.globalHudScale().value().floatValue());
+            if (HudLayoutResolver.resolveOverlaps(MODULES.hudModules(), client, globalScale)) {
+                saveModuleConfig();
+            }
             for (var module : MODULES.hudModules()) {
                 if (module.isEnabled() && module instanceof HudModule hudModule) {
-                    hudModule.render(client, graphics, tickDelta, HudModule.apparentScale(
-                            client, PREFERENCES.globalHudScale().value().floatValue()));
+                    hudModule.render(client, graphics, tickDelta, globalScale);
                 }
             }
             ToggleSneakSprintModule toggleModule = ToggleSneakSprintModule.instance();

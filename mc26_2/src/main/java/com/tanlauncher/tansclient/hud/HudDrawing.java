@@ -20,32 +20,48 @@ public final class HudDrawing {
             boolean enabled
     ) {
         if (module.backgroundStyle() == HudModule.BackgroundStyle.MODULE_DEFAULT && enabled) {
+            drawPanel(module, graphics, left, top, width, height);
+        }
+    }
+
+    public static void solidBackground(HudModule module, GuiGraphicsExtractor graphics, int width, int height) {
+        drawPanel(module, graphics, 0, 0, width, height);
+    }
+
+    private static void drawPanel(
+            HudModule module,
+            GuiGraphicsExtractor graphics,
+            int left,
+            int top,
+            int width,
+            int height
+    ) {
+        int border = Math.min(module.borderThickness(), Math.min(width, height) / 2);
+        int radius = module.cornerRadius();
+        if (border > 0) {
             UiShape.rounded(
                     graphics,
                     left,
                     top,
                     left + width,
                     top + height,
-                    module.styledBackgroundColor(),
-                    module.cornerRadius()
+                    module.styledColor(module.borderColor()),
+                    radius
             );
         }
-    }
-
-    public static void solidBackground(HudModule module, GuiGraphicsExtractor graphics, int width, int height) {
         UiShape.rounded(
                 graphics,
-                0,
-                0,
-                width,
-                height,
+                left + border,
+                top + border,
+                left + width - border,
+                top + height - border,
                 module.styledBackgroundColor(),
-                module.cornerRadius()
+                Math.max(0, radius - border)
         );
     }
 
     public static int textColor(HudModule module, int color) {
-        return module.styledColor(color);
+        return module.styledTextColor(module.styledColor(color));
     }
 
     public static void drawText(
@@ -58,7 +74,14 @@ public final class HudDrawing {
             int color,
             boolean shadow
     ) {
-        graphics.text(client.font, module.formattedText(text), x, y, textColor(module, color), shadow);
+        graphics.text(
+                client.font,
+                module.formattedText(text),
+                x,
+                y,
+                textColor(module, color),
+                shadow || module.textShadow()
+        );
     }
 
     public static void drawCenteredText(
@@ -70,7 +93,16 @@ public final class HudDrawing {
             int y,
             int color
     ) {
-        graphics.centeredText(client.font, module.formattedText(text), x, y, textColor(module, color));
+        var formatted = module.formattedText(text);
+        int left = x - client.font.width(formatted) / 2;
+        graphics.text(
+                client.font,
+                formatted,
+                left,
+                y,
+                textColor(module, color),
+                module.textShadow()
+        );
     }
 
     public static int blend(int from, int to, float amount) {

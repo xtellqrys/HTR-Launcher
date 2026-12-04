@@ -372,6 +372,45 @@ public final class UiButtonRenderer {
         return drawLabel(graphics, widget, label, horizontalPosition, centerY, availableWidth, centered);
     }
 
+    public static int drawIconLabelGroup(
+            GuiGraphicsExtractor graphics,
+            AbstractWidget widget,
+            Component label,
+            IconTexture.Icon icon,
+            int centerX,
+            int centerY,
+            int maxWidth,
+            int iconSize,
+            int gap
+    ) {
+        int availableWidth = Math.max(1, maxWidth);
+        int fittedIconSize = Math.min(iconSize, Math.max(1, availableWidth / 3));
+        int fittedGap = Math.min(gap, Math.max(0, availableWidth - fittedIconSize - 1));
+        int labelWidth = Math.min(
+                Math.max(1, availableWidth - fittedIconSize - fittedGap),
+                measureLabel(label.getString())
+        );
+        int groupWidth = fittedIconSize + fittedGap + labelWidth;
+        int groupLeft = centerX - groupWidth / 2;
+        IconTexture.drawIcon(
+                graphics,
+                icon,
+                groupLeft + fittedIconSize / 2,
+                centerY,
+                fittedIconSize
+        );
+        drawWidgetLabel(
+                graphics,
+                widget,
+                label,
+                groupLeft + fittedIconSize + fittedGap,
+                centerY,
+                Math.max(1, availableWidth - fittedIconSize - fittedGap),
+                false
+        );
+        return groupWidth;
+    }
+
     public static int measureLabel(String text) {
         return createLabel(text, null, Integer.MAX_VALUE).trackedWidth;
     }
@@ -480,34 +519,24 @@ public final class UiButtonRenderer {
         Component[] glyphs = new Component[codePoints.length];
         Component dotGlyph;
         int[] glyphWidths = new int[codePoints.length];
-        int plainWidth;
+        int plainWidth = 0;
         int dotWidth;
         try {
-            StringBuilder prefix = new StringBuilder();
-            int previousWidth = 0;
             for (int index = 0; index < codePoints.length; index++) {
                 glyphs[index] = glyphComponent(codePoints[index], useButtonFont);
-                prefix.appendCodePoint(codePoints[index]);
-                int prefixWidth = client.font.width(textComponent(prefix.toString(), useButtonFont));
-                glyphWidths[index] = prefixWidth - previousWidth;
-                previousWidth = prefixWidth;
+                glyphWidths[index] = client.font.width(glyphs[index]);
+                plainWidth += glyphWidths[index];
             }
-            plainWidth = previousWidth;
             dotGlyph = glyphComponent('.', useButtonFont);
             dotWidth = client.font.width(dotGlyph);
         } catch (RuntimeException exception) {
             disableButtonFont(exception);
             plainWidth = 0;
-            StringBuilder prefix = new StringBuilder();
-            int previousWidth = 0;
             for (int index = 0; index < codePoints.length; index++) {
                 glyphs[index] = glyphComponent(codePoints[index], false);
-                prefix.appendCodePoint(codePoints[index]);
-                int prefixWidth = client.font.width(Component.literal(prefix.toString()));
-                glyphWidths[index] = prefixWidth - previousWidth;
-                previousWidth = prefixWidth;
+                glyphWidths[index] = client.font.width(glyphs[index]);
+                plainWidth += glyphWidths[index];
             }
-            plainWidth = previousWidth;
             dotGlyph = glyphComponent('.', false);
             dotWidth = client.font.width(dotGlyph);
         }

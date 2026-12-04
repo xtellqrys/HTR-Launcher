@@ -25,7 +25,7 @@ public final class UiActionButtons {
     }
 
     public static void addActionTooltips(Screen screen) {
-        if (!UiButtonRenderer.isButtonStyleTarget(screen)) {
+        if (!UiButtonRenderer.isButtonStyleTarget(screen) || screen instanceof MenuScaledScreen) {
             return;
         }
         for (GuiEventListener child : screen.children()) {

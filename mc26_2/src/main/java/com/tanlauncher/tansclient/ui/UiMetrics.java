@@ -6,8 +6,8 @@ import net.minecraft.client.gui.screens.Screen;
 public final class UiMetrics {
     public static final int VIRTUAL_WIDTH = 960;
     public static final int VIRTUAL_HEIGHT = 540;
-    public static final int MENU_VIRTUAL_WIDTH = 490;
-    public static final int MENU_VIRTUAL_HEIGHT = 302;
+    public static final int MENU_VIRTUAL_WIDTH = VIRTUAL_WIDTH;
+    public static final int MENU_VIRTUAL_HEIGHT = VIRTUAL_HEIGHT;
     public static final int PANEL_MARGIN = 16;
     public static final int PANEL_CORNER_RADIUS = 16;
     public static final int CONTROL_HEIGHT = 20;

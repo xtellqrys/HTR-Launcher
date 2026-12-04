@@ -28,7 +28,7 @@ public final class PerformanceBenchmarkScreen extends MenuScaledScreen {
 
     @Override
     protected void initMenu() {
-        panelWidth = Math.min(450, this.width - 40);
+        panelWidth = Math.min(760, this.width - 40);
         panelLeft = (this.width - panelWidth) / 2;
         int buttonY = this.height - 34;
         int buttonGap = 8;

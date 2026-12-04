@@ -9,15 +9,14 @@ import { useVersionStore } from '../stores/appStore';
 import { useProfileStore } from '../stores/appStore';
 import { useTexturePackStore } from '../stores/appStore';
 import { useMusicStore } from '../stores/appStore';
-import { Play, User, Box as Cube, Loader2, AlertCircle, CheckCircle, Plus, ChevronDown, Copy, FileText, Image, FolderOpen, RefreshCw, Settings as SettingsIcon, X, Shirt, Upload, RotateCcw } from 'lucide-react';
-import { convertFileSrc, isTauri } from '@tauri-apps/api/core';
+import { Play, User, Box as Cube, Loader2, AlertCircle, CheckCircle, Plus, ChevronDown, Copy, FileText, Image, FolderOpen, RefreshCw, Settings as SettingsIcon, X } from 'lucide-react';
+import { isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { AnchoredPopover } from '../components/AnchoredPopover';
 import { LauncherNews } from '../components/LauncherNews';
 import { getPerformanceJvmArgs } from '../lib/performance';
 import { createHtrThemeConfig } from '../lib/themes';
-import { getMinecraftTextureUrl } from '../lib/minecraftSkin';
 import {
   getProfileVersionId,
   getMinecraftVersion,
@@ -31,7 +30,6 @@ import {
   authenticateMicrosoft,
   cancelGameLaunch,
   getLatestCrashReport,
-  deleteAccountSkin,
   getMinecraftDirectory,
   getMediaGameBridge,
   launchGame,
@@ -41,13 +39,8 @@ import {
   openLatestLog,
   detectJava,
   isMinecraftRunning,
-  refreshAccount,
-  resetMinecraftSkin,
-  saveAccountSkin,
-  selectFile,
   showMessage,
   stopMinecraftGame,
-  uploadMinecraftSkin,
 } from '../tauri-commands';
 
 const FEATURED_VERSION_ID = '1.21.11';
@@ -71,7 +64,7 @@ export function PlayScreen() {
     logs,
     setLaunchLogExpanded,
   } = useAppStore();
-  const { accounts, activeAccountId, addAccount, setActiveAccount, updateAccount, refreshAccount: refreshAccountStore } = useAccountStore();
+  const { accounts, activeAccountId, addAccount, setActiveAccount, refreshAccount: refreshAccountStore } = useAccountStore();
   const {
     selectedVersionId: storedSelectedVersionId,
     setSelectedVersion,
@@ -91,7 +84,6 @@ export function PlayScreen() {
     : null;
   // A profile-level account selection takes precedence over the global selection.
   const activeAccount = accounts.find((account) => account.id === (activeProfile?.accountId || activeAccountId));
-  const activeSkin = activeAccount?.profile?.skins[0];
   const selectedMinecraftVersion = selectedVersionId ? getMinecraftVersion(selectedVersionId) : null;
   const enabledPacks = packs.filter(p => p.isEnabled && p.isValid);
   const playerName = activeAccount?.profile?.name || activeAccount?.username || 'there';
@@ -116,9 +108,6 @@ export function PlayScreen() {
   const showProfileMenu = activePopoverId === 'play-profile';
   const [recommendedSetupVersion, setRecommendedSetupVersion] = useState<string | null>(null);
   const [isAuthenticatingMicrosoft, setIsAuthenticatingMicrosoft] = useState(false);
-  const [isSkinBusy, setIsSkinBusy] = useState(false);
-  const [skinVariant, setSkinVariant] = useState<'classic' | 'slim'>('classic');
-  const [skinToast, setSkinToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const [localVersions, setLocalVersions] = useState<string[]>([]);
   const [isLoadingLocalVersions, setIsLoadingLocalVersions] = useState(false);
   const [offlineUsername, setOfflineUsername] = useState('');
@@ -131,20 +120,6 @@ export function PlayScreen() {
   const accountSelectorRef = useRef<HTMLButtonElement>(null);
   const versionSelectorRef = useRef<HTMLButtonElement>(null);
   const profileSelectorRef = useRef<HTMLButtonElement>(null);
-  const skinHeadUrl = activeAccount?.localSkin?.path && isTauri()
-    ? convertFileSrc(activeAccount.localSkin.path)
-    : getMinecraftTextureUrl(activeSkin?.url);
-
-  useEffect(() => {
-    setSkinVariant(activeAccount?.skinVariant ?? activeAccount?.localSkin?.variant ?? activeSkin?.variant ?? 'classic');
-  }, [activeAccount?.id, activeAccount?.skinVariant, activeAccount?.localSkin?.variant, activeSkin?.variant]);
-
-  useEffect(() => {
-    if (!skinToast) return;
-    const timeout = window.setTimeout(() => setSkinToast(null), 3600);
-    return () => window.clearTimeout(timeout);
-  }, [skinToast]);
-
   React.useEffect(() => {
     if (!isTauri()) return;
     let active = true;
@@ -574,118 +549,6 @@ export function PlayScreen() {
     }
   };
 
-  const handleSkinVariantChange = (variant: 'classic' | 'slim') => {
-    setSkinVariant(variant);
-    if (!activeAccount) return;
-    updateAccount(activeAccount.id, {
-      skinVariant: variant,
-      localSkin: activeAccount.localSkin
-        ? { ...activeAccount.localSkin, variant }
-        : undefined,
-    });
-  };
-
-  const handleUploadSkin = async () => {
-    if (!activeAccount || isSkinBusy) return;
-    setIsSkinBusy(true);
-    let remoteUploadComplete = false;
-    try {
-      if (!isTauri()) throw new Error('Skin uploads are available in the desktop launcher.');
-      const filePath = await selectFile({
-        title: 'Choose a Minecraft skin PNG',
-        filters: [{ name: 'PNG skin', extensions: ['png'] }],
-      });
-      if (!filePath) return;
-
-      let accountForUpload = activeAccount;
-      if (activeAccount.type === 'microsoft') {
-        if (!activeAccount.accessToken || (activeAccount.expiresAt && activeAccount.expiresAt <= Date.now() + 60_000)) {
-          accountForUpload = await refreshAccount(activeAccount);
-          updateAccount(activeAccount.id, accountForUpload);
-        }
-        if (!accountForUpload.accessToken) {
-          throw new Error('Microsoft account refresh did not return a valid Minecraft access token. Sign in again.');
-        }
-        await uploadMinecraftSkin(accountForUpload.accessToken, filePath, skinVariant);
-        remoteUploadComplete = true;
-      } else if (activeAccount.type !== 'offline') {
-        throw new Error('Skin uploads are supported for Microsoft and offline accounts.');
-      }
-
-      const savedPath = await saveAccountSkin(activeAccount.id, filePath);
-      const fileName = filePath.split(/[\\/]/).pop() || 'skin.png';
-      updateAccount(activeAccount.id, {
-        skinVariant,
-        localSkin: { path: savedPath, fileName, variant: skinVariant },
-      });
-      setSkinToast({ kind: 'success', message: activeAccount.type === 'microsoft' ? 'Skin uploaded to your Minecraft account.' : 'Skin saved for offline play.' });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const notice = remoteUploadComplete
-        ? `Skin uploaded to Minecraft, but its local preview could not be saved: ${message}`
-        : message;
-      setSkinToast({ kind: 'error', message: notice });
-      addLog({ level: 'error', message: 'Could not upload or save Minecraft skin', context: { error: notice } });
-    } finally {
-      setIsSkinBusy(false);
-    }
-  };
-
-  const handleResetSkin = async () => {
-    if (!activeAccount || isSkinBusy) return;
-    setIsSkinBusy(true);
-    let remoteResetComplete = false;
-    try {
-      if (!isTauri()) throw new Error('Skin management is available in the desktop launcher.');
-      if (activeAccount.type === 'microsoft') {
-        let accountForReset = activeAccount;
-        if (!activeAccount.accessToken || (activeAccount.expiresAt && activeAccount.expiresAt <= Date.now() + 60_000)) {
-          accountForReset = await refreshAccount(activeAccount);
-          updateAccount(activeAccount.id, accountForReset);
-        }
-        if (!accountForReset.accessToken) {
-          throw new Error('Microsoft account refresh did not return a valid Minecraft access token. Sign in again.');
-        }
-        await resetMinecraftSkin(accountForReset.accessToken);
-        remoteResetComplete = true;
-      } else if (activeAccount.type !== 'offline') {
-        throw new Error('Skin reset is supported for Microsoft and offline accounts.');
-      }
-
-      try {
-        await deleteAccountSkin(activeAccount.id);
-      } catch (error) {
-        if (!remoteResetComplete) throw error;
-        const message = error instanceof Error ? error.message : String(error);
-        updateAccount(activeAccount.id, {
-          localSkin: undefined,
-          skinVariant: 'classic',
-          profile: activeAccount.profile
-            ? { ...activeAccount.profile, skins: [] }
-            : undefined,
-        });
-        setSkinVariant('classic');
-        setSkinToast({ kind: 'error', message: `Minecraft skin reset, but the launcher could not remove its local copy: ${message}` });
-        return;
-      }
-      updateAccount(activeAccount.id, {
-        localSkin: undefined,
-        skinVariant: 'classic',
-        profile: remoteResetComplete && activeAccount.profile
-          ? { ...activeAccount.profile, skins: [] }
-          : activeAccount.profile,
-      });
-      setSkinVariant('classic');
-      setSkinToast({ kind: 'success', message: 'Skin reset to the default.' });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setSkinToast({ kind: 'error', message });
-      addLog({ level: 'error', message: 'Could not reset Minecraft skin', context: { error: message } });
-    } finally {
-      setIsSkinBusy(false);
-    }
-  };
-
   const handleOpenVersionsFolder = async () => {
     try {
       const baseDirectory = activeProfile?.gameDir || settings.game.gameDirectory || await getMinecraftDirectory();
@@ -845,7 +708,6 @@ export function PlayScreen() {
           <p className="play-section-label">Dashboard</p>
           <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
             <h1 className="flex items-center gap-2 text-2xl font-semibold leading-tight sm:text-3xl">
-              {activeAccount && <MinecraftSkinHead account={activeAccount} size={32} />}
               <span>
                 Welcome back,{' '}
                 <span className="play-welcome-name inline-block max-w-[min(48vw,25rem)] truncate align-bottom" title={playerName}>
@@ -871,7 +733,7 @@ export function PlayScreen() {
 
       <div className="play-dashboard-grid grid gap-5">
         <div className="play-primary-column space-y-4">
-          <div className="play-selectors grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="play-selectors grid gap-4">
             <div className="glass-surface relative min-w-0 rounded-lg p-4">
               <div className="min-w-0">
             <h2 className="play-section-label">Account</h2>
@@ -1036,7 +898,7 @@ export function PlayScreen() {
                   ? <MinecraftSkinHead account={activeAccount} size={32} />
                   : <User className="h-6 w-6 text-primary" aria-hidden="true" />}
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">{activeAccount?.username || 'No account selected'}</p>
+                  <p className="font-medium break-words">{activeAccount?.username || 'No account selected'}</p>
                   <p className="text-caption text-text-muted capitalize">{activeAccount?.type || 'Click to add account'}</p>
                 </div>
                 {activeAccount && activeAccount.accessToken && activeAccount.expiresAt && activeAccount.expiresAt < Date.now() + 3600000 && (
@@ -1183,7 +1045,7 @@ export function PlayScreen() {
                   <Cube className="h-4 w-4" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">
+                  <p className="font-medium break-words">
                     {selectedMinecraftVersion
                       ? `Minecraft ${selectedMinecraftVersion}`
                       : 'No version selected'}
@@ -1324,71 +1186,6 @@ export function PlayScreen() {
               </div>
             </div>
 
-          <div className="glass-surface relative flex min-w-0 flex-col rounded-lg p-4">
-            <h2 className="play-section-label">Skin</h2>
-            <div className="flex min-w-0 items-center gap-3">
-              <div
-                className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md border border-border bg-primary-muted"
-                role={skinHeadUrl ? 'img' : undefined}
-                aria-label={skinHeadUrl ? `${playerName}'s skin preview` : undefined}
-                style={skinHeadUrl ? {
-                  backgroundImage: `url("${skinHeadUrl}")`,
-                  backgroundPosition: '14.2857% 14.2857%',
-                  backgroundSize: '800% 800%',
-                } : undefined}
-              >
-                {!skinHeadUrl && <Shirt className="absolute inset-2 h-6 w-6 text-primary" aria-hidden="true" />}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate font-medium" title={activeAccount?.localSkin?.fileName || undefined}>
-                  {activeAccount?.localSkin?.fileName || (activeSkin ? 'Minecraft account skin' : 'Default skin')}
-                </p>
-                <p className="truncate text-caption text-text-muted">
-                  {activeAccount ? `${activeAccount.username} · ${skinVariant === 'slim' ? 'Slim' : 'Classic'}` : 'Select an account to manage skins'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleUploadSkin()}
-              disabled={!activeAccount || activeAccount.type === 'mojang' || isSkinBusy}
-              className="btn-secondary mt-3 w-full justify-center gap-2 px-3 py-2 text-caption"
-              title={activeAccount?.type === 'mojang' ? 'Mojang password accounts are no longer supported for skin uploads.' : undefined}
-            >
-              {isSkinBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              Upload skin
-            </button>
-            <div className="mt-3 flex items-center gap-1" role="group" aria-label="Skin model">
-              {(['classic', 'slim'] as const).map((variant) => (
-                <button
-                  key={variant}
-                  type="button"
-                  aria-pressed={skinVariant === variant}
-                  onClick={() => handleSkinVariantChange(variant)}
-                  disabled={!activeAccount}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-caption capitalize transition-colors ${
-                    skinVariant === variant ? 'bg-primary/15 text-primary' : 'text-text-muted hover:bg-surface-elevated'
-                  }`}
-                >
-                  {variant}
-                </button>
-              ))}
-            </div>
-            {activeAccount?.type === 'offline' && (
-              <p className="mt-1 text-[10px] leading-snug text-text-subtle">
-                Offline model shape is determined by the Minecraft profile.
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => void handleResetSkin()}
-              disabled={!activeAccount || isSkinBusy || (!activeAccount.localSkin && !activeSkin)}
-              className="btn-ghost mt-2 w-full justify-center px-2 py-1 text-caption"
-            >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              Reset to default
-            </button>
-          </div>
           </div>
 
           <section className="glass-surface space-y-3 rounded-lg p-4" aria-label="Launch controls">
@@ -1565,23 +1362,6 @@ export function PlayScreen() {
         </section>
 
       </div>
-
-      {skinToast && (
-        <div
-          className={`fixed bottom-5 right-5 z-50 max-w-sm rounded-lg border p-4 shadow-xl ${
-            skinToast.kind === 'success' ? 'border-success/40 bg-surface-elevated' : 'border-danger/50 bg-danger-muted'
-          }`}
-          role={skinToast.kind === 'error' ? 'alert' : 'status'}
-          aria-live={skinToast.kind === 'error' ? 'assertive' : 'polite'}
-        >
-          <div className="flex items-start gap-2">
-            {skinToast.kind === 'success'
-              ? <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-              : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />}
-            <p className="text-caption">{skinToast.message}</p>
-          </div>
-        </div>
-      )}
 
       <LauncherNews feedUrl={settings.newsFeedUrl} />
 

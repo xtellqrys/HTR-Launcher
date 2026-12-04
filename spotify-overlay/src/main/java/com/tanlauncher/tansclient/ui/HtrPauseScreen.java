@@ -29,7 +29,7 @@ public final class HtrPauseScreen extends Screen {
                 Math.min(UiButtonRenderer.BUTTON_HEIGHT, (this.height - 70) / 7));
         menuGap = Math.min(UiTheme.SPACE_1, Math.max(1, this.height / 90));
         int halfWidth = Math.max(1, (contentWidth - menuGap) / 2);
-        menuTop = centeredMenuTop(this.height, this.font.lineHeight, buttonHeight, menuGap);
+        menuTop = menuTop(this.height, this.font.lineHeight, buttonHeight, menuGap);
 
         addRenderableWidget(Button.builder(UiTheme.text("Back to Game"), button ->
                         client.setScreen(null))
@@ -88,10 +88,10 @@ public final class HtrPauseScreen extends Screen {
                 menuTop - menuGap - this.font.lineHeight, UiTheme.TEXT);
         graphics.drawString(this.font, UiTheme.text(SharedConstants.getCurrentVersion().name()),
                 8, this.height - this.font.lineHeight - 4, UiTheme.TEXT_SECONDARY);
-        Component wordmark = UiTheme.text(".gg/htrdx");
+        Component wordmark = UiTheme.wordmark();
         graphics.drawString(this.font, wordmark,
                 this.width - this.font.width(wordmark) - 8,
-                this.height - this.font.lineHeight - 4,
+                this.height - UiTheme.WORDMARK_HEIGHT - 8,
                 UiTheme.TEXT_SECONDARY);
     }
 
@@ -100,12 +100,12 @@ public final class HtrPauseScreen extends Screen {
         return true;
     }
 
-    static int centeredMenuTop(int screenHeight, int fontHeight, int buttonHeight, int gap) {
+    static int menuTop(int screenHeight, int fontHeight, int buttonHeight, int gap) {
         int footerHeight = fontHeight + 4;
-        int availableHeight = Math.max(1, screenHeight - footerHeight);
-        int groupHeight = fontHeight + gap + buttonHeight * 6 + gap * 5;
-        int groupTop = Math.max(0, (availableHeight - groupHeight) / 2);
-        return groupTop + fontHeight + gap;
+        int buttonGroupHeight = buttonHeight * 6 + gap * 5;
+        int maxTop = Math.max(0, screenHeight - footerHeight - buttonGroupHeight);
+        int preferredTop = fontHeight + gap + 12;
+        return Math.min(preferredTop, maxTop);
     }
 
     @Override

@@ -20,11 +20,11 @@ public final class HtrOptionsScreen extends MenuScaledScreen {
     protected void initMenu() {
         Minecraft client = Minecraft.getInstance();
         HtrScreenChrome.Panel panel = HtrScreenChrome.layout(
-                this.width, this.height, 560, 300);
+                this.width, this.height, 760, 430);
         int columns = panel.width() >= 280 ? 2 : 1;
         int gap = panel.height() < 200 ? UiTheme.SPACE_1 : UiTheme.SPACE_2;
         int buttonWidth = columns == 2 ? (panel.width() - 32 - gap) / 2 : panel.width() - 32;
-        int buttonHeight = panel.height() < 200 ? 18 : UiTheme.SMALL_CONTROL_HEIGHT;
+        int buttonHeight = panel.height() < 200 ? 18 : UiTheme.CONTROL_HEIGHT;
         int startX = panel.left() + 16;
         int startY = panel.top() + (panel.height() < 200 ? 68 : 88);
         Button[] buttons = {
@@ -58,7 +58,8 @@ public final class HtrOptionsScreen extends MenuScaledScreen {
             addRenderableWidget(buttons[index]);
         }
         addRenderableWidget(Button.builder(UiTheme.text("Done"), button -> onClose())
-                .bounds(panel.left() + panel.width() - 92, panel.top() + panel.height() - 22, 76, 18)
+                .bounds(panel.left() + panel.width() - 108, panel.top() + panel.height() - 30, 92,
+                        UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
 
@@ -72,7 +73,7 @@ public final class HtrOptionsScreen extends MenuScaledScreen {
         prepareMenuBackground(graphics);
         beginMenuContent(graphics);
         HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
-                560, 300, "HTR SETTINGS", "CLIENT, THEME, AND GAME UI");
+                760, 430, "HTR SETTINGS", "CLIENT, THEME, AND GAME UI");
         endMenuContent(graphics);
     }
 

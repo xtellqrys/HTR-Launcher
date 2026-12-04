@@ -38,12 +38,17 @@ public abstract class ButtonThemeMixin {
         } else {
             IconTexture.Icon icon = UiActionButtons.iconFor(button.getMessage().getString());
             if (icon != null && button.getWidth() >= 40) {
-                IconTexture.drawIcon(graphics, icon, button.getX() + 12,
-                        button.getY() + button.getHeight() / 2, Math.min(12, button.getHeight() - 6));
-                UiButtonRenderer.drawWidgetLabel(graphics, button, button.getMessage(),
-                        button.getX() + button.getWidth() / 2 + 6,
+                UiButtonRenderer.drawIconLabelGroup(
+                        graphics,
+                        button,
+                        button.getMessage(),
+                        icon,
+                        button.getX() + button.getWidth() / 2,
                         button.getY() + button.getHeight() / 2,
-                        Math.max(1, button.getWidth() - 28), true);
+                        Math.max(1, button.getWidth() - 12),
+                        Math.min(12, button.getHeight() - 6),
+                        6
+                );
             } else {
                 UiButtonRenderer.drawButtonLabel(graphics, button);
             }

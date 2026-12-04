@@ -114,8 +114,57 @@ public final class IconTexture {
     ) {
         int left = centerX - size / 2;
         int top = centerY - size / 2;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, icon.texture, left, top,
-                0, 0, size, size, 64, 64, tint);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, icon.texture, left, top, size, size,
+                8, 8, 48, 48, 64, 64, tint);
+    }
+
+    public static void drawCompactTitleIcon(
+            GuiGraphicsExtractor graphics,
+            Icon icon,
+            int centerX,
+            int centerY,
+            int size
+    ) {
+        int color = UiTheme.TEXT;
+        int unit = Math.max(2, size / 7);
+        switch (icon) {
+            case MODULES -> {
+                int gap = Math.max(2, size / 10);
+                int cell = (size - gap) / 2;
+                int left = centerX - size / 2;
+                int top = centerY - size / 2;
+                for (int row = 0; row < 2; row++) {
+                    for (int column = 0; column < 2; column++) {
+                        int x = left + column * (cell + gap);
+                        int y = top + row * (cell + gap);
+                        graphics.fill(x, y, x + cell, y + cell, color);
+                    }
+                }
+            }
+            case GEAR -> {
+                graphics.fill(centerX - unit, centerY - size / 2, centerX + unit, centerY + size / 2, color);
+                graphics.fill(centerX - size / 2, centerY - unit, centerX + size / 2, centerY + unit, color);
+                graphics.fill(centerX - size / 3, centerY - size / 3,
+                        centerX + size / 3, centerY + size / 3, color);
+                graphics.fill(centerX - unit, centerY - unit,
+                        centerX + unit, centerY + unit, UiTheme.BUTTON_FILL);
+            }
+            case THEME -> {
+                graphics.fill(centerX - size / 2, centerY - size / 3,
+                        centerX + size / 3, centerY + size / 3, UiTheme.ACCENT);
+                graphics.fill(centerX - size / 3, centerY - size / 2,
+                        centerX + size / 2, centerY + size / 3, UiTheme.ACCENT);
+                graphics.fill(centerX + size / 6, centerY - size / 3,
+                        centerX + size / 3, centerY - size / 6, color);
+                graphics.fill(centerX - size / 3, centerY - size / 6,
+                        centerX - size / 6, centerY + size / 12, color);
+                graphics.fill(centerX, centerY + size / 12,
+                        centerX + size / 6, centerY + size / 3, UiTheme.TEXT_SECONDARY);
+                graphics.fill(centerX + size / 3, centerY - size / 6,
+                        centerX + size / 2, centerY + size / 3, UiTheme.BUTTON_FILL);
+            }
+            default -> drawIcon(graphics, icon, centerX, centerY, size, color);
+        }
     }
 
     public static void drawModule(GuiGraphicsExtractor graphics, String id, int centerX, int centerY, int size) {

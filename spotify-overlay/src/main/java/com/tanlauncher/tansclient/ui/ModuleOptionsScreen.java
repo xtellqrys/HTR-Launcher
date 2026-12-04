@@ -796,7 +796,6 @@ public final class ModuleOptionsScreen extends Screen {
         UiShape.rounded(graphics, panelLeft, 74, panelLeft + panelWidth, this.height - 46,
                 MenuScale.withAlpha(UiTheme.CARD, opacity + 0.15), 6);
         graphics.fill(panelLeft, 74, panelLeft + panelWidth, 76, TansClient.preferences().themeColor().value());
-        IconTexture.drawBack(graphics, panelLeft + 12, 89, 12);
         UiText.drawTracked(graphics, this.font,
                 UiText.clamp(this.font, module.name().toUpperCase(Locale.ROOT), Math.max(1, panelWidth - 180)),
                 panelLeft + 34, 82, UiTheme.TEXT, 1);

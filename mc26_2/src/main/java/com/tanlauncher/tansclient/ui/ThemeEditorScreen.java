@@ -72,8 +72,9 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
         contentWidth = this.width - 32;
         contentLeft = (this.width - contentWidth) / 2;
         int presetGap = 4;
-        int presetWidth = (contentWidth - 32 - presetGap * 5) / 6;
-        for (int index = 0; index < ThemeRegistry.presets().size() + 1; index++) {
+        int presetCount = ThemeRegistry.presets().size() + 1;
+        int presetWidth = (contentWidth - 32 - presetGap * (presetCount - 1)) / presetCount;
+        for (int index = 0; index < presetCount; index++) {
             String id = index == ThemeRegistry.presets().size()
                     ? ThemeRegistry.CUSTOM_ID
                     : ThemeRegistry.presets().get(index).id();
@@ -86,9 +87,9 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
         updatePresetButtons();
         wheelLeft = contentLeft + 12;
         wheelTop = 120;
-        wheelSize = 84;
-        pickerWidth = 64;
-        pickerHeight = 64;
+        wheelSize = 180;
+        pickerWidth = 152;
+        pickerHeight = 152;
         pickerLeft = wheelLeft + wheelSize + 12;
         pickerTop = wheelTop + (wheelSize - pickerHeight) / 2;
 
