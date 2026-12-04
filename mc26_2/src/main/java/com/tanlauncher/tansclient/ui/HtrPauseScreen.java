@@ -91,10 +91,15 @@ public final class HtrPauseScreen extends Screen {
         graphics.text(this.font, UiTheme.text(SharedConstants.getCurrentVersion().name()),
                 8, this.height - this.font.lineHeight - 4, UiTheme.TEXT_SECONDARY);
         Component wordmark = UiTheme.wordmark();
-        graphics.text(this.font, wordmark,
-                this.width - this.font.width(wordmark) - 8,
-                this.height - UiTheme.WORDMARK_HEIGHT - 8,
-                UiTheme.TEXT_SECONDARY);
+        float wordmarkScale = 0.65F;
+        int wordmarkWidth = Math.round(this.font.width(wordmark) * wordmarkScale);
+        int wordmarkHeight = Math.round(UiTheme.WORDMARK_HEIGHT * wordmarkScale);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(this.width - wordmarkWidth - 8,
+                this.height - wordmarkHeight - 8);
+        graphics.pose().scale(wordmarkScale, wordmarkScale);
+        graphics.text(this.font, wordmark, 0, 0, UiTheme.TEXT_SECONDARY);
+        graphics.pose().popMatrix();
     }
 
     @Override

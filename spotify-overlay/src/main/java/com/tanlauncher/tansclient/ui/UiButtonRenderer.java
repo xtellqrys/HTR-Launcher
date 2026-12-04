@@ -174,6 +174,10 @@ public final class UiButtonRenderer {
                 || screen.getClass().getPackageName().startsWith("com.tanlauncher.tansclient.")) {
             return true;
         }
+        String screenName = screen.getClass().getName();
+        if (screenName.endsWith(".KeyBindsScreen") || screenName.endsWith(".ControlsScreen")) {
+            return true;
+        }
         return supportsThemedScreenChrome(screen)
                 && TansClient.preferences().vanillaUiEnabled().value();
     }

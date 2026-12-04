@@ -151,9 +151,9 @@ public final class IconTexture {
             }
             case THEME -> {
                 graphics.fill(centerX - size / 2, centerY - size / 3,
-                        centerX + size / 3, centerY + size / 3, UiTheme.ACCENT);
+                        centerX + size / 3, centerY + size / 3, color);
                 graphics.fill(centerX - size / 3, centerY - size / 2,
-                        centerX + size / 2, centerY + size / 3, UiTheme.ACCENT);
+                        centerX + size / 2, centerY + size / 3, color);
                 graphics.fill(centerX + size / 6, centerY - size / 3,
                         centerX + size / 3, centerY - size / 6, color);
                 graphics.fill(centerX - size / 3, centerY - size / 6,

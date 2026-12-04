@@ -33,6 +33,7 @@ export function NewsScreen() {
           <li>Profiles use version-specific game folders, so 26.2 mods stay separate from the Default 1.21.11 mods.</li>
           <li>The Mods page follows the active profile and filters Modrinth and CurseForge results for its Minecraft version.</li>
           <li>Updated 26.2 menus, fonts, and loading behavior, and fixed crashes in the Mods and keybind screens.</li>
+          <li>Improved both HTR client versions with visible title icons, consistent accent buttons, readable keybind names, and a smaller pause-menu watermark.</li>
         </ul>
       </section>
       <LauncherNews feedUrl={settings.newsFeedUrl} maxItems={12} />

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.42
+
+### HTR Client UI
+- Keep title-screen icons visible against accent-colored buttons and make disabled buttons more legible.
+- Use consistent rounded accent buttons on Minecraft's Controls screen and translate module keybind names.
+- Reduce the pause-menu watermark and rebuild both embedded client JARs.
+
+### Launcher
+- Add the latest HTR client fixes to the News screen's Recent changes.
+
 ## 1.0.41
 
 ### Launcher Play dashboard

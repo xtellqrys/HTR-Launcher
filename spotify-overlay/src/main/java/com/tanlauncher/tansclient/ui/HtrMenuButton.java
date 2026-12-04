@@ -98,7 +98,8 @@ public final class HtrMenuButton extends Button implements ThemedButtonContent {
                         icon,
                         getX() + width / 2,
                         centerY,
-                        Math.min(18, height - 10)
+                        Math.min(18, height - 10),
+                        UiTheme.TEXT
                 );
             }
             return;

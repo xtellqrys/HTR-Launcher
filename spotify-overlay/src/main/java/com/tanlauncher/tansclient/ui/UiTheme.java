@@ -136,7 +136,7 @@ public final class UiTheme {
         BUTTON_SELECTED_FILL = BUTTON_FILL;
         BUTTON_SELECTED_HOVER_FILL = BUTTON_HOVER_FILL;
         BUTTON_PRESSED_FILL = 0xFF000000 | mix(accent, background, 0.20);
-        BUTTON_DISABLED_FILL = 0xFF000000 | mix(accent, background, 0.62);
+        BUTTON_DISABLED_FILL = 0xFF000000 | mix(accent, background, 0.40);
         BUTTON_BORDER = BUTTON_FILL;
         BUTTON_HOVER_BORDER = BUTTON_HOVER_FILL;
         BUTTON_SELECTED_BORDER = BUTTON_HOVER_FILL;
