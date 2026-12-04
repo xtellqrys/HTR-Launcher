@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.modules.visual.TimeChangerModuleTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:06:15.387Z" hostname="TRISTAN" time="0.002">
-  <properties/>
-  <testcase name="timeWrapsAtTheEndOfTheDay()" classname="com.tanlauncher.tansclient.modules.visual.TimeChangerModuleTest" time="0.001"/>
-  <testcase name="targetTimeProducesExpectedAngularOffset()" classname="com.tanlauncher.tansclient.modules.visual.TimeChangerModuleTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

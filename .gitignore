@@ -23,7 +23,21 @@ access-server/.wrangler/
 
 # Build output
 **/target/
+/.gradle/
+/build/
+/common/.gradle/
+/common/bin/
+/common/build/
+/mc1_21_11/.gradle/
+/mc1_21_11/bin/
+/mc1_21_11/build/
+/mc1_21_11/run/
+/mc26_2/.gradle/
+/mc26_2/bin/
+/mc26_2/build/
+/mc26_2/run/
 spotify-overlay/.gradle/
+spotify-overlay/bin/
 spotify-overlay/build/
 spotify-overlay/run/
 

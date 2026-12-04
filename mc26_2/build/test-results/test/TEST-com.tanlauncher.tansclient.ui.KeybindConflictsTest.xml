@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.tanlauncher.tansclient.ui.KeybindConflictsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-03T13:06:23.685Z" hostname="TRISTAN" time="0.108">
-  <properties/>
-  <testcase name="reportsNoConflictForAUniqueKey()" classname="com.tanlauncher.tansclient.ui.KeybindConflictsTest" time="0.007"/>
-  <testcase name="reportsOnlyOtherMappingsWithTheSameKey()" classname="com.tanlauncher.tansclient.ui.KeybindConflictsTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
