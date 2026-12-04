@@ -24,6 +24,7 @@ export function NewsScreen() {
           <p className="text-caption text-text-muted">A quick summary of the latest updates.</p>
         </div>
         <ul className="list-disc space-y-2 pl-5 text-small text-text-muted">
+          <li>Apply theme-accent buttons across HTR screens, restore the vanilla pause-menu position, and reduce the watermark.</li>
           <li>Closing the launcher window now keeps it running in the system tray, with an explicit tray-menu quit action.</li>
           <li>Recent downloads can be cleared without interrupting active or paused downloads.</li>
           <li>Mod installation dialogs now size their scrollable content to fit the available screen height.</li>

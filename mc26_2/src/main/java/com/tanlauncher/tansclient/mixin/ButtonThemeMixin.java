@@ -61,7 +61,6 @@ public abstract class ButtonThemeMixin {
             return false;
         }
         return button instanceof ThemedButtonContent
-                || button.getClass().getPackageName().startsWith("net.minecraft.")
-                        && UiButtonRenderer.isButtonStyleTarget(MinecraftScreenAdapter.getScreen(client));
+                || UiButtonRenderer.isButtonStyleTarget(MinecraftScreenAdapter.getScreen(client));
     }
 }

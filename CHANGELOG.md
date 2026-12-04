@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.43
+
+### HTR Client UI
+- Apply theme-accent button styling across HTR screens.
+- Restore the vanilla pause-menu position and reduce the watermark size.
+- Refresh the embedded 1.21.11 and 26.2 client JARs and manifest checksums.
+
 ## 1.0.42
 
 ### HTR Client UI

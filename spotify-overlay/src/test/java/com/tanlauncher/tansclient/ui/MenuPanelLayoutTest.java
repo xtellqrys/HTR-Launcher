@@ -46,7 +46,7 @@ class MenuPanelLayoutTest {
     }
 
     @Test
-    void pauseMenuStartsNearTheTopAndStaysAboveTheFooter() {
+    void pauseMenuUsesVanillaTopPositionAndStaysAboveTheFooter() {
         int fontHeight = 9;
         int footerHeight = fontHeight + 4;
 
@@ -56,10 +56,12 @@ class MenuPanelLayoutTest {
             int menuTop = HtrPauseScreen.menuTop(
                     screenHeight, fontHeight, buttonHeight, gap);
             int groupBottom = menuTop + buttonHeight * 6 + gap * 5;
+            int maximumTop = Math.max(0, screenHeight - footerHeight
+                    - buttonHeight * 6 - gap * 5);
 
             assertTrue(menuTop - fontHeight - gap >= 0);
             assertTrue(groupBottom <= screenHeight - footerHeight);
-            assertTrue(menuTop <= fontHeight + gap + 12);
+            assertEquals(Math.min(screenHeight / 4 + 48, maximumTop), menuTop);
         }
     }
 

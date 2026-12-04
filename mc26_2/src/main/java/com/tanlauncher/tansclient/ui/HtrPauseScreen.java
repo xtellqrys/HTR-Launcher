@@ -91,7 +91,7 @@ public final class HtrPauseScreen extends Screen {
         graphics.text(this.font, UiTheme.text(SharedConstants.getCurrentVersion().name()),
                 8, this.height - this.font.lineHeight - 4, UiTheme.TEXT_SECONDARY);
         Component wordmark = UiTheme.wordmark();
-        float wordmarkScale = 0.65F;
+        float wordmarkScale = 0.35F;
         int wordmarkWidth = Math.round(this.font.width(wordmark) * wordmarkScale);
         int wordmarkHeight = Math.round(UiTheme.WORDMARK_HEIGHT * wordmarkScale);
         graphics.pose().pushMatrix();
@@ -111,7 +111,7 @@ public final class HtrPauseScreen extends Screen {
         int footerHeight = fontHeight + 4;
         int buttonGroupHeight = buttonHeight * 6 + gap * 5;
         int maxTop = Math.max(0, screenHeight - footerHeight - buttonGroupHeight);
-        int preferredTop = fontHeight + gap + 12;
+        int preferredTop = screenHeight / 4 + 48;
         return Math.min(preferredTop, maxTop);
     }
 

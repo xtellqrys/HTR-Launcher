@@ -62,7 +62,6 @@ public abstract class ButtonThemeMixin {
 
     private static boolean htr$shouldUseThemedRenderer(AbstractButton button, Minecraft client) {
         return button instanceof ThemedButtonContent
-                || button.getClass().getPackageName().startsWith("net.minecraft.")
-                && UiButtonRenderer.isButtonStyleTarget(client.screen);
+                || UiButtonRenderer.isButtonStyleTarget(client.screen);
     }
 }
