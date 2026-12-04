@@ -20,8 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class KeybindManagerScreen extends Screen {
-    private static final int ROW_HEIGHT = 34;
-    private static final int HEADER_HEIGHT = 30;
+    private static final int ROW_HEIGHT = 28;
+    private static final int HEADER_HEIGHT = 24;
 
     private final Screen parent;
     private final List<Binding> globalBindings = new ArrayList<>();
@@ -51,7 +51,7 @@ public final class KeybindManagerScreen extends Screen {
 
     @Override
     protected void init() {
-        UiMetrics.setVirtualViewport(this);
+        UiMetrics.setMenuViewport(this);
         globalBindings.clear();
         moduleToggleBindings.clear();
         moduleActionBindings.clear();
@@ -71,8 +71,8 @@ public final class KeybindManagerScreen extends Screen {
 
         panelWidth = Math.min(640, this.width - UiMetrics.PANEL_MARGIN * 2);
         panelLeft = (this.width - panelWidth) / 2;
-        viewportTop = 118;
-        viewportBottom = this.height - 60;
+        viewportTop = 108;
+        viewportBottom = this.height - 48;
         rowLeft = panelLeft + HtrMenuSpacing.MD;
         int contentWidth = panelWidth - HtrMenuSpacing.MD * 2;
         resetWidth = 52;

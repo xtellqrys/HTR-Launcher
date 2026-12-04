@@ -38,9 +38,9 @@ import java.util.Map;
 import java.util.Objects;
 
 public final class ModuleOptionsScreen extends Screen {
-    private static final int ROW_HEIGHT = 14;
-    private static final int ROW_GAP = 2;
-    private static final int SECTION_HEADER_HEIGHT = 14;
+    private static final int ROW_HEIGHT = 18;
+    private static final int ROW_GAP = 3;
+    private static final int SECTION_HEADER_HEIGHT = 16;
 
     private final Screen parent;
     private final Module module;
@@ -818,7 +818,7 @@ public final class ModuleOptionsScreen extends Screen {
                         + (row.description().isBlank() ? "" : "\n" + row.description()));
             }
             graphics.drawString(this.font, UiTheme.text(UiText.clamp(
-                            this.font, row.label(), Math.max(20, rowWidth - 92))),
+                            this.font, row.label(), settingLabelWidth(row))),
                     left + 2, top + 3, UiTheme.TEXT, false);
             if (row.setting() instanceof NumberSetting numberSetting) {
                 int trackLeft = numberTrackLeft(row);
@@ -1066,6 +1066,29 @@ public final class ModuleOptionsScreen extends Screen {
 
     private int numberTrackRight(SettingWidgets row) {
         return Math.max(numberTrackLeft(row) + 12, row.layoutLeft() + row.layoutWidth() - 42);
+    }
+
+    private int settingLabelWidth(SettingWidgets row) {
+        int width = row.layoutWidth();
+        if (row.keybind() != null) {
+            return Math.max(1, width - 80);
+        }
+        if (row.setting() instanceof NumberSetting) {
+            return Math.max(1, numberTrackLeft(row) - row.layoutLeft() - HtrMenuSpacing.SM);
+        }
+        if (row.setting() instanceof BooleanSetting) {
+            return Math.max(1, width - 42);
+        }
+        if (row.setting() instanceof EnumSetting<?>) {
+            return Math.max(1, width - 88);
+        }
+        if (row.setting() instanceof ColorSetting) {
+            return Math.max(1, width - 156);
+        }
+        if (row.setting() instanceof StringSetting || row.setting() instanceof StringListSetting) {
+            return Math.max(1, width - 170);
+        }
+        return Math.max(1, width - 24);
     }
 
     @Override

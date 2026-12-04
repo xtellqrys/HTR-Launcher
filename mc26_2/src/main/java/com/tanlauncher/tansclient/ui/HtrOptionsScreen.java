@@ -8,7 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 
-public final class HtrOptionsScreen extends Screen {
+public final class HtrOptionsScreen extends MenuScaledScreen {
     private final Screen parent;
 
     public HtrOptionsScreen(Screen parent) {
@@ -17,7 +17,7 @@ public final class HtrOptionsScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    protected void initMenu() {
         Minecraft client = Minecraft.getInstance();
         HtrScreenChrome.Panel panel = HtrScreenChrome.layout(
                 this.width, this.height, 560, 300);
@@ -69,8 +69,18 @@ public final class HtrOptionsScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        prepareMenuBackground(graphics);
+        beginMenuContent(graphics);
         HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
                 560, 300, "HTR SETTINGS", "CLIENT, THEME, AND GAME UI");
+        endMenuContent(graphics);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        beginMenuContent(graphics);
+        super.extractRenderState(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), partialTick);
+        endMenuContent(graphics);
     }
 
     @Override

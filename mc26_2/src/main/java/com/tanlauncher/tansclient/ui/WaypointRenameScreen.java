@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.Objects;
 
-public final class WaypointRenameScreen extends Screen {
+public final class WaypointRenameScreen extends MenuScaledScreen {
     private final Screen parent;
     private final WaypointStore store;
     private final Waypoint waypoint;
@@ -30,7 +30,7 @@ public final class WaypointRenameScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    protected void initMenu() {
         int left = this.width / 2 - 150;
         int top = this.height / 2 - 45;
         nameBox = new EditBox(this.font, left, top + 26, 300, 20, Component.literal("Waypoint name"));
@@ -54,8 +54,16 @@ public final class WaypointRenameScreen extends Screen {
     }
 
     @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        prepareMenuBackground(graphics);
+    }
+
+    @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, 0xCC));
+        beginMenuContent(graphics);
+        HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
+                UiMetrics.MENU_VIRTUAL_WIDTH, UiMetrics.MENU_VIRTUAL_HEIGHT,
+                "WAYPOINT", "RENAME LOCATION");
         int left = this.width / 2 - 160;
         int top = this.height / 2 - 55;
         graphics.fill(left, top, left + 320, top + 102, UiTheme.PANEL);
@@ -64,7 +72,8 @@ public final class WaypointRenameScreen extends Screen {
         if (!errorMessage.isBlank()) {
             graphics.text(this.font, errorMessage, left + 12, top + 84, UiTheme.DANGER);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), delta);
+        endMenuContent(graphics);
     }
 
     @Override

@@ -1051,8 +1051,8 @@ public final class ModuleMenuScreen extends Screen {
 
     private int calculateCardHeight() {
         int viewportHeight = Math.max(1, this.height - CONTENT_TOP - CONTENT_BOTTOM);
-        int heightForThreeRows = (viewportHeight - CARD_GAP * 2) / 3;
-        return Math.max(UiMetrics.CARD_MIN_HEIGHT, Math.min(MAX_CARD_HEIGHT, heightForThreeRows));
+        int heightForTwoRows = (viewportHeight - CARD_GAP) / 2;
+        return Math.max(UiMetrics.CARD_MIN_HEIGHT, Math.min(MAX_CARD_HEIGHT, heightForTwoRows));
     }
 
     private int moduleGridWidth() {
@@ -1064,7 +1064,7 @@ public final class ModuleMenuScreen extends Screen {
     }
 
     private int cardTextGap() {
-        return cardHeight >= 88 ? HtrMenuSpacing.SM : HtrMenuSpacing.XS;
+        return HtrMenuSpacing.XS;
     }
 
     private int cardIconSize() {

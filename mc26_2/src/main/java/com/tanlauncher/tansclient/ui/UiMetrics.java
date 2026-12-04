@@ -35,8 +35,8 @@ public final class UiMetrics {
     public static final int SPACE_5 = 24;
     public static final int SPACE_6 = 32;
     public static final int SPACE_7 = 48;
-    public static final int CARD_MIN_HEIGHT = 76;
-    public static final int CARD_MAX_HEIGHT = 84;
+    public static final int CARD_MIN_HEIGHT = 88;
+    public static final int CARD_MAX_HEIGHT = 96;
     public static final int CARD_DESCRIPTION_LINES = 2;
     public static final int CARD_SCROLLBAR_WIDTH = 4;
     public static final int TEXT_MINIMUM_SCALE_PERCENT = 80;

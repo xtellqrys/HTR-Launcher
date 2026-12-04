@@ -93,7 +93,8 @@ public final class HtrMenuButton extends Button implements ThemedButtonContent {
         if (showIcon) {
             int iconSize = compact ? Math.min(20, height - 8) : 14;
             int iconX = compact ? getX() + width / 2 : getX() + 24;
-            IconTexture.drawIcon(graphics, icon, iconX, getY() + height / 2, iconSize);
+            IconTexture.drawIcon(graphics, icon, iconX, getY() + height / 2, iconSize,
+                    compact ? UiTheme.TEXT : UiTheme.ACCENT);
         }
         if (!compact) {
             UiButtonRenderer.drawWidgetLabel(graphics, this, getMessage(),

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
-public final class BackgroundEditorScreen extends Screen {
+public final class BackgroundEditorScreen extends MenuScaledScreen {
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static final int ROW_HEIGHT = 20;
 
@@ -64,21 +64,20 @@ public final class BackgroundEditorScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    protected void initMenu() {
         page = requestedPage;
         imageFiles.clear();
         imageFiles.addAll(BackgroundManager.imageFiles());
-        panelWidth = Math.max(1, Math.min(620, this.width - 32));
+        panelWidth = this.width - 8;
         panelLeft = (this.width - panelWidth) / 2;
-        boolean compact = panelWidth < 580;
         previewLeft = panelLeft + 16;
-        previewTop = 118;
-        previewWidth = compact ? panelWidth - 32 : 260;
-        previewHeight = compact ? 72 : 136;
-        imageListLeft = compact ? panelLeft + 16 : previewLeft + previewWidth + 16;
-        imageListTop = compact ? previewTop + previewHeight + 10 : previewTop;
-        imageListWidth = compact ? panelWidth - 32 : panelWidth - previewWidth - 48;
-        visibleRows = compact ? 2 : 4;
+        previewTop = 116;
+        previewWidth = Math.min(190, (panelWidth - 48) / 2);
+        previewHeight = 80;
+        imageListLeft = previewLeft + previewWidth + 16;
+        imageListTop = 106;
+        imageListWidth = panelWidth - (imageListLeft - panelLeft) - 16;
+        visibleRows = 2;
 
         addTypeButton(BackgroundConfig.Type.GRADIENT, "GRADIENT", 0);
         addTypeButton(BackgroundConfig.Type.IMAGE, "CUSTOM IMAGE", 1);
@@ -135,22 +134,22 @@ public final class BackgroundEditorScreen extends Screen {
                 .bounds(imageListLeft, folderY + 22, imageListWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                 .build());
 
-        int controlsY = Math.max(previewTop + previewHeight + 16, folderY + 48);
+        int controlsY = 210;
         addFitButton(BackgroundConfig.FitMode.COVER, "COVER", 0, controlsY);
         addFitButton(BackgroundConfig.FitMode.CONTAIN, "CONTAIN", 1, controlsY);
         addFitButton(BackgroundConfig.FitMode.STRETCH, "STRETCH", 2, controlsY);
-        int animationY = controlsY + 25;
+        int animationY = controlsY + 22;
         addAnimationButton(BackgroundConfig.AnimationStyle.ORBS, "ORB GLOW", 0, animationY);
         addAnimationButton(BackgroundConfig.AnimationStyle.PARTICLES, "DRIFTING PARTICLES", 1, animationY);
         addAnimationButton(BackgroundConfig.AnimationStyle.AURORA, "AURORA", 2, animationY);
 
         sliderLeft = panelLeft + 16;
-        sliderWidth = Math.max(1, panelWidth - 32);
-        blurSliderY = animationY + 40;
-        dimSliderY = blurSliderY + 27;
-        speedSliderY = dimSliderY + 27;
+        sliderWidth = Math.max(1, (panelWidth - 48) / 3);
+        blurSliderY = 279;
+        dimSliderY = blurSliderY;
+        speedSliderY = blurSliderY;
         addRenderableWidget(Button.builder(UiTheme.text("BACK"), button -> onClose())
-                .bounds(panelLeft + panelWidth - 96, this.height - 34, 80, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(panelLeft + panelWidth - 76, 16, 60, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                 .build());
         updateImageButtons();
         updateSelectionLabels();
@@ -328,10 +327,20 @@ public final class BackgroundEditorScreen extends Screen {
         return cause;
     }
 
-    private void updateSlider(double mouseX) {
-        double progress = clamp((mouseX - sliderLeft) / sliderWidth, 0.0, 1.0);
+    private int sliderLeft(SliderTarget target) {
+        int index = switch (target) {
+            case BLUR -> 0;
+            case DIM -> 1;
+            case SPEED -> 2;
+            case NONE -> 0;
+        };
+        return sliderLeft + index * (sliderWidth + 12);
+    }
+
+    private void updateSlider(double mouseX, SliderTarget target) {
+        double progress = clamp((mouseX - sliderLeft(target)) / sliderWidth, 0.0, 1.0);
         BackgroundConfig current = BackgroundManager.config();
-        switch (sliderTarget) {
+        switch (target) {
             case BLUR -> BackgroundManager.update(current.withBlur((int) Math.round(progress * 30)));
             case DIM -> BackgroundManager.update(current.withDim((int) Math.round(progress * 100)));
             case SPEED -> BackgroundManager.update(current.withSpeedPercent(
@@ -345,46 +354,57 @@ public final class BackgroundEditorScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && inSlider(event.x(), event.y(), blurSliderY)) {
+    protected boolean handleMouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && inSlider(event.x(), event.y(), SliderTarget.BLUR, blurSliderY)) {
             sliderTarget = SliderTarget.BLUR;
-            updateSlider(event.x());
+            updateSlider(event.x(), sliderTarget);
             return true;
         }
-        if (event.button() == 0 && inSlider(event.x(), event.y(), dimSliderY)) {
+        if (event.button() == 0 && inSlider(event.x(), event.y(), SliderTarget.DIM, dimSliderY)) {
             sliderTarget = SliderTarget.DIM;
-            updateSlider(event.x());
+            updateSlider(event.x(), sliderTarget);
             return true;
         }
-        if (event.button() == 0 && inSlider(event.x(), event.y(), speedSliderY)) {
+        if (event.button() == 0 && inSlider(event.x(), event.y(), SliderTarget.SPEED, speedSliderY)) {
             sliderTarget = SliderTarget.SPEED;
-            updateSlider(event.x());
+            updateSlider(event.x(), sliderTarget);
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.handleMouseClicked(event, doubleClick);
     }
 
-    private boolean inSlider(double mouseX, double mouseY, int y) {
-        return mouseX >= sliderLeft && mouseX <= sliderLeft + sliderWidth
+    private boolean inSlider(double mouseX, double mouseY, SliderTarget target, int y) {
+        int left = sliderLeft(target);
+        return mouseX >= left && mouseX <= left + sliderWidth
                 && mouseY >= y - 5 && mouseY <= y + 7;
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+    protected boolean handleMouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (sliderTarget != SliderTarget.NONE) {
-            updateSlider(event.x());
+            updateSlider(event.x(), sliderTarget);
             return true;
         }
-        return super.mouseDragged(event, dragX, dragY);
+        return super.handleMouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    protected boolean handleMouseReleased(MouseButtonEvent event) {
         if (sliderTarget != SliderTarget.NONE) {
             sliderTarget = SliderTarget.NONE;
             return true;
         }
-        return super.mouseReleased(event);
+        return super.handleMouseReleased(event);
+    }
+
+    @Override
+    public void extractBackground(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            float delta
+    ) {
+        prepareMenuBackground(graphics);
     }
 
     @Override
@@ -394,14 +414,10 @@ public final class BackgroundEditorScreen extends Screen {
             int mouseY,
             float delta
     ) {
-        graphics.fill(0, 0, this.width, this.height, UiTheme.BACKDROP);
-        UiShape.rounded(graphics, panelLeft - 8, 30, panelLeft + panelWidth + 8,
-                this.height - 20, UiTheme.BORDER, UiTheme.RADIUS_LARGE);
-        UiShape.rounded(graphics, panelLeft - 7, 31, panelLeft + panelWidth + 7,
-                this.height - 21, UiTheme.PANEL, Math.max(2, UiTheme.RADIUS_LARGE - 1));
-        graphics.text(this.font, UiTheme.text("BACKGROUND"), panelLeft + 16, 43, UiTheme.TEXT);
-        graphics.text(this.font, UiTheme.text("Used on the title screen and loading screens only."),
-                panelLeft + 16, 62, UiTheme.TEXT_SECONDARY);
+        beginMenuContent(graphics);
+        HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
+                UiMetrics.MENU_VIRTUAL_WIDTH, UiMetrics.MENU_VIRTUAL_HEIGHT,
+                "TITLE / LOADING BACKGROUND", "ANIMATED BACKDROP AND IMAGE LIBRARY");
 
         BackgroundConfig current = BackgroundManager.config();
         if (!current.equals(displayedConfig)) {
@@ -427,45 +443,49 @@ public final class BackgroundEditorScreen extends Screen {
             int pages = Math.max(1, (imageFiles.size() + visibleRows - 1) / visibleRows);
             graphics.text(this.font, UiTheme.text((page + 1) + " / " + pages),
                     imageListLeft + imageListWidth - 68, imageListTop, UiTheme.TEXT_MUTED);
-            graphics.text(this.font, UiTheme.text("Place images in config/tansclient/backgrounds/"),
-                    imageListLeft, imageListTop + visibleRows * ROW_HEIGHT + 1, UiTheme.TEXT_MUTED);
         }
 
-        drawSlider(graphics, "BLUR", blurSliderY, current.blur() / 30.0,
+        drawSlider(graphics, "BLUR", sliderLeft(SliderTarget.BLUR), blurSliderY, current.blur() / 30.0,
                 current.blur() + " px");
-        drawSlider(graphics, "DIM", dimSliderY, current.dim() / 100.0,
+        drawSlider(graphics, "DIM", sliderLeft(SliderTarget.DIM), dimSliderY, current.dim() / 100.0,
                 current.dim() + "%");
-        drawSlider(graphics, "ANIMATION SPEED", speedSliderY,
+        drawSlider(graphics, "ANIMATION SPEED", sliderLeft(SliderTarget.SPEED), speedSliderY,
                 (current.speedPercent() - 25) / 175.0,
                 String.format(java.util.Locale.ROOT, "%.2fx", current.speedPercent() / 100.0));
 
         String status = !folderError.isBlank() ? folderError : BackgroundManager.status();
         if (!status.isBlank()) {
-            graphics.text(this.font, UiTheme.text(status), panelLeft + 16, this.height - 52,
-                    status.startsWith("Could not") || status.startsWith("Image unavailable")
-                            ? UiTheme.DANGER : UiTheme.TEXT_SECONDARY);
+            List<String> statusLines = UiText.wrap(this.font, status, previewWidth, 2);
+            for (int index = 0; index < statusLines.size(); index++) {
+                graphics.text(this.font, UiTheme.text(statusLines.get(index)),
+                        previewLeft, previewTop + previewHeight + 10 + index * this.font.lineHeight,
+                        status.startsWith("Could not") || status.startsWith("Image unavailable")
+                                ? UiTheme.DANGER : UiTheme.TEXT_SECONDARY);
+            }
         }
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), delta);
+        endMenuContent(graphics);
     }
 
     private void drawSlider(
             GuiGraphicsExtractor graphics,
             String label,
+            int left,
             int y,
             double progress,
             String value
     ) {
-        graphics.text(this.font, UiTheme.text(label), sliderLeft, y - 13, UiTheme.TEXT_SECONDARY);
+        graphics.text(this.font, UiTheme.text(label), left, y - 13, UiTheme.TEXT_SECONDARY);
         graphics.text(this.font, UiTheme.text(value),
-                sliderLeft + sliderWidth - this.font.width(value), y - 13, UiTheme.TEXT);
-        UiShape.rounded(graphics, sliderLeft, y, sliderLeft + sliderWidth, y + 5,
+                left + sliderWidth - this.font.width(value), y - 13, UiTheme.TEXT);
+        UiShape.rounded(graphics, left, y, left + sliderWidth, y + 5,
                 UiTheme.CARD, UiTheme.RADIUS_SMALL);
         int fillWidth = (int) Math.round(sliderWidth * progress);
         if (fillWidth > 0) {
-            UiShape.rounded(graphics, sliderLeft, y, sliderLeft + fillWidth, y + 5,
+            UiShape.rounded(graphics, left, y, left + fillWidth, y + 5,
                     UiTheme.ACCENT, UiTheme.RADIUS_SMALL);
         }
-        int marker = sliderLeft + (int) Math.round(sliderWidth * progress);
+        int marker = left + (int) Math.round(sliderWidth * progress);
         UiShape.rounded(graphics, marker - 3, y - 2, marker + 4, y + 8,
                 UiTheme.TEXT, UiTheme.RADIUS_SMALL);
     }

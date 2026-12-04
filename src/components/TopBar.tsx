@@ -32,7 +32,8 @@ export function TopBar() {
   const [expandedAccountActionsId, setExpandedAccountActionsId] = React.useState<string | null>(null);
   const [pendingRemoveAccountId, setPendingRemoveAccountId] = React.useState<string | null>(null);
   // [FIXED] Use Tauri's window API instead of unregistered invoke commands.
-  const currentWindow = isTauri() ? getCurrentWindow() : null;
+  const currentWindow = React.useMemo(() => isTauri() ? getCurrentWindow() : null, []);
+  const windowRestoreAttempted = React.useRef(false);
   const activeAccount = accounts.find((account) => account.id === activeAccountId);
   const statusLabel = !isOnline
     ? 'Offline'
@@ -102,6 +103,8 @@ export function TopBar() {
     let resizeTimeout: number | undefined;
     let active = true;
     const restoreWindow = async () => {
+      if (windowRestoreAttempted.current) return;
+      windowRestoreAttempted.current = true;
       try {
         const savedWindow = useAppStore.getState().settings.window;
         if (savedWindow.isMaximized) {
@@ -160,6 +163,7 @@ export function TopBar() {
     addLog,
     currentWindow,
     updateSettings,
+    windowRestoreAttempted,
   ]);
 
   React.useEffect(() => {

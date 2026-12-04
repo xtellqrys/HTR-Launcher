@@ -13,11 +13,11 @@ import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
 
-public final class UiPreferencesScreen extends Screen {
+public final class UiPreferencesScreen extends MenuScaledScreen {
     private static final int PANEL_WIDTH = 520;
     private static final int PANEL_HEIGHT = 350;
     private static final int CONTROL_WIDTH = 220;
-    private static final int ROW_GAP = 26;
+    private static final int ROW_GAP = 20;
 
     private final Screen parent;
     private final boolean advancedOpen;
@@ -36,9 +36,9 @@ public final class UiPreferencesScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    protected void initMenu() {
         panel = HtrScreenChrome.layout(this.width, this.height, PANEL_WIDTH, PANEL_HEIGHT);
-        contentTop = panel.top() + 76;
+        contentTop = panel.top() + 78;
         controlLeft = panel.left() + panel.width() - CONTROL_WIDTH - UiTheme.SPACE_3;
         int controlWidth = Math.min(CONTROL_WIDTH, panel.width() - UiTheme.SPACE_4 * 2);
         ClientPreferences preferences = TansClient.preferences();
@@ -120,7 +120,7 @@ public final class UiPreferencesScreen extends Screen {
                 .build());
         }
         addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
-                .bounds(panel.left() + panel.width() - 96, panel.top() + panel.height() - 36,
+                .bounds(panel.left() + panel.width() - 96, panel.top() + panel.height() - 26,
                         76, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
@@ -131,6 +131,7 @@ public final class UiPreferencesScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        prepareMenuBackground(graphics);
     }
 
     private void adjust(NumberSetting setting, int direction) {
@@ -145,6 +146,7 @@ public final class UiPreferencesScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        beginMenuContent(graphics);
         panel = HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
                 PANEL_WIDTH, PANEL_HEIGHT, "HTR GAME UI", "APPEARANCE, ACCESSIBILITY, AND MENU LAYOUT");
         String[] labels = {
@@ -163,7 +165,8 @@ public final class UiPreferencesScreen extends Screen {
             graphics.text(this.font, UiTheme.text(labels[index]),
                     panel.left() + UiTheme.SPACE_4, rowY(index) + UiTheme.SPACE_2, UiTheme.TEXT_SECONDARY);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), delta);
+        endMenuContent(graphics);
     }
 
     @Override

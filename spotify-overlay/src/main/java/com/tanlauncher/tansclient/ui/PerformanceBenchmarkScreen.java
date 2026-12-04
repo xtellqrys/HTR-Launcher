@@ -13,7 +13,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 
-public final class PerformanceBenchmarkScreen extends Screen {
+public final class PerformanceBenchmarkScreen extends MenuScaledScreen {
     private final Screen parent;
     private int panelLeft;
     private int panelWidth;
@@ -25,10 +25,17 @@ public final class PerformanceBenchmarkScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        panelWidth = Math.min(600, this.width - 32);
+    protected void initMenu() {
+        panelWidth = Math.min(450, this.width - 40);
         panelLeft = (this.width - panelWidth) / 2;
-        int buttonY = this.height - 46;
+        int buttonY = this.height - 34;
+        int buttonGap = 8;
+        int startWidth = 148;
+        int cancelWidth = 66;
+        int clearWidth = 96;
+        int backWidth = 62;
+        int controlsWidth = startWidth + cancelWidth + clearWidth + backWidth + buttonGap * 3;
+        int controlsLeft = panelLeft + (panelWidth - controlsWidth) / 2;
         Button startButton = Button.builder(Component.literal("Start 30-second test"), button -> {
                     if (TansClient.startPerformanceBenchmark()) {
                         Minecraft.getInstance().setScreen(null);
@@ -36,7 +43,7 @@ public final class PerformanceBenchmarkScreen extends Screen {
                         status = "Join a Minecraft world before starting the test.";
                     }
                 })
-                .bounds(panelLeft, buttonY, 180, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(controlsLeft, buttonY, startWidth, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         startButton.active = Minecraft.getInstance().player != null
                 && WaypointStore.currentContext(Minecraft.getInstance()).isPresent()
@@ -46,7 +53,8 @@ public final class PerformanceBenchmarkScreen extends Screen {
                     TansClient.performanceBenchmark().cancel();
                     status = "Benchmark cancelled.";
                 })
-                .bounds(panelLeft + 188, buttonY, 84, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(controlsLeft + startWidth + buttonGap, buttonY,
+                        cancelWidth, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         cancelButton.active = TansClient.performanceBenchmark().isArmed();
         addRenderableWidget(cancelButton);
@@ -58,26 +66,28 @@ public final class PerformanceBenchmarkScreen extends Screen {
                         status = "Could not clear results: " + error.getMessage();
                     }
                 })
-                .bounds(panelLeft + 280, buttonY, 112, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(controlsLeft + startWidth + cancelWidth + buttonGap * 2, buttonY,
+                        clearWidth, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(Component.literal("Back"), button -> onClose())
-                .bounds(panelLeft + panelWidth - 82, buttonY, 82, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(controlsLeft + startWidth + cancelWidth + clearWidth + buttonGap * 3,
+                        buttonY, backWidth, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, 0x99));
-        UiShape.rounded(graphics, panelLeft - 12, 38, panelLeft + panelWidth + 12,
-                this.height - 30, UiTheme.BORDER, UiTheme.RADIUS_LARGE);
-        UiShape.rounded(graphics, panelLeft - 11, 39, panelLeft + panelWidth + 11,
-                this.height - 31, UiTheme.PANEL, Math.max(2, UiTheme.RADIUS_LARGE - 1));
-        graphics.drawString(this.font, "HTR FPS benchmark", panelLeft, 58, UiTheme.TEXT);
-        graphics.drawString(this.font,
-                "Measures rendered world frames for 30 seconds; menus and loading pauses are excluded.",
-                panelLeft, 80, UiTheme.TEXT_SECONDARY);
-        graphics.drawString(this.font,
-                "For a fair comparison, use the same world, location, render distance, and graphics settings.",
+        beginMenuContent(graphics);
+        HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
+                UiMetrics.MENU_VIRTUAL_WIDTH, UiMetrics.MENU_VIRTUAL_HEIGHT,
+                "HTR FPS BENCHMARK", "COMPARE GAMEPLAY PERFORMANCE");
+        graphics.drawString(this.font, UiTheme.text(UiText.clamp(this.font,
+                        "Measures rendered world frames for 30 seconds; menus and loading pauses are excluded.",
+                        panelWidth)),
+                panelLeft, 82, UiTheme.TEXT_SECONDARY);
+        graphics.drawString(this.font, UiTheme.text(UiText.clamp(this.font,
+                        "Use the same world, location, render distance, and graphics settings.",
+                        panelWidth)),
                 panelLeft, 96, UiTheme.TEXT_MUTED);
 
         FrameBenchmark benchmark = TansClient.performanceBenchmark();
@@ -86,36 +96,44 @@ public final class PerformanceBenchmarkScreen extends Screen {
                     ? String.format(Locale.ROOT, "Test in progress: %.0f%%. Close this menu to resume sampling.",
                             benchmark.progress() * 100)
                     : "Test ready; return to the same world. Sampling starts on its next rendered frame.";
-            graphics.drawString(this.font, state, panelLeft, 132, UiTheme.ACCENT);
+            graphics.drawString(this.font, UiTheme.text(UiText.clamp(this.font, state, panelWidth)),
+                    panelLeft, 116, UiTheme.ACCENT);
         } else {
-            graphics.drawString(this.font,
-                    "Start the test to return to the world. The timer begins with gameplay rendering.",
-                    panelLeft, 132, UiTheme.TEXT_SECONDARY);
+            graphics.drawString(this.font, UiTheme.text(UiText.clamp(this.font,
+                            "Start the test to return to the world. Sampling begins during gameplay.",
+                            panelWidth)),
+                    panelLeft, 116, UiTheme.TEXT_SECONDARY);
         }
 
         List<FrameBenchmark.Snapshot> results = TansClient.performanceHistory();
-        graphics.drawString(this.font, "Recent results", panelLeft, 172, UiTheme.TEXT);
+        graphics.drawString(this.font, UiTheme.text("Recent results"), panelLeft, 144, UiTheme.TEXT);
         if (results.isEmpty()) {
-            graphics.drawString(this.font, "No benchmark results yet.", panelLeft, 196, UiTheme.TEXT_MUTED);
+            graphics.drawString(this.font, UiTheme.text("No benchmark results yet."),
+                    panelLeft, 162, UiTheme.TEXT_MUTED);
         } else {
-            int rowY = 196;
-            for (int index = 0; index < results.size(); index++) {
+            int rowY = 162;
+            for (int index = 0; index < Math.min(2, results.size()); index++) {
                 FrameBenchmark.Snapshot result = results.get(index);
-                graphics.drawString(this.font, (index == 0 ? "Latest" : "Previous") + " · " + result.context(),
+                graphics.drawString(this.font, UiTheme.text(UiText.clamp(this.font,
+                                (index == 0 ? "Latest" : "Previous") + " · " + result.context(),
+                                panelWidth)),
                         panelLeft, rowY, UiTheme.TEXT_SECONDARY);
-                graphics.drawString(this.font, String.format(Locale.ROOT,
-                                "Average %.1f FPS  |  1%% low %.1f FPS  |  %.1f sec  |  %,d frames",
+                graphics.drawString(this.font, UiTheme.text(UiText.clamp(this.font, String.format(Locale.ROOT,
+                                "Avg %.1f FPS | 1%% low %.1f FPS | %.1f sec | %,d frames",
                                 result.averageFps(), result.onePercentLowFps(),
                                 result.measuredMillis() / 1000.0, result.frameCount()),
-                        panelLeft + 10, rowY + 16, UiTheme.TEXT_MUTED);
-                rowY += 48;
+                                panelWidth - 10)),
+                        panelLeft + 10, rowY + 12, UiTheme.TEXT_MUTED);
+                rowY += 36;
             }
         }
         if (!status.isBlank()) {
-            graphics.drawString(this.font, status, panelLeft, this.height - 72,
+            graphics.drawString(this.font, UiTheme.text(UiText.clamp(this.font, status, panelWidth)),
+                    panelLeft, this.height - 54,
                     status.startsWith("Could not") ? UiTheme.DANGER : UiTheme.TEXT_SECONDARY);
         }
-        super.render(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), delta);
+        endMenuContent(graphics);
     }
 
     @Override

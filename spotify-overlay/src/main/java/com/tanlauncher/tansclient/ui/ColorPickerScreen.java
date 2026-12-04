@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 import java.util.Objects;
 
-public final class ColorPickerScreen extends Screen {
+public final class ColorPickerScreen extends MenuScaledScreen {
     private final Screen parent;
     private final ColorSetting setting;
     private final Runnable save;
@@ -27,7 +27,7 @@ public final class ColorPickerScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    protected void initMenu() {
         int panelWidth = Math.min(420, this.width - 24);
         int left = (this.width - panelWidth) / 2;
         int top = (this.height - 220) / 2;
@@ -62,7 +62,10 @@ public final class ColorPickerScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.BG, 0xB8));
+        beginMenuContent(graphics);
+        HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
+                UiMetrics.MENU_VIRTUAL_WIDTH, UiMetrics.MENU_VIRTUAL_HEIGHT,
+                "COLOR PICKER", "SELECT A COLOR OR ENTER A HEX VALUE");
         int panelWidth = Math.min(420, this.width - 24);
         int left = (this.width - panelWidth) / 2;
         int top = (this.height - 220) / 2;
@@ -76,7 +79,8 @@ public final class ColorPickerScreen extends Screen {
         if (!errorMessage.isBlank()) {
             graphics.drawString(this.font, errorMessage, left + 18, top + 151, UiTheme.DANGER);
         }
-        super.render(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), delta);
+        endMenuContent(graphics);
     }
 
     @Override

@@ -36,7 +36,7 @@ public final class UiScreenTheme {
     private static void applyBackground(GuiGraphics graphics, boolean requestBlur) {
         Minecraft client = Minecraft.getInstance();
         if (client.screen instanceof ModuleMenuScreen || client.screen instanceof ModuleOptionsScreen) {
-            if (requestBlur && client.level == null) {
+            if (requestBlur) {
                 blurBackgroundIfEnabled(graphics);
             }
             return;

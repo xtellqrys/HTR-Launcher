@@ -41,7 +41,7 @@ import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletableFuture;
 
-public final class InstalledModsScreen extends Screen {
+public final class InstalledModsScreen extends MenuScaledScreen {
     private static final Logger LOGGER = LoggerFactory.getLogger("tansclient");
     private static final int ICON_SIZE = 32;
     private static final int ICON_TEXTURE_SIZE = 64;
@@ -104,7 +104,7 @@ public final class InstalledModsScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    protected void initMenu() {
         closed = false;
         contentLeft = 8;
         int contentWidth = Math.max(1, this.width - contentLeft * 2);
@@ -420,8 +420,10 @@ public final class InstalledModsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        beginMenuContent(graphics);
         animateScroll();
-        renderBackground(graphics, mouseX, mouseY, delta);
+        int menuMouseX = mappedMouseX(mouseX);
+        int menuMouseY = mappedMouseY(mouseY);
         graphics.drawCenteredString(this.font, Component.literal("Mods"),
                 this.width / 2, compactLayout ? 2 : 12, UiTheme.TEXT);
         graphics.drawString(this.font,
@@ -431,19 +433,20 @@ public final class InstalledModsScreen extends Screen {
         int listRight = contentLeft + listWidth;
         graphics.fill(contentLeft, listTop, listRight, listBottom, UiTheme.PANEL);
         graphics.fill(detailLeft, listTop, detailLeft + detailWidth, listBottom, UiTheme.PANEL);
-        renderModList(graphics, mouseX, mouseY);
-        renderDetails(graphics, mouseX, mouseY);
+        renderModList(graphics, menuMouseX, menuMouseY);
+        renderDetails(graphics, menuMouseX, menuMouseY);
         drawScrollbar(graphics, contentLeft + listWidth - 4, listTop, listBottom,
                 filteredMods.size() * ROW_HEIGHT, visibleListHeight, displayedListScroll);
         drawScrollbar(graphics, detailLeft + detailWidth - 4, detailContentTop, listBottom,
                 detailContentHeight, listBottom - detailContentTop, displayedDetailScroll);
-        super.render(graphics, mouseX, mouseY, delta);
+        super.render(graphics, menuMouseX, menuMouseY, delta);
         drawFilterIcon(graphics);
         if (filterMenuOpen) {
-            renderFilterMenu(graphics, mouseX, mouseY);
+            renderFilterMenu(graphics, menuMouseX, menuMouseY);
         }
         graphics.drawString(this.font, Component.literal("Minecraft " + SharedConstants.getCurrentVersion().name()),
                 8, this.height - 16, UiTheme.TEXT_SECONDARY);
+        endMenuContent(graphics);
     }
 
     private void renderModList(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -884,7 +887,7 @@ public final class InstalledModsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    protected boolean handleMouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
         if (filterMenuOpen) {
@@ -941,11 +944,11 @@ public final class InstalledModsScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.handleMouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+    protected boolean handleMouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
         if (draggingListScrollbar) {
             setListScrollFromMouse(event.y());
             return true;
@@ -954,14 +957,14 @@ public final class InstalledModsScreen extends Screen {
             setDetailScrollFromMouse(event.y());
             return true;
         }
-        return super.mouseDragged(event, deltaX, deltaY);
+        return super.handleMouseDragged(event, deltaX, deltaY);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    protected boolean handleMouseReleased(MouseButtonEvent event) {
         draggingListScrollbar = false;
         draggingDetailScrollbar = false;
-        return super.mouseReleased(event);
+        return super.handleMouseReleased(event);
     }
 
     private void setListScrollFromMouse(double mouseY) {
@@ -979,7 +982,12 @@ public final class InstalledModsScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+    protected boolean handleMouseScrolled(
+            double mouseX,
+            double mouseY,
+            double horizontalAmount,
+            double verticalAmount
+    ) {
         double amount = -verticalAmount * ROW_HEIGHT * 2;
         if (mouseX >= contentLeft && mouseX < contentLeft + listWidth
                 && mouseY >= listTop && mouseY < listBottom) {
@@ -993,7 +1001,7 @@ public final class InstalledModsScreen extends Screen {
             clampScrollTargets();
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        return super.handleMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override

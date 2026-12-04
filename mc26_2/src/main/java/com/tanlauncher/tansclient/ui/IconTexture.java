@@ -101,10 +101,21 @@ public final class IconTexture {
     }
 
     public static void drawIcon(GuiGraphicsExtractor graphics, Icon icon, int centerX, int centerY, int size) {
+        drawIcon(graphics, icon, centerX, centerY, size, UiTheme.ACCENT);
+    }
+
+    public static void drawIcon(
+            GuiGraphicsExtractor graphics,
+            Icon icon,
+            int centerX,
+            int centerY,
+            int size,
+            int tint
+    ) {
         int left = centerX - size / 2;
         int top = centerY - size / 2;
         graphics.blit(RenderPipelines.GUI_TEXTURED, icon.texture, left, top,
-                0, 0, size, size, 64, 64, UiTheme.ACCENT);
+                0, 0, size, size, 64, 64, tint);
     }
 
     public static void drawModule(GuiGraphicsExtractor graphics, String id, int centerX, int centerY, int size) {

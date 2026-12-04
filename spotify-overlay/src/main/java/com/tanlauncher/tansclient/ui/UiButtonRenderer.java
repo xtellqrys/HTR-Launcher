@@ -606,6 +606,8 @@ public final class UiButtonRenderer {
                 || screen instanceof ModuleMenuScreen
                 || screen instanceof ModuleOptionsScreen
                 || screen instanceof ThemeEditorScreen
+                || screen instanceof BackgroundEditorScreen
+                || screen instanceof HtrPauseScreen
                 || screen instanceof HudEditorScreen
                 || screen instanceof KeybindManagerScreen
                 || screen instanceof ColorPickerScreen

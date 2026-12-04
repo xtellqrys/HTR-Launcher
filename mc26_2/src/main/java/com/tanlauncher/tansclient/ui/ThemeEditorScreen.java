@@ -20,7 +20,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public final class ThemeEditorScreen extends Screen {
+public final class ThemeEditorScreen extends MenuScaledScreen {
     private static final Pattern HEX_COLOR = Pattern.compile("^#?([0-9a-fA-F]{6})$");
     private static final int SV_STEPS = 48;
     private static final Identifier HUE_WHEEL = Identifier.fromNamespaceAndPath(
@@ -50,6 +50,10 @@ public final class ThemeEditorScreen extends Screen {
     private int wheelLeft;
     private int wheelTop;
     private int wheelSize;
+    private int colorControlsLeft;
+    private int colorLabelLeft;
+    private int previewLeft;
+    private int previewTop;
     private boolean dirty;
     private DragTarget dragTarget = DragTarget.NONE;
 
@@ -64,8 +68,8 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        contentWidth = Math.min(520, this.width - 32);
+    protected void initMenu() {
+        contentWidth = this.width - 32;
         contentLeft = (this.width - contentWidth) / 2;
         int presetGap = 4;
         int presetWidth = (contentWidth - 32 - presetGap * 5) / 6;
@@ -74,79 +78,85 @@ public final class ThemeEditorScreen extends Screen {
                     ? ThemeRegistry.CUSTOM_ID
                     : ThemeRegistry.presets().get(index).id();
             Button button = Button.builder(UiTheme.text(""), ignored -> selectPreset(id))
-                    .bounds(contentLeft + 16 + index * (presetWidth + presetGap), 100,
+                    .bounds(contentLeft + 16 + index * (presetWidth + presetGap), 76,
                             presetWidth, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
                     .build();
             presetButtons.add(addRenderableWidget(button));
         }
         updatePresetButtons();
-        wheelLeft = contentLeft + 20;
-        wheelTop = 142;
-        wheelSize = Math.min(132, Math.max(88, contentWidth - 360));
-        pickerWidth = Math.round(wheelSize * 0.55F);
-        pickerHeight = pickerWidth;
-        pickerLeft = wheelLeft + (wheelSize - pickerWidth) / 2;
+        wheelLeft = contentLeft + 12;
+        wheelTop = 120;
+        wheelSize = 84;
+        pickerWidth = 64;
+        pickerHeight = 64;
+        pickerLeft = wheelLeft + wheelSize + 12;
         pickerTop = wheelTop + (wheelSize - pickerHeight) / 2;
 
-        int fieldLeft = contentLeft + contentWidth - 180;
-        gradientStartField = createColorField(fieldLeft, 146, TansClient.currentTheme().gradientStartColor());
-        accentField = createColorField(fieldLeft, 178, TansClient.currentTheme().accentColor());
-        gradientEndField = createColorField(fieldLeft, 210, TansClient.currentTheme().gradientEndColor());
+        colorControlsLeft = contentLeft + contentWidth - 136;
+        colorLabelLeft = colorControlsLeft - 92;
+        gradientStartField = createColorField(
+                colorControlsLeft, 110, TansClient.currentTheme().gradientStartColor());
+        accentField = createColorField(colorControlsLeft, 134, TansClient.currentTheme().accentColor());
+        gradientEndField = createColorField(colorControlsLeft, 158, TansClient.currentTheme().gradientEndColor());
         addRenderableWidget(gradientStartField);
         addRenderableWidget(accentField);
         addRenderableWidget(gradientEndField);
 
-        addRenderableWidget(new HtrIconButton(fieldLeft + 8, 258, 18, UiTheme.text("Decrease corner radius"),
+        addRenderableWidget(new HtrIconButton(colorControlsLeft, 190, 18,
+                UiTheme.text("Decrease corner radius"),
                 IconTexture.Icon.MINUS, button -> {
                     radius = Math.max(2, radius - 1);
                     radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
                     previewFromFields();
                 }));
         radiusLabel = Button.builder(UiTheme.text("Radius: " + radius), button -> {})
-                .bounds(fieldLeft + 40, 258, 100, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(colorControlsLeft + 22, 190, 66, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         radiusLabel.active = false;
         addRenderableWidget(radiusLabel);
-        addRenderableWidget(new HtrIconButton(fieldLeft + 154, 258, 18, UiTheme.text("Increase corner radius"),
+        addRenderableWidget(new HtrIconButton(colorControlsLeft + 94, 190, 18,
+                UiTheme.text("Increase corner radius"),
                 IconTexture.Icon.PLUS, button -> {
                     radius = Math.min(20, radius + 1);
                     radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
                     previewFromFields();
                 }));
 
-        addRenderableWidget(new HtrIconButton(fieldLeft + 8, 290, 18, UiTheme.text("Decrease panel opacity"),
+        addRenderableWidget(new HtrIconButton(colorControlsLeft, 214, 18,
+                UiTheme.text("Decrease panel opacity"),
                 IconTexture.Icon.MINUS, button -> {
                     panelOpacity = Math.max(60, panelOpacity - 5);
                     opacityLabel.setMessage(UiTheme.text(panelOpacity + "%"));
                     previewFromFields();
                 }));
         opacityLabel = Button.builder(UiTheme.text(panelOpacity + "%"), button -> {})
-                .bounds(fieldLeft + 40, 290, 100, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(colorControlsLeft + 22, 214, 66, UiButtonRenderer.BUTTON_HEIGHT)
                 .build();
         opacityLabel.active = false;
         addRenderableWidget(opacityLabel);
-        addRenderableWidget(new HtrIconButton(fieldLeft + 154, 290, 18, UiTheme.text("Increase panel opacity"),
+        addRenderableWidget(new HtrIconButton(colorControlsLeft + 94, 214, 18,
+                UiTheme.text("Increase panel opacity"),
                 IconTexture.Icon.PLUS, button -> {
                     panelOpacity = Math.min(100, panelOpacity + 5);
                     opacityLabel.setMessage(UiTheme.text(panelOpacity + "%"));
                     previewFromFields();
                 }));
+        previewLeft = contentLeft + 12;
+        previewTop = 218;
         addRenderableWidget(Button.builder(UiTheme.text("RESET"), button -> resetToPreset())
-                .bounds(contentLeft, this.height - 44, 82, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(contentLeft, this.height - 28, 72, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(UiTheme.text("Apply"), button -> persistPreview())
-                .bounds(contentLeft + contentWidth - 166, this.height - 44,
-                        76, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(contentLeft + contentWidth - 152, this.height - 28, 70, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
-                .bounds(contentLeft + contentWidth - 82, this.height - 44,
-                        82, UiButtonRenderer.BUTTON_HEIGHT)
+                .bounds(contentLeft + contentWidth - 70, this.height - 28, 70, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
         rebuildSaturationColors();
     }
 
     private EditBox createColorField(int x, int y, int color) {
-        EditBox field = new EditBox(this.font, x, y, 160, 22, UiTheme.text("Hex color"));
+        EditBox field = new EditBox(this.font, x, y, 120, 22, UiTheme.text("Hex color"));
         field.setMaxLength(7);
         field.setValue(formatColor(color));
         field.setHint(UiTheme.text("#RRGGBB"));
@@ -322,7 +332,7 @@ public final class ThemeEditorScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    protected boolean handleMouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
         if (event.button() == 0 && mouseX >= pickerLeft && mouseX < pickerLeft + pickerWidth
@@ -336,39 +346,40 @@ public final class ThemeEditorScreen extends Screen {
             updatePickerFromPointer(mouseX, mouseY, dragTarget);
             return true;
         }
-        return super.mouseClicked(event, doubleClick);
+        return super.handleMouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+    protected boolean handleMouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (dragTarget != DragTarget.NONE) {
             updatePickerFromPointer(event.x(), event.y(), dragTarget);
             return true;
         }
-        return super.mouseDragged(event, dragX, dragY);
+        return super.handleMouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    protected boolean handleMouseReleased(MouseButtonEvent event) {
         if (dragTarget != DragTarget.NONE) {
             dragTarget = DragTarget.NONE;
             persistPreview();
             return true;
         }
-        return super.mouseReleased(event);
+        return super.handleMouseReleased(event);
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        prepareMenuBackground(graphics);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        beginMenuContent(graphics);
         previewFromFields();
-        graphics.fill(0, 0, this.width, this.height, UiTheme.BACKDROP);
-        UiShape.rounded(graphics, contentLeft - 12, 38, contentLeft + contentWidth + 12,
-                this.height - 30, UiTheme.BORDER, UiTheme.RADIUS_LARGE);
-        UiShape.rounded(graphics, contentLeft - 11, 39, contentLeft + contentWidth + 11,
-                this.height - 31, UiTheme.PANEL, Math.max(2, UiTheme.RADIUS_LARGE - 1));
-        graphics.text(this.font, UiTheme.text("HTR Client theme"), contentLeft, 58, UiTheme.TEXT);
-        graphics.text(this.font, UiTheme.text("Choose a preset or customize the accent and palette."),
-                contentLeft, 78, UiTheme.TEXT_SECONDARY);
+        HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
+                UiMetrics.MENU_VIRTUAL_WIDTH, UiMetrics.MENU_VIRTUAL_HEIGHT,
+                "HTR CLIENT THEME", "PRESETS, COLORS, AND SURFACE DETAILS");
 
         graphics.text(this.font, UiTheme.text("HUE PALETTE"), wheelLeft, wheelTop - 12, UiTheme.TEXT_MUTED);
         graphics.blit(RenderPipelines.GUI_TEXTURED, HUE_WHEEL,
@@ -395,33 +406,35 @@ public final class ThemeEditorScreen extends Screen {
         graphics.fill(markerX - 3, markerY - 3, markerX + 4, markerY + 4, UiTheme.BORDER);
         graphics.fill(markerX - 2, markerY - 2, markerX + 3, markerY + 3, UiTheme.TEXT);
 
-        drawColorRow(graphics, "Gradient start", gradientStartField, 146);
-        drawColorRow(graphics, "Accent", accentField, 178);
-        drawColorRow(graphics, "Gradient end", gradientEndField, 210);
-        graphics.text(this.font, UiTheme.text("Corner radius"), contentLeft + contentWidth - 180,
-                265, UiTheme.TEXT_SECONDARY);
-        graphics.text(this.font, UiTheme.text("Panel opacity"), contentLeft + contentWidth - 180,
-                297, UiTheme.TEXT_SECONDARY);
-        UiShape.rounded(graphics, contentLeft + 20, 292, contentLeft + 160, 328,
+        drawColorRow(graphics, "Gradient start", gradientStartField, 110);
+        drawColorRow(graphics, "Accent", accentField, 134);
+        drawColorRow(graphics, "Gradient end", gradientEndField, 158);
+        graphics.text(this.font, UiTheme.text("Corner radius"), colorLabelLeft, 196, UiTheme.TEXT_SECONDARY);
+        graphics.text(this.font, UiTheme.text("Panel opacity"), colorLabelLeft, 220, UiTheme.TEXT_SECONDARY);
+        UiShape.rounded(graphics, previewLeft, previewTop, previewLeft + 172, previewTop + 34,
                 UiTheme.BORDER, UiTheme.RADIUS_SMALL);
-        UiShape.rounded(graphics, contentLeft + 21, 293, contentLeft + 159, 327,
+        UiShape.rounded(graphics, previewLeft + 1, previewTop + 1,
+                previewLeft + 171, previewTop + 33,
                 UiTheme.withAlpha(UiTheme.PANEL, panelOpacity * 255 / 100), UiTheme.RADIUS_SMALL);
-        graphics.text(this.font, UiTheme.text("LIVE PREVIEW"), contentLeft + 30, 305, UiTheme.TEXT);
-        graphics.fillGradient(contentLeft + 24, 317, contentLeft + 156, 323,
+        graphics.text(this.font, UiTheme.text("LIVE PREVIEW"), previewLeft + 8, previewTop + 5, UiTheme.TEXT);
+        graphics.fillGradient(previewLeft + 4, previewTop + 20, previewLeft + 168, previewTop + 26,
                 TansClient.currentTheme().gradientStartColor(), TansClient.currentTheme().gradientEndColor());
         if (!status.isBlank()) {
-            graphics.text(this.font, UiTheme.text(status), contentLeft, this.height - 62,
+            graphics.text(this.font, UiTheme.text(UiText.clamp(
+                            this.font, status, this.width - colorLabelLeft - 12)),
+                    colorLabelLeft, this.height - 42,
                     status.startsWith("Could not") ? UiTheme.DANGER : UiTheme.TEXT_SECONDARY);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), delta);
+        endMenuContent(graphics);
     }
 
     private void drawColorRow(GuiGraphicsExtractor graphics, String label, EditBox field, int y) {
-        graphics.text(this.font, UiTheme.text(label), contentLeft + contentWidth - 180, y,
+        graphics.text(this.font, UiTheme.text(label), colorLabelLeft, y + 7,
                 UiTheme.TEXT_SECONDARY);
         Integer color = parseColor(field.getValue());
-        UiShape.rounded(graphics, contentLeft + contentWidth - 206, y - 2,
-                contentLeft + contentWidth - 186, y + 18,
+        UiShape.rounded(graphics, colorControlsLeft - 22, y + 1,
+                colorControlsLeft - 4, y + 19,
                 color == null ? UiTheme.CARD : color, UiTheme.RADIUS_SMALL);
     }
 

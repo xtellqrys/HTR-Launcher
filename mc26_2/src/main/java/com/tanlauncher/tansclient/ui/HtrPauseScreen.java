@@ -27,12 +27,11 @@ public final class HtrPauseScreen extends Screen {
         Minecraft client = Minecraft.getInstance();
         int contentWidth = Math.max(1, Math.min(200, this.width - 24));
         int left = (this.width - contentWidth) / 2;
-        int buttonHeight = Math.max(14,
+        int buttonHeight = Math.max(10,
                 Math.min(UiButtonRenderer.BUTTON_HEIGHT, (this.height - 70) / 7));
         menuGap = Math.min(UiTheme.SPACE_1, Math.max(1, this.height / 90));
         int halfWidth = Math.max(1, (contentWidth - menuGap) / 2);
-        menuTop = Math.max(this.font.lineHeight + menuGap,
-                this.height / 2 - (buttonHeight + menuGap) * 5);
+        menuTop = centeredMenuTop(this.height, this.font.lineHeight, buttonHeight, menuGap);
 
         addRenderableWidget(Button.builder(UiTheme.text("Back to Game"), button ->
                         MinecraftScreenAdapter.setScreen(client, null))
@@ -101,6 +100,14 @@ public final class HtrPauseScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return true;
+    }
+
+    static int centeredMenuTop(int screenHeight, int fontHeight, int buttonHeight, int gap) {
+        int footerHeight = fontHeight + 4;
+        int availableHeight = Math.max(1, screenHeight - footerHeight);
+        int groupHeight = fontHeight + gap + buttonHeight * 6 + gap * 5;
+        int groupTop = Math.max(0, (availableHeight - groupHeight) / 2);
+        return groupTop + fontHeight + gap;
     }
 
     @Override
