@@ -103,21 +103,21 @@ public final class KeybindManagerScreen extends Screen {
                     })
                     .bounds(0, 0, captureWidth, UiMetrics.CONTROL_HEIGHT)
                     .build();
-            Button reset = Button.builder(UiTheme.text("Reset"), button -> {
+            Button reset = UiActionButtons.withIcon(Button.builder(UiTheme.text("Reset"), button -> {
                         binding.key().setKey(binding.key().getDefaultKey());
                         KeyMapping.resetMapping();
                         saveKeys();
                         refreshButtons();
                     })
                     .bounds(0, 0, resetWidth, UiMetrics.CONTROL_HEIGHT)
-                    .build();
+                    .build(), IconTexture.Icon.RESET);
             binding.setWidgets(capture, reset);
             addRenderableWidget(capture);
             addRenderableWidget(reset);
         }
-        addRenderableWidget(Button.builder(UiTheme.text("Done"), button -> onClose())
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(UiTheme.text("Done"), button -> onClose())
                 .bounds(this.width / 2 - 48, this.height - 42, 96, 22)
-                .build());
+                .build(), IconTexture.Icon.CHECK));
         updateLayout();
         refreshButtons();
     }

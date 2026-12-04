@@ -1,12 +1,19 @@
 package com.tanlauncher.tansclient.config;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
 import com.tanlauncher.tansclient.setting.ColorSetting;
 import com.tanlauncher.tansclient.setting.NumberSetting;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
 public final class ClientPreferences {
+    private final Set<Integer> favoriteColors = new LinkedHashSet<>();
     private final BooleanSetting hudEditMode = new BooleanSetting("hud-edit-mode", "HUD edit mode", "", false);
     private final BooleanSetting moduleSortByCategory = new BooleanSetting(
             "module-sort-by-category", "Sort modules by category", "", false);
@@ -161,6 +168,22 @@ public final class ClientPreferences {
         return themeColor;
     }
 
+    public boolean isColorFavorite(int color) {
+        return favoriteColors.contains(color);
+    }
+
+    public boolean toggleColorFavorite(int color) {
+        if (favoriteColors.remove(color)) {
+            return false;
+        }
+        favoriteColors.add(color);
+        return true;
+    }
+
+    public List<Integer> favoriteColors() {
+        return List.copyOf(favoriteColors);
+    }
+
     public JsonObject toJson() {
         JsonObject json = new JsonObject();
         json.add("hudEditMode", hudEditMode.toJson());
@@ -178,6 +201,9 @@ public final class ClientPreferences {
         json.add("menuScale", menuScale.toJson());
         json.add("menuOpacity", menuOpacity.toJson());
         json.add("themeColor", themeColor.toJson());
+        JsonArray colors = new JsonArray();
+        favoriteColors.forEach(color -> colors.add(String.format(Locale.ROOT, "%08X", color)));
+        json.add("favoriteColors", colors);
         return json;
     }
 
@@ -201,6 +227,25 @@ public final class ClientPreferences {
         loadIfPresent(object, "menuScale", menuScale);
         loadIfPresent(object, "menuOpacity", menuOpacity);
         loadIfPresent(object, "themeColor", themeColor);
+        JsonElement colorsElement = object.get("favoriteColors");
+        if (colorsElement != null) {
+            if (!colorsElement.isJsonArray()) {
+                throw new IllegalArgumentException("Expected favoriteColors to be an array.");
+            }
+            Set<Integer> loadedColors = new LinkedHashSet<>();
+            for (JsonElement colorElement : colorsElement.getAsJsonArray()) {
+                if (!colorElement.isJsonPrimitive() || !colorElement.getAsJsonPrimitive().isString()) {
+                    throw new IllegalArgumentException("Expected favorite colors to be hexadecimal strings.");
+                }
+                String color = colorElement.getAsString();
+                if (!color.matches("[0-9A-Fa-f]{8}")) {
+                    throw new IllegalArgumentException("Expected favorite colors to contain 8 hexadecimal digits.");
+                }
+                loadedColors.add((int) Long.parseLong(color, 16));
+            }
+            favoriteColors.clear();
+            favoriteColors.addAll(loadedColors);
+        }
     }
 
     public void reset() {
@@ -219,6 +264,7 @@ public final class ClientPreferences {
         menuScale.reset();
         menuOpacity.reset();
         themeColor.reset();
+        favoriteColors.clear();
     }
 
     private static void loadIfPresent(JsonObject object, String key, com.tanlauncher.tansclient.setting.Setting<?> setting) {

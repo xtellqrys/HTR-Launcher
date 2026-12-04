@@ -164,9 +164,9 @@ public final class InstalledModsScreen extends MenuScaledScreen {
         addRenderableWidget(Button.builder(Component.literal("Open Mods Folder"), button -> openModsFolder())
                 .bounds(footerLeft, footerY, footerButtonWidth, FOOTER_HEIGHT)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal("Done"), button -> onClose())
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(Component.literal("Done"), button -> onClose())
                 .bounds(footerLeft + footerButtonWidth + 8, footerY, footerButtonWidth, FOOTER_HEIGHT)
-                .build());
+                .build(), IconTexture.Icon.CHECK));
 
         refreshMods();
     }
@@ -420,7 +420,7 @@ public final class InstalledModsScreen extends MenuScaledScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        beginMenuContent(graphics);
+        MenuScale.push(graphics, this.width, this.height);
         animateScroll();
         int menuMouseX = mappedMouseX(mouseX);
         int menuMouseY = mappedMouseY(mouseY);
@@ -446,7 +446,7 @@ public final class InstalledModsScreen extends MenuScaledScreen {
         }
         graphics.drawString(this.font, Component.literal("Minecraft " + SharedConstants.getCurrentVersion().name()),
                 8, this.height - 16, UiTheme.TEXT_SECONDARY);
-        endMenuContent(graphics);
+        MenuScale.pop(graphics);
     }
 
     private void renderModList(GuiGraphics graphics, int mouseX, int mouseY) {

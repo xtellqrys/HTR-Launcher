@@ -21,10 +21,10 @@ public final class HtrActionErrorScreen extends MenuScaledScreen {
     @Override
     protected void initMenu() {
         int buttonWidth = 120;
-        addRenderableWidget(Button.builder(Component.literal("Back"), button ->
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(Component.literal("Back"), button ->
                         Minecraft.getInstance().setScreen(parent))
                 .bounds((width - buttonWidth) / 2, height / 2 + 38, buttonWidth, 20)
-                .build());
+                .build(), IconTexture.Icon.BACK));
     }
 
     @Override

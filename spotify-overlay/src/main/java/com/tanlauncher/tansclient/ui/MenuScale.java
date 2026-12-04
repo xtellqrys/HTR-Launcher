@@ -17,8 +17,10 @@ final class MenuScale {
     }
 
     private static float value() {
-        return UiMetrics.viewportScale()
+        float fitScale = UiMetrics.viewportScale();
+        float preferredScale = fitScale
                 * TansClient.preferences().menuScale().value().floatValue();
+        return Math.min(preferredScale, fitScale);
     }
 
     static void push(GuiGraphics graphics, int width, int height) {

@@ -26,7 +26,7 @@ public final class PerformanceBenchmarkScreen extends MenuScaledScreen {
 
     @Override
     protected void initMenu() {
-        panelWidth = Math.min(450, this.width - 40);
+        panelWidth = Math.min(760, this.width - 40);
         panelLeft = (this.width - panelWidth) / 2;
         int buttonY = this.height - 34;
         int buttonGap = 8;
@@ -69,10 +69,10 @@ public final class PerformanceBenchmarkScreen extends MenuScaledScreen {
                 .bounds(controlsLeft + startWidth + cancelWidth + buttonGap * 2, buttonY,
                         clearWidth, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
-        addRenderableWidget(Button.builder(Component.literal("Back"), button -> onClose())
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(Component.literal("Back"), button -> onClose())
                 .bounds(controlsLeft + startWidth + cancelWidth + clearWidth + buttonGap * 3,
                         buttonY, backWidth, UiButtonRenderer.BUTTON_HEIGHT)
-                .build());
+                .build(), IconTexture.Icon.BACK));
     }
 
     @Override

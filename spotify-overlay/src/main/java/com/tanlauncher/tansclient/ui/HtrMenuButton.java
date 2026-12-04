@@ -90,16 +90,41 @@ public final class HtrMenuButton extends Button implements ThemedButtonContent {
             renderAccountChip(graphics);
             return;
         }
-        if (showIcon) {
-            int iconSize = compact ? Math.min(20, height - 8) : 14;
-            int iconX = compact ? getX() + width / 2 : getX() + 24;
-            IconTexture.drawIcon(graphics, icon, iconX, getY() + height / 2, iconSize,
-                    compact ? UiTheme.TEXT : UiTheme.ACCENT);
+        int centerY = getY() + height / 2;
+        if (compact) {
+            if (showIcon) {
+                IconTexture.drawIcon(
+                        graphics,
+                        icon,
+                        getX() + width / 2,
+                        centerY,
+                        Math.min(18, height - 10)
+                );
+            }
+            return;
         }
-        if (!compact) {
-            UiButtonRenderer.drawWidgetLabel(graphics, this, getMessage(),
-                    getX() + width / 2 + (showIcon ? 8 : 0), getY() + height / 2,
-                    Math.max(1, width - 16), true);
+        if (showIcon) {
+            UiButtonRenderer.drawIconLabelGroup(
+                    graphics,
+                    this,
+                    getMessage(),
+                    icon,
+                    getX() + width / 2,
+                    centerY,
+                    Math.max(1, width - 16),
+                    14,
+                    8
+            );
+        } else {
+            UiButtonRenderer.drawWidgetLabel(
+                    graphics,
+                    this,
+                    getMessage(),
+                    getX() + width / 2,
+                    centerY,
+                    Math.max(1, width - 16),
+                    true
+            );
         }
     }
 

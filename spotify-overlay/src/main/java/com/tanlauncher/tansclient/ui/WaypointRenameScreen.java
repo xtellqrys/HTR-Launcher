@@ -12,6 +12,9 @@ import net.minecraft.network.chat.Component;
 import java.util.Objects;
 
 public final class WaypointRenameScreen extends MenuScaledScreen {
+    private static final int PANEL_WIDTH = 560;
+    private static final int PANEL_HEIGHT = 172;
+
     private final Screen parent;
     private final WaypointStore store;
     private final Waypoint waypoint;
@@ -29,13 +32,14 @@ public final class WaypointRenameScreen extends MenuScaledScreen {
 
     @Override
     protected void initMenu() {
-        int left = this.width / 2 - 150;
-        int top = this.height / 2 - 45;
-        nameBox = new EditBox(this.font, left, top + 26, 300, 20, Component.literal("Waypoint name"));
+        int left = (this.width - PANEL_WIDTH) / 2;
+        int top = (this.height - PANEL_HEIGHT) / 2;
+        nameBox = new EditBox(this.font, left + 20, top + 48,
+                PANEL_WIDTH - 40, 20, Component.literal("Waypoint name"));
         nameBox.setMaxLength(48);
         nameBox.setValue(waypoint.name());
         addRenderableWidget(nameBox);
-        addRenderableWidget(Button.builder(Component.literal("Save"), button -> {
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(Component.literal("Save"), button -> {
                     try {
                         store.update(waypoint.withName(nameBox.getValue()));
                         save.run();
@@ -44,10 +48,10 @@ public final class WaypointRenameScreen extends MenuScaledScreen {
                         errorMessage = error.getMessage();
                     }
                 })
-                .bounds(left + 86, top + 58, 64, 20)
-                .build());
+                .bounds(left + 180, top + 92, 96, UiButtonRenderer.BUTTON_HEIGHT)
+                .build(), IconTexture.Icon.SAVE));
         addRenderableWidget(Button.builder(Component.literal("Cancel"), button -> onClose())
-                .bounds(left + 156, top + 58, 64, 20)
+                .bounds(left + 284, top + 92, 96, UiButtonRenderer.BUTTON_HEIGHT)
                 .build());
     }
 
@@ -57,13 +61,13 @@ public final class WaypointRenameScreen extends MenuScaledScreen {
         HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
                 UiMetrics.MENU_VIRTUAL_WIDTH, UiMetrics.MENU_VIRTUAL_HEIGHT,
                 "WAYPOINT", "RENAME LOCATION");
-        int left = this.width / 2 - 160;
-        int top = this.height / 2 - 55;
-        graphics.fill(left, top, left + 320, top + 102, UiTheme.PANEL);
-        graphics.fill(left, top, left + 320, top + 2, UiTheme.ACCENT);
+        int left = (this.width - PANEL_WIDTH) / 2;
+        int top = (this.height - PANEL_HEIGHT) / 2;
+        graphics.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, UiTheme.PANEL);
+        graphics.fill(left, top, left + PANEL_WIDTH, top + 2, UiTheme.ACCENT);
         graphics.drawString(this.font, "Rename waypoint", left + 12, top + 10, UiTheme.TEXT);
         if (!errorMessage.isBlank()) {
-            graphics.drawString(this.font, errorMessage, left + 12, top + 84, UiTheme.DANGER);
+            graphics.drawString(this.font, errorMessage, left + 12, top + 132, UiTheme.DANGER);
         }
         super.render(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), delta);
         endMenuContent(graphics);

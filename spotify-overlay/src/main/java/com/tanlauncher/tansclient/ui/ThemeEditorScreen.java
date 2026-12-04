@@ -22,6 +22,8 @@ import java.util.regex.Pattern;
 public final class ThemeEditorScreen extends MenuScaledScreen {
     private static final Pattern HEX_COLOR = Pattern.compile("^#?([0-9a-fA-F]{6})$");
     private static final int SV_STEPS = 48;
+    private static final int PREVIEW_WIDTH = 320;
+    private static final int PREVIEW_HEIGHT = 100;
     private static final Identifier HUE_WHEEL = Identifier.fromNamespaceAndPath(
             "tansclient", "textures/gui/hue-wheel.png");
 
@@ -71,8 +73,9 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
         contentWidth = this.width - 32;
         contentLeft = (this.width - contentWidth) / 2;
         int presetGap = 4;
-        int presetWidth = (contentWidth - 32 - presetGap * 5) / 6;
-        for (int index = 0; index < ThemeRegistry.presets().size() + 1; index++) {
+        int presetCount = ThemeRegistry.presets().size() + 1;
+        int presetWidth = (contentWidth - 32 - presetGap * (presetCount - 1)) / presetCount;
+        for (int index = 0; index < presetCount; index++) {
             String id = index == ThemeRegistry.presets().size()
                     ? ThemeRegistry.CUSTOM_ID
                     : ThemeRegistry.presets().get(index).id();
@@ -85,9 +88,9 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
         updatePresetButtons();
         wheelLeft = contentLeft + 12;
         wheelTop = 120;
-        wheelSize = 84;
-        pickerWidth = 64;
-        pickerHeight = 64;
+        wheelSize = 180;
+        pickerWidth = 152;
+        pickerHeight = 152;
         pickerLeft = wheelLeft + wheelSize + 12;
         pickerTop = wheelTop + (wheelSize - pickerHeight) / 2;
 
@@ -141,16 +144,17 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
                     previewFromFields();
                 }));
         previewLeft = contentLeft + 12;
-        previewTop = 218;
-        addRenderableWidget(Button.builder(UiTheme.text("RESET"), button -> resetToPreset())
-                .bounds(contentLeft, this.height - 28, 72, UiButtonRenderer.BUTTON_HEIGHT)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text("Apply"), button -> persistPreview())
-                .bounds(contentLeft + contentWidth - 152, this.height - 28, 70, UiButtonRenderer.BUTTON_HEIGHT)
-                .build());
-        addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
-                .bounds(contentLeft + contentWidth - 70, this.height - 28, 70, UiButtonRenderer.BUTTON_HEIGHT)
-                .build());
+        previewTop = wheelTop + wheelSize + 16;
+        int actionY = this.height - UiButtonRenderer.BUTTON_HEIGHT - 20;
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(UiTheme.text("RESET"), button -> resetToPreset())
+                .bounds(contentLeft, actionY, 72, UiButtonRenderer.BUTTON_HEIGHT)
+                .build(), IconTexture.Icon.RESET));
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(UiTheme.text("Apply"), button -> persistPreview())
+                .bounds(contentLeft + contentWidth - 152, actionY, 70, UiButtonRenderer.BUTTON_HEIGHT)
+                .build(), IconTexture.Icon.CHECK));
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(UiTheme.text("Back"), button -> onClose())
+                .bounds(contentLeft + contentWidth - 70, actionY, 70, UiButtonRenderer.BUTTON_HEIGHT)
+                .build(), IconTexture.Icon.BACK));
         rebuildSaturationColors();
     }
 
@@ -376,9 +380,13 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
                 "HTR CLIENT THEME", "PRESETS, COLORS, AND SURFACE DETAILS");
 
         graphics.drawString(this.font, UiTheme.text("HUE PALETTE"), wheelLeft, wheelTop - 12, UiTheme.TEXT_MUTED);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(wheelLeft, wheelTop);
+        float wheelScale = wheelSize / 128.0F;
+        graphics.pose().scale(wheelScale, wheelScale);
         graphics.blit(RenderPipelines.GUI_TEXTURED, HUE_WHEEL,
-                wheelLeft, wheelTop, wheelSize, wheelSize,
-                0, 0, 128, 128, 128, 128);
+                0, 0, 0, 0, 128, 128, 128, 128);
+        graphics.pose().popMatrix();
         double hueAngle = Math.toRadians(hue - 90.0F);
         double hueMarkerRadius = wheelSize * 0.435;
         int hueMarkerX = wheelLeft + wheelSize / 2
@@ -407,18 +415,32 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
                 196, UiTheme.TEXT_SECONDARY);
         graphics.drawString(this.font, UiTheme.text("Panel opacity"), colorLabelLeft,
                 220, UiTheme.TEXT_SECONDARY);
-        UiShape.rounded(graphics, previewLeft, previewTop, previewLeft + 172, previewTop + 34,
+        UiShape.rounded(graphics, previewLeft, previewTop,
+                previewLeft + PREVIEW_WIDTH, previewTop + PREVIEW_HEIGHT,
                 UiTheme.BORDER, UiTheme.RADIUS_SMALL);
         UiShape.rounded(graphics, previewLeft + 1, previewTop + 1,
-                previewLeft + 171, previewTop + 33,
+                previewLeft + PREVIEW_WIDTH - 1, previewTop + PREVIEW_HEIGHT - 1,
                 UiTheme.withAlpha(UiTheme.PANEL, panelOpacity * 255 / 100), UiTheme.RADIUS_SMALL);
-        graphics.drawString(this.font, UiTheme.text("LIVE PREVIEW"), previewLeft + 8, previewTop + 5, UiTheme.TEXT);
-        graphics.fillGradient(previewLeft + 4, previewTop + 20, previewLeft + 168, previewTop + 26,
+        graphics.drawString(this.font, UiTheme.text("LIVE PREVIEW"),
+                previewLeft + 12, previewTop + 8, UiTheme.TEXT);
+        graphics.fillGradient(previewLeft + 12, previewTop + 30,
+                previewLeft + PREVIEW_WIDTH - 12, previewTop + 36,
                 TansClient.currentTheme().gradientStartColor(), TansClient.currentTheme().gradientEndColor());
+        UiShape.rounded(graphics, previewLeft + 12, previewTop + 50,
+                previewLeft + 170, previewTop + 82, UiTheme.ACCENT, UiTheme.RADIUS_SMALL);
+        UiShape.rounded(graphics, previewLeft + 13, previewTop + 51,
+                previewLeft + 169, previewTop + 81, UiTheme.BUTTON_FILL, UiTheme.RADIUS_SMALL - 1);
+        graphics.drawCenteredString(this.font, UiTheme.text("SAMPLE BUTTON"),
+                previewLeft + 91, previewTop + 61, UiTheme.TEXT);
+        graphics.drawString(this.font, UiTheme.text("HTR CLIENT PANEL"),
+                previewLeft + 186, previewTop + 52, UiTheme.TEXT);
+        graphics.drawString(this.font, UiTheme.text("Gradient and surface preview"),
+                previewLeft + 186, previewTop + 68, UiTheme.TEXT_SECONDARY);
         if (!status.isBlank()) {
             graphics.drawString(this.font, UiTheme.text(UiText.clamp(
                             this.font, status, this.width - colorLabelLeft - 12)),
-                    colorLabelLeft, this.height - 42,
+                    colorLabelLeft,
+                    this.height - UiButtonRenderer.BUTTON_HEIGHT - 20 - this.font.lineHeight - 8,
                     status.startsWith("Could not") ? UiTheme.DANGER : UiTheme.TEXT_SECONDARY);
         }
         super.render(graphics, mappedMouseX(mouseX), mappedMouseY(mouseY), delta);
@@ -429,9 +451,13 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
         graphics.drawString(this.font, UiTheme.text(label), colorLabelLeft, y + 7,
                 UiTheme.TEXT_SECONDARY);
         Integer color = parseColor(field.getValue());
-        UiShape.rounded(graphics, colorControlsLeft - 22, y + 1,
-                colorControlsLeft - 4, y + 19,
-                color == null ? UiTheme.CARD : color, UiTheme.RADIUS_SMALL);
+        int swatchLeft = colorControlsLeft - 24;
+        int swatchTop = y + 1;
+        UiShape.rounded(graphics, swatchLeft, swatchTop,
+                swatchLeft + 20, swatchTop + 20, UiTheme.ACCENT, UiTheme.RADIUS_SMALL);
+        UiShape.rounded(graphics, swatchLeft + 2, swatchTop + 2,
+                swatchLeft + 18, swatchTop + 18,
+                color == null ? UiTheme.CARD : color, Math.max(0, UiTheme.RADIUS_SMALL - 2));
     }
 
     @Override

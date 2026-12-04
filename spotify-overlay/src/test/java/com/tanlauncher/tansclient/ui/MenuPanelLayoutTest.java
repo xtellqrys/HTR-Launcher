@@ -7,13 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MenuPanelLayoutTest {
     private static final int[][] RESOLUTIONS = {
-            {854, 480}, {1280, 720}, {1920, 1080}, {1524, 802}
+            {854, 480}, {1280, 720}, {1920, 1080}, {1524, 802}, {3840, 2160}
     };
 
     @Test
     void libraryAndOptionsShareAContainedMenuViewportAtCommonScales() {
-        assertEquals(UiMetrics.MENU_VIRTUAL_WIDTH, 490);
-        assertEquals(UiMetrics.MENU_VIRTUAL_HEIGHT, 302);
+        assertEquals(UiMetrics.MENU_VIRTUAL_WIDTH, 960);
+        assertEquals(UiMetrics.MENU_VIRTUAL_HEIGHT, 540);
 
         for (int[] resolution : RESOLUTIONS) {
             for (int guiScale : new int[]{1, 2, 3, 4, 5,
@@ -37,9 +37,9 @@ class MenuPanelLayoutTest {
                         "menu panel must remain centered horizontally");
                 assertEquals(0.0, top * 2 + panelHeight - viewportHeight, 0.001,
                         "menu panel must remain centered vertically");
-                assertEquals(0.5104, UiMetrics.MENU_VIRTUAL_WIDTH
+                assertEquals(1.0, UiMetrics.MENU_VIRTUAL_WIDTH
                         / (double) UiMetrics.VIRTUAL_WIDTH, 0.001);
-                assertEquals(0.5593, UiMetrics.MENU_VIRTUAL_HEIGHT
+                assertEquals(1.0, UiMetrics.MENU_VIRTUAL_HEIGHT
                         / (double) UiMetrics.VIRTUAL_HEIGHT, 0.001);
             }
         }

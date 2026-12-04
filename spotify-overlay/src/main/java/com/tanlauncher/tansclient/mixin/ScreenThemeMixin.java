@@ -88,7 +88,9 @@ public abstract class ScreenThemeMixin {
                     TansClient.preferences().globalHudScale().value().floatValue());
         }
         CursorScrollModule module = CursorScrollModule.instance();
-        if (module == null || !module.isEnabled()) {
+        if (module == null || !module.isEnabled()
+                || mouseX <= 0 || mouseY <= 0
+                || mouseX >= graphics.guiWidth() || mouseY >= graphics.guiHeight()) {
             return;
         }
         int accent = UiTheme.ACCENT;

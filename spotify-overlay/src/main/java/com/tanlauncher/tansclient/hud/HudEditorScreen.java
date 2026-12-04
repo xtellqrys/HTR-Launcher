@@ -3,6 +3,8 @@ package com.tanlauncher.tansclient.hud;
 import com.tanlauncher.tansclient.config.ClientPreferences;
 import com.tanlauncher.tansclient.core.ModuleManager;
 import com.tanlauncher.tansclient.ui.UiShape;
+import com.tanlauncher.tansclient.ui.IconTexture;
+import com.tanlauncher.tansclient.ui.UiActionButtons;
 import com.tanlauncher.tansclient.ui.UiScreenTheme;
 import com.tanlauncher.tansclient.ui.UiText;
 import com.tanlauncher.tansclient.ui.UiTheme;
@@ -98,12 +100,12 @@ public final class HudEditorScreen extends Screen {
 
         int rowOneY = toolbarTop + UiTheme.SPACE_3 * 2;
         profileButtonWidth = Math.min(160, Math.max(72, actionAreaWidth / 3));
-        profileButton = Button.builder(profileLabel(), button -> {
+        profileButton = UiActionButtons.withIcon(Button.builder(profileLabel(), button -> {
                     profileDropdownOpen = !profileDropdownOpen;
                     updateToolbarWidgetVisibility();
                 })
                 .bounds(panelLeft + UiTheme.SPACE_2, rowOneY, profileButtonWidth, UiTheme.SMALL_CONTROL_HEIGHT)
-                .build();
+                .build(), IconTexture.Icon.CHEVRON_DOWN);
         profileButton.active = true;
         addToolbarWidget(profileButton);
 
@@ -157,7 +159,8 @@ public final class HudEditorScreen extends Screen {
     }
 
     private void addProfileAction(String action, int x, int y, int width) {
-        Button button = Button.builder(Component.literal(UiText.clamp(this.font, action, Math.max(1, width - UiTheme.SPACE_2))), clicked -> {
+        Button button = UiActionButtons.withIcon(Button.builder(
+                        Component.literal(action), clicked -> {
                     switch (action) {
                         case "New" -> createProfile();
                         case "Duplicate" -> duplicateProfile();
@@ -167,7 +170,7 @@ public final class HudEditorScreen extends Screen {
                     }
                 })
                 .bounds(x, y, width, UiTheme.SMALL_CONTROL_HEIGHT)
-                .build();
+                .build(), profileActionIcon(action));
         if (action.equals("Rename")) {
             renameProfileButton = button;
         } else if (action.equals("Delete")) {
@@ -178,7 +181,8 @@ public final class HudEditorScreen extends Screen {
     }
 
     private void addToolbarAction(String action, int x, int y, int width) {
-        Button button = Button.builder(Component.literal(UiText.clamp(this.font, action, Math.max(1, width - UiTheme.SPACE_2))), clicked -> {
+        Button button = UiActionButtons.withIcon(Button.builder(
+                        Component.literal(action), clicked -> {
                     switch (action) {
                         case "Import" -> importProfile();
                         case "Export" -> exportProfile();
@@ -192,9 +196,29 @@ public final class HudEditorScreen extends Screen {
                     }
                 })
                 .bounds(x, y, width, UiTheme.SMALL_CONTROL_HEIGHT)
-                .build();
+                .build(), toolbarActionIcon(action));
         addToolbarWidget(button);
         toolbarActionWidgets.add(button);
+    }
+
+    private static IconTexture.Icon profileActionIcon(String action) {
+        return switch (action) {
+            case "New" -> IconTexture.Icon.PLUS;
+            case "Duplicate" -> IconTexture.Icon.COPY;
+            case "Rename" -> IconTexture.Icon.EDIT;
+            case "Delete" -> IconTexture.Icon.DELETE;
+            default -> null;
+        };
+    }
+
+    private static IconTexture.Icon toolbarActionIcon(String action) {
+        return switch (action) {
+            case "Import" -> IconTexture.Icon.UPLOAD;
+            case "Export" -> IconTexture.Icon.DOWNLOAD;
+            case "Reset" -> IconTexture.Icon.RESET;
+            case "Done" -> IconTexture.Icon.CHECK;
+            default -> null;
+        };
     }
 
     private String gridLabel() {
@@ -266,6 +290,11 @@ public final class HudEditorScreen extends Screen {
 
         Minecraft client = Minecraft.getInstance();
         float globalScale = HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue());
+        if (client.player != null
+                && dragging == null && resizing == null
+                && HudLayoutResolver.resolveOverlaps(hudModules, client, globalScale)) {
+            save.run();
+        }
         clearDisabledSelection();
         if (dragging != null) {
             int guideX = dragging.screenX(client, globalScale);
@@ -300,8 +329,10 @@ public final class HudEditorScreen extends Screen {
         graphics.pose().pushMatrix();
         graphics.pose().translate(0.0F, -slideOffset);
         if (toolbarVisible()) {
-            UiShape.glassPanel(graphics, panelLeft, toolbarTop,
-                    panelLeft + panelWidth, toolbarTop + panelHeight, UiTheme.RADIUS_PANEL);
+            graphics.fill(panelLeft, toolbarTop, panelLeft + panelWidth,
+                    toolbarTop + panelHeight, UiTheme.BORDER);
+            graphics.fill(panelLeft + 1, toolbarTop + 1,
+                    panelLeft + panelWidth - 1, toolbarTop + panelHeight - 1, UiTheme.PANEL);
             graphics.drawString(this.font, UiTheme.text("HUD EDITOR"),
                     panelLeft + UiTheme.SPACE_2, toolbarTop + UiTheme.SPACE_1, UiTheme.TEXT);
             int hintX = panelLeft + this.font.width(UiTheme.text("HUD EDITOR")) + UiTheme.SPACE_3;
@@ -641,6 +672,12 @@ public final class HudEditorScreen extends Screen {
             module.setAnchor(HudModule.Anchor.TOP_LEFT);
             module.setNormalizedLayout(0.01F, 0.01F, 1.0F);
         }
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null) {
+            HudLayoutResolver.resolveOverlaps(
+                    hudModules, client,
+                    HudModule.apparentScale(client, preferences.globalHudScale().value().floatValue()));
+        }
         statusMessage = "HUD positions, anchors, and scales reset.";
         save.run();
     }
@@ -681,8 +718,8 @@ public final class HudEditorScreen extends Screen {
     }
 
     private Component profileLabel() {
-        int labelWidth = Math.max(1, profileButtonWidth - this.font.width("Profile:  v"));
-        return Component.literal("Profile: " + UiText.clamp(this.font, profiles.activeProfile(), labelWidth) + " v");
+        int labelWidth = Math.max(1, profileButtonWidth - this.font.width("Profile: "));
+        return Component.literal("Profile: " + UiText.clamp(this.font, profiles.activeProfile(), labelWidth));
     }
 
     private int snap(

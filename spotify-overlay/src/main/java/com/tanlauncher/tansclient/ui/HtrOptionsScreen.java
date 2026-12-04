@@ -18,34 +18,34 @@ public final class HtrOptionsScreen extends MenuScaledScreen {
     protected void initMenu() {
         Minecraft client = Minecraft.getInstance();
         HtrScreenChrome.Panel panel = HtrScreenChrome.layout(
-                this.width, this.height, 560, 300);
+                this.width, this.height, 760, 430);
         int columns = panel.width() >= 280 ? 2 : 1;
         int gap = panel.height() < 200 ? UiTheme.SPACE_1 : UiTheme.SPACE_2;
         int buttonWidth = columns == 2 ? (panel.width() - 32 - gap) / 2 : panel.width() - 32;
-        int buttonHeight = panel.height() < 200 ? 18 : UiTheme.SMALL_CONTROL_HEIGHT;
+        int buttonHeight = panel.height() < 200 ? 18 : UiTheme.CONTROL_HEIGHT;
         int startX = panel.left() + 16;
         int startY = panel.top() + (panel.height() < 200 ? 68 : 88);
         Button[] buttons = {
-                Button.builder(UiTheme.text("HTR Client"), button ->
+                UiActionButtons.withIcon(Button.builder(UiTheme.text("HTR Client"), button ->
                         client.setScreen(new ModuleMenuScreen(
                                 this, TansClient.modules(), TansClient::saveModuleConfig)))
-                        .bounds(0, 0, buttonWidth, buttonHeight).build(),
-                Button.builder(UiTheme.text("Edit theme"), button ->
+                        .bounds(0, 0, buttonWidth, buttonHeight).build(), IconTexture.Icon.MODULES),
+                UiActionButtons.withIcon(Button.builder(UiTheme.text("Edit theme"), button ->
                                 client.setScreen(new ThemeEditorScreen(this)))
-                        .bounds(0, 0, buttonWidth, buttonHeight).build(),
-                Button.builder(UiTheme.text("HTR game UI settings"), button ->
+                        .bounds(0, 0, buttonWidth, buttonHeight).build(), IconTexture.Icon.THEME),
+                UiActionButtons.withIcon(Button.builder(UiTheme.text("HTR game UI settings"), button ->
                                 client.setScreen(new UiPreferencesScreen(this)))
-                        .bounds(0, 0, buttonWidth, buttonHeight).build(),
-                Button.builder(UiTheme.text(loadingScreenLabel()), button -> {
+                        .bounds(0, 0, buttonWidth, buttonHeight).build(), IconTexture.Icon.GEAR),
+                UiActionButtons.withIcon(Button.builder(UiTheme.text(loadingScreenLabel()), button -> {
                             var setting = TansClient.preferences().htrLoadingScreen();
                             setting.setValue(!setting.value());
                             button.setMessage(UiTheme.text(loadingScreenLabel()));
                             TansClient.saveModuleConfig();
                         })
-                        .bounds(0, 0, buttonWidth, buttonHeight).build(),
-                Button.builder(UiTheme.text("Title/loading background"), button ->
+                        .bounds(0, 0, buttonWidth, buttonHeight).build(), IconTexture.Icon.CHECK),
+                UiActionButtons.withIcon(Button.builder(UiTheme.text("Title/loading background"), button ->
                                 client.setScreen(new BackgroundEditorScreen(this)))
-                        .bounds(0, 0, buttonWidth, buttonHeight).build()
+                        .bounds(0, 0, buttonWidth, buttonHeight).build(), IconTexture.Icon.THEME)
         };
         for (int index = 0; index < buttons.length; index++) {
             int column = index % columns;
@@ -54,9 +54,10 @@ public final class HtrOptionsScreen extends MenuScaledScreen {
                     startY + row * (buttonHeight + gap));
             addRenderableWidget(buttons[index]);
         }
-        addRenderableWidget(Button.builder(UiTheme.text("Done"), button -> onClose())
-                .bounds(panel.left() + panel.width() - 92, panel.top() + panel.height() - 22, 76, 18)
-                .build());
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(UiTheme.text("Done"), button -> onClose())
+                .bounds(panel.left() + panel.width() - 108, panel.top() + panel.height() - 30, 92,
+                        UiButtonRenderer.BUTTON_HEIGHT)
+                .build(), IconTexture.Icon.CHECK));
     }
 
     private static String loadingScreenLabel() {
@@ -66,8 +67,10 @@ public final class HtrOptionsScreen extends MenuScaledScreen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        beginMenuContent(graphics);
         HtrScreenChrome.draw(graphics, this.font, this.width, this.height,
-                560, 300, "HTR SETTINGS", "CLIENT, THEME, AND GAME UI");
+                760, 430, "HTR SETTINGS", "CLIENT, THEME, AND GAME UI");
+        endMenuContent(graphics);
     }
 
     @Override

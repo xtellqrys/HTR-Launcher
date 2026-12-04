@@ -4,6 +4,7 @@ import com.tanlauncher.tansclient.ui.HtrIconButton;
 import com.tanlauncher.tansclient.ui.HtrOptionsScreen;
 import com.tanlauncher.tansclient.ui.IconTexture;
 import com.tanlauncher.tansclient.ui.UiTheme;
+import com.tanlauncher.tansclient.ui.UiActionButtons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
@@ -19,10 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class OptionsScreenMixin {
     @Inject(method = "init", at = @At("TAIL"))
     private void htr$addSettingsShortcut(CallbackInfo callbackInfo) {
-        var window = Minecraft.getInstance().getWindow();
         HtrIconButton button = new HtrIconButton(
-                window.getGuiScaledWidth() - 28,
-                Math.max(8, window.getGuiScaledHeight() - 44),
+                0,
+                0,
                 20,
                 UiTheme.text("HTR settings"),
                 IconTexture.Icon.GEAR,
@@ -39,13 +39,18 @@ public abstract class OptionsScreenMixin {
     }
 
     private void positionFooterControls() {
-        int safeY = Math.max(8, Minecraft.getInstance().getWindow().getGuiScaledHeight() - 44);
+        Screen screen = (Screen) (Object) this;
+        int safeX = Math.max(8, screen.width - 28);
+        int safeY = Math.max(8, screen.height - 44);
         for (GuiEventListener child : ((Screen) (Object) this).children()) {
             if (child instanceof AbstractWidget widget
                     && widget.getMessage().getString().equals("Done")) {
                 widget.setY(safeY);
+                if (widget instanceof net.minecraft.client.gui.components.AbstractButton button) {
+                    UiActionButtons.withIcon(button, IconTexture.Icon.CHECK);
+                }
             } else if (child instanceof HtrIconButton button) {
-                button.setY(safeY);
+                button.setPosition(safeX, safeY);
             }
         }
     }

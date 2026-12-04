@@ -148,9 +148,9 @@ public final class BackgroundEditorScreen extends MenuScaledScreen {
         blurSliderY = 279;
         dimSliderY = blurSliderY;
         speedSliderY = blurSliderY;
-        addRenderableWidget(Button.builder(UiTheme.text("BACK"), button -> onClose())
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(UiTheme.text("BACK"), button -> onClose())
                 .bounds(panelLeft + panelWidth - 76, 16, 60, UiButtonRenderer.SMALL_BUTTON_HEIGHT)
-                .build());
+                .build(), IconTexture.Icon.BACK));
         updateImageButtons();
         updateSelectionLabels();
         displayedConfig = BackgroundManager.config();

@@ -1,6 +1,8 @@
 package com.tanlauncher.tansclient.ui;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -85,6 +87,9 @@ public final class IconTexture {
         CHEVRON_DOWN("chevron-down"),
         PLUS("plus"),
         MINUS("minus"),
+        SAVE("file-down"),
+        CHECK("arrow-left"),
+        COPY("file-up"),
         WAYPOINT("map-pin"),
         COLOR("paintbrush"),
         UPLOAD("file-up"),
@@ -112,24 +117,82 @@ public final class IconTexture {
             int size,
             int tint
     ) {
-        int left = centerX - size / 2;
-        int top = centerY - size / 2;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, icon.texture, left, top,
-                0, 0, size, size, 64, 64, tint);
+        if (icon == null || size <= 0) {
+            return;
+        }
+        int sourceSize = isVectorIcon(icon) ? 16 : 24;
+        drawSnappedBox(graphics, centerX, centerY, size, sourceSize, () -> {
+            if (drawVectorIcon(graphics, icon, tint)) {
+                return;
+            }
+            graphics.blit(RenderPipelines.GUI_TEXTURED, icon.texture,
+                    0, 0, 0, 0, sourceSize, sourceSize, 24, 24, tint);
+        });
+    }
+
+    public static void drawCompactTitleIcon(
+            GuiGraphics graphics,
+            Icon icon,
+            int centerX,
+            int centerY,
+            int size
+    ) {
+        int color = UiTheme.TEXT;
+        int unit = Math.max(2, size / 7);
+        switch (icon) {
+            case MODULES -> {
+                int gap = Math.max(2, size / 10);
+                int cell = (size - gap) / 2;
+                int left = centerX - size / 2;
+                int top = centerY - size / 2;
+                for (int row = 0; row < 2; row++) {
+                    for (int column = 0; column < 2; column++) {
+                        int x = left + column * (cell + gap);
+                        int y = top + row * (cell + gap);
+                        graphics.fill(x, y, x + cell, y + cell, color);
+                    }
+                }
+            }
+            case GEAR -> {
+                graphics.fill(centerX - unit, centerY - size / 2, centerX + unit, centerY + size / 2, color);
+                graphics.fill(centerX - size / 2, centerY - unit, centerX + size / 2, centerY + unit, color);
+                graphics.fill(centerX - size / 3, centerY - size / 3,
+                        centerX + size / 3, centerY + size / 3, color);
+                graphics.fill(centerX - unit, centerY - unit,
+                        centerX + unit, centerY + unit, UiTheme.BUTTON_FILL);
+            }
+            case THEME -> {
+                graphics.fill(centerX - size / 2, centerY - size / 3,
+                        centerX + size / 3, centerY + size / 3, UiTheme.ACCENT);
+                graphics.fill(centerX - size / 3, centerY - size / 2,
+                        centerX + size / 2, centerY + size / 3, UiTheme.ACCENT);
+                graphics.fill(centerX + size / 6, centerY - size / 3,
+                        centerX + size / 3, centerY - size / 6, color);
+                graphics.fill(centerX - size / 3, centerY - size / 6,
+                        centerX - size / 6, centerY + size / 12, color);
+                graphics.fill(centerX, centerY + size / 12,
+                        centerX + size / 6, centerY + size / 3, UiTheme.TEXT_SECONDARY);
+                graphics.fill(centerX + size / 3, centerY - size / 6,
+                        centerX + size / 2, centerY + size / 3, UiTheme.BUTTON_FILL);
+            }
+            default -> drawIcon(graphics, icon, centerX, centerY, size, color);
+        }
     }
 
     public static void drawModule(GuiGraphics graphics, String id, int centerX, int centerY, int size) {
+        if (size <= 0) {
+            return;
+        }
         int iconSize = size > 32 ? 48 : 24;
         int index = moduleIconIndex(id);
-        int x = centerX - iconSize / 2;
-        int y = centerY - iconSize / 2;
         int u = (index % COLUMNS) * iconSize;
         int v = (index / COLUMNS) * iconSize;
-        graphics.blit(
+        Identifier texture = iconSize == 48 ? ICONS_48 : ICONS_24;
+        drawSnappedBox(graphics, centerX, centerY, size, iconSize, () -> graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
-                iconSize == 48 ? ICONS_48 : ICONS_24,
-                x,
-                y,
+                texture,
+                0,
+                0,
                 u,
                 v,
                 iconSize,
@@ -137,7 +200,7 @@ public final class IconTexture {
                 COLUMNS * iconSize,
                 ROWS * iconSize,
                 UiTheme.ACCENT
-        );
+        ));
     }
 
     public static boolean hasModuleIcon(String id) {
@@ -160,15 +223,9 @@ public final class IconTexture {
         int index = filled ? FILLED_STAR_INDEX : OUTLINE_STAR_INDEX;
         int iconSize = 48;
         int drawSize = 16;
-        int x = centerX - drawSize / 2;
-        int y = centerY - drawSize / 2;
         int u = (index % COLUMNS) * iconSize;
         int v = (index / COLUMNS) * iconSize;
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(x, y);
-        float scale = drawSize / (float) iconSize;
-        graphics.pose().scale(scale, scale);
-        graphics.blit(
+        drawSnappedBox(graphics, centerX, centerY, drawSize, iconSize, () -> graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
                 ICONS_48,
                 0,
@@ -180,8 +237,79 @@ public final class IconTexture {
                 COLUMNS * iconSize,
                 ROWS * iconSize,
                 filled ? UiTheme.ACCENT : UiTheme.TEXT
-        );
+        ));
+    }
+
+    private static boolean isVectorIcon(Icon icon) {
+        return icon == Icon.SAVE || icon == Icon.CHECK || icon == Icon.COPY;
+    }
+
+    private static boolean drawVectorIcon(GuiGraphics graphics, Icon icon, int color) {
+        if (icon == Icon.SAVE) {
+            graphics.fill(2, 1, 14, 2, color);
+            graphics.fill(1, 2, 2, 14, color);
+            graphics.fill(14, 2, 15, 14, color);
+            graphics.fill(2, 14, 14, 15, color);
+            graphics.fill(4, 2, 6, 6, color);
+            graphics.fill(7, 2, 12, 4, color);
+            graphics.fill(4, 8, 12, 9, color);
+            graphics.fill(4, 9, 5, 13, color);
+            graphics.fill(11, 9, 12, 13, color);
+            graphics.fill(5, 12, 11, 13, color);
+            return true;
+        }
+        if (icon == Icon.CHECK) {
+            graphics.fill(2, 8, 5, 11, color);
+            graphics.fill(4, 10, 7, 13, color);
+            graphics.fill(6, 8, 9, 11, color);
+            graphics.fill(8, 6, 11, 9, color);
+            graphics.fill(10, 4, 13, 7, color);
+            graphics.fill(12, 2, 14, 5, color);
+            return true;
+        }
+        if (icon == Icon.COPY) {
+            graphics.fill(5, 2, 14, 3, color);
+            graphics.fill(13, 3, 14, 13, color);
+            graphics.fill(5, 13, 13, 14, color);
+            graphics.fill(4, 4, 5, 13, color);
+            graphics.fill(2, 5, 11, 6, color);
+            graphics.fill(10, 6, 11, 15, color);
+            graphics.fill(2, 14, 10, 15, color);
+            return true;
+        }
+        return false;
+    }
+
+    private static void drawSnappedBox(
+            GuiGraphics graphics,
+            int centerX,
+            int centerY,
+            int targetSize,
+            int sourceSize,
+            Runnable drawAtOrigin
+    ) {
+        float pixelScale = effectivePixelScale();
+        float left = Math.round((centerX - targetSize / 2.0F) * pixelScale) / pixelScale;
+        float top = Math.round((centerY - targetSize / 2.0F) * pixelScale) / pixelScale;
+        float snappedSize = Math.max(1.0F, Math.round(targetSize * pixelScale) / pixelScale);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(left, top);
+        float transformScale = snappedSize / sourceSize;
+        graphics.pose().scale(transformScale, transformScale);
+        drawAtOrigin.run();
         graphics.pose().popMatrix();
+    }
+
+    private static float effectivePixelScale() {
+        Minecraft client = Minecraft.getInstance();
+        float scale = (float) client.getWindow().getGuiScale();
+        Screen screen = client.screen;
+        if (screen instanceof MenuScaledScreen
+                || screen instanceof ModuleMenuScreen
+                || screen instanceof ModuleOptionsScreen) {
+            scale *= MenuScale.valueX();
+        }
+        return Math.max(0.1F, scale);
     }
 
     private static void drawTheme(GuiGraphics graphics, int centerX, int centerY, int size) {

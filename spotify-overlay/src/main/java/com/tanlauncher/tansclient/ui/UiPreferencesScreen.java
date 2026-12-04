@@ -12,10 +12,10 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 public final class UiPreferencesScreen extends MenuScaledScreen {
-    private static final int PANEL_WIDTH = 520;
-    private static final int PANEL_HEIGHT = 350;
-    private static final int CONTROL_WIDTH = 220;
-    private static final int ROW_GAP = 20;
+    private static final int PANEL_WIDTH = 760;
+    private static final int PANEL_HEIGHT = 430;
+    private static final int CONTROL_WIDTH = 300;
+    private static final int ROW_GAP = 24;
 
     private final Screen parent;
     private final boolean advancedOpen;
@@ -39,6 +39,7 @@ public final class UiPreferencesScreen extends MenuScaledScreen {
         contentTop = panel.top() + 78;
         controlLeft = panel.left() + panel.width() - CONTROL_WIDTH - UiTheme.SPACE_3;
         int controlWidth = Math.min(CONTROL_WIDTH, panel.width() - UiTheme.SPACE_4 * 2);
+        int valueGroupLeft = controlLeft + Math.max(0, (controlWidth - 142) / 2);
         ClientPreferences preferences = TansClient.preferences();
 
         addRenderableWidget(Button.builder(UiTheme.text(buttonStyleLabel()), button -> {
@@ -71,25 +72,25 @@ public final class UiPreferencesScreen extends MenuScaledScreen {
                 .bounds(controlLeft, rowY(3), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
 
-        addRenderableWidget(new HtrIconButton(controlLeft + 11, rowY(4), 20, UiTheme.text("Decrease tint opacity"),
+        addRenderableWidget(new HtrIconButton(valueGroupLeft, rowY(4), 20, UiTheme.text("Decrease tint opacity"),
                 IconTexture.Icon.MINUS, button -> adjust(preferences.vanillaUiOpacity(), -1)));
         Button opacityValue = Button.builder(UiTheme.text(opacityLabel()), button -> {})
-                .bounds(controlLeft + 48, rowY(4), 68, UiTheme.CONTROL_HEIGHT)
+                .bounds(valueGroupLeft + 37, rowY(4), 68, UiTheme.CONTROL_HEIGHT)
                 .build();
         opacityValue.active = false;
         addRenderableWidget(opacityValue);
-        addRenderableWidget(new HtrIconButton(controlLeft + 133, rowY(4), 20,
+        addRenderableWidget(new HtrIconButton(valueGroupLeft + 122, rowY(4), 20,
                 UiTheme.text("Increase tint opacity"), IconTexture.Icon.PLUS,
                 button -> adjust(preferences.vanillaUiOpacity(), 1)));
 
-        addRenderableWidget(new HtrIconButton(controlLeft + 11, rowY(5), 20, UiTheme.text("Decrease text size"),
+        addRenderableWidget(new HtrIconButton(valueGroupLeft, rowY(5), 20, UiTheme.text("Decrease text size"),
                 IconTexture.Icon.MINUS, button -> adjust(preferences.vanillaUiTextScale(), -1)));
         Button textScaleValue = Button.builder(UiTheme.text(textScaleLabel()), button -> {})
-                .bounds(controlLeft + 48, rowY(5), 68, UiTheme.CONTROL_HEIGHT)
+                .bounds(valueGroupLeft + 37, rowY(5), 68, UiTheme.CONTROL_HEIGHT)
                 .build();
         textScaleValue.active = false;
         addRenderableWidget(textScaleValue);
-        addRenderableWidget(new HtrIconButton(controlLeft + 133, rowY(5), 20,
+        addRenderableWidget(new HtrIconButton(valueGroupLeft + 122, rowY(5), 20,
                 UiTheme.text("Increase text size"), IconTexture.Icon.PLUS,
                 button -> adjust(preferences.vanillaUiTextScale(), 1)));
 
@@ -114,10 +115,10 @@ public final class UiPreferencesScreen extends MenuScaledScreen {
                 .bounds(controlLeft, rowY(8), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
         }
-        addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
+        addRenderableWidget(UiActionButtons.withIcon(Button.builder(UiTheme.text("Back"), button -> onClose())
                 .bounds(panel.left() + panel.width() - 96, panel.top() + panel.height() - 26,
                         76, UiButtonRenderer.BUTTON_HEIGHT)
-                .build());
+                .build(), IconTexture.Icon.BACK));
     }
 
     private int rowY(int row) {

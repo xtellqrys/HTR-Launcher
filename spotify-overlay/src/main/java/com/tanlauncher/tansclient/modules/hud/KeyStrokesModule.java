@@ -13,19 +13,52 @@ import net.minecraft.client.gui.GuiGraphics;
 public final class KeyStrokesModule extends HudModule {
     private static final int GAP = 3;
     private final NumberSetting keySize = addSetting(
-            new NumberSetting("key-size", "Key size", "", 20, 12, 32, 2)
+            new NumberSetting("key-size", "Box size", "", 20, 12, 32, 2)
     );
     private final ColorSetting pressedColor = addSetting(
-            new ColorSetting("pressed-color", "Pressed color", "", UiTheme.ACCENT)
+            new ColorSetting("pressed-color", "Background color (pressed)", "", UiTheme.ACCENT)
     );
     private final ColorSetting unpressedColor = addSetting(
-            new ColorSetting("unpressed-color", "Unpressed color", "", 0xBB1A1D24)
+            new ColorSetting("unpressed-color", "Background color", "", 0xBB1A1D24)
+    );
+    private final ColorSetting pressedTextColor = addSetting(
+            new ColorSetting("pressed-text-color", "Text color (pressed)", "", 0xFFFFFFFF)
     );
     private final NumberSetting fadeTime = addSetting(
-            new NumberSetting("fade-time", "Fade time (ms)", "", 150, 0, 1_000, 50)
+            new NumberSetting("fade-time", "Fade delay (ms)", "", 150, 0, 1_000, 50)
+    );
+    private final BooleanSetting showClicks = addSetting(
+            new BooleanSetting("show-clicks", "Show clicks", "", true)
     );
     private final BooleanSetting showCps = addSetting(
-            new BooleanSetting("show-cps", "Show CPS inside mouse keys", "", false)
+            new BooleanSetting("show-cps", "Show LMB/RMB CPS", "", false)
+    );
+    private final BooleanSetting showLmbCps = addSetting(
+            new BooleanSetting("show-lmb-cps", "Show LMB CPS", "", false)
+    );
+    private final BooleanSetting showRmbCps = addSetting(
+            new BooleanSetting("show-rmb-cps", "Show RMB CPS", "", false)
+    );
+    private final BooleanSetting showMovementKeys = addSetting(
+            new BooleanSetting("show-movement-keys", "Show movement keys", "", true)
+    );
+    private final BooleanSetting showSpaceBar = addSetting(
+            new BooleanSetting("show-space-bar", "Show space bar", "", true)
+    );
+    private final BooleanSetting replaceNamesWithArrows = addSetting(
+            new BooleanSetting("replace-key-names-with-arrows", "Replace names with arrows", "", false)
+    );
+    private final BooleanSetting showBorder = addSetting(
+            new BooleanSetting("show-border", "Border", "", true)
+    );
+    private final BooleanSetting innerBorder = addSetting(
+            new BooleanSetting("inner-border", "Inner border", "", true)
+    );
+    private final NumberSetting innerBorderThickness = addSetting(
+            new NumberSetting("inner-border-thickness", "Inner border thickness", "", 1, 0, 4, 1)
+    );
+    private final ColorSetting innerBorderColor = addSetting(
+            new ColorSetting("inner-border-color", "Inner border color", "", 0x665F6470)
     );
     private final BooleanSetting showShift = addSetting(
             new BooleanSetting("show-shift", "Show Shift", "", false)
@@ -51,7 +84,11 @@ public final class KeyStrokesModule extends HudModule {
 
     @Override
     protected int contentHeight(Minecraft client) {
-        return keySize() * (showShift.value() || showCtrl.value() ? 5 : 4) + GAP * (showShift.value() || showCtrl.value() ? 4 : 3);
+        int rows = (showMovementKeys.value() ? 2 : 0)
+                + (showSpaceBar.value() ? 1 : 0)
+                + (showClicks.value() ? 1 : 0)
+                + (showShift.value() || showCtrl.value() ? 1 : 0);
+        return Math.max(1, rows * keySize() + Math.max(0, rows - 1) * GAP);
     }
 
     @Override
@@ -60,23 +97,40 @@ public final class KeyStrokesModule extends HudModule {
         int width = contentWidth(client);
         long now = System.currentTimeMillis();
         updateMouseLabels(now);
-        drawKey(client, graphics, "W", ClientInputState.Input.W, size + GAP, 0, size, size, now);
-        drawKey(client, graphics, "A", ClientInputState.Input.A, 0, size + GAP, size, size, now);
-        drawKey(client, graphics, "S", ClientInputState.Input.S, size + GAP, size + GAP, size, size, now);
-        drawKey(client, graphics, "D", ClientInputState.Input.D, (size + GAP) * 2, size + GAP, size, size, now);
-        drawKey(client, graphics, "SPACE", ClientInputState.Input.SPACE, 0, (size + GAP) * 2, width, size, now);
-        int mouseWidth = (width - GAP) / 2;
-        drawKey(client, graphics, leftMouseLabel, ClientInputState.Input.LEFT_MOUSE, 0,
-                (size + GAP) * 3, mouseWidth, size, now);
-        drawKey(client, graphics, rightMouseLabel, ClientInputState.Input.RIGHT_MOUSE, mouseWidth + GAP,
-                (size + GAP) * 3, mouseWidth, size, now);
-        if (showShift.value()) {
-            drawKey(client, graphics, "SHIFT", ClientInputState.Input.SHIFT, 0,
-                    (size + GAP) * 4, mouseWidth, size, now);
+        int y = 0;
+        if (showMovementKeys.value()) {
+            drawKey(client, graphics, movementLabel("W", "↑"), ClientInputState.Input.W,
+                    size + GAP, y, size, size, now);
+            y += size + GAP;
+            drawKey(client, graphics, movementLabel("A", "←"), ClientInputState.Input.A,
+                    0, y, size, size, now);
+            drawKey(client, graphics, movementLabel("S", "↓"), ClientInputState.Input.S,
+                    size + GAP, y, size, size, now);
+            drawKey(client, graphics, movementLabel("D", "→"), ClientInputState.Input.D,
+                    (size + GAP) * 2, y, size, size, now);
+            y += size + GAP;
         }
-        if (showCtrl.value()) {
-            drawKey(client, graphics, "CTRL", ClientInputState.Input.CTRL, mouseWidth + GAP,
-                    (size + GAP) * 4, mouseWidth, size, now);
+        if (showSpaceBar.value()) {
+            drawKey(client, graphics, "SPACE", ClientInputState.Input.SPACE, 0, y, width, size, now);
+            y += size + GAP;
+        }
+        int mouseWidth = (width - GAP) / 2;
+        if (showClicks.value()) {
+            drawKey(client, graphics, leftMouseLabel, ClientInputState.Input.LEFT_MOUSE, 0,
+                    y, mouseWidth, size, now);
+            drawKey(client, graphics, rightMouseLabel, ClientInputState.Input.RIGHT_MOUSE, mouseWidth + GAP,
+                    y, mouseWidth, size, now);
+            y += size + GAP;
+        }
+        if (showShift.value() || showCtrl.value()) {
+            if (showShift.value()) {
+                drawKey(client, graphics, "SHIFT", ClientInputState.Input.SHIFT, 0,
+                        y, mouseWidth, size, now);
+            }
+            if (showCtrl.value()) {
+                drawKey(client, graphics, "CTRL", ClientInputState.Input.CTRL, mouseWidth + GAP,
+                        y, mouseWidth, size, now);
+            }
         }
     }
 
@@ -98,7 +152,41 @@ public final class KeyStrokesModule extends HudModule {
                 : Math.max(0.0f, 1.0f - elapsed / fadeTime.value().floatValue());
         int fill = styledColor(HudDrawing.blend(unpressedColor.value(), pressedColor.value(), fade));
         graphics.fill(x, y, x + width, y + height, fill);
-        graphics.fill(x, y, x + width, y + 1, styledColor(0x665F6470));
+        int minDimension = Math.min(width, height);
+        int maxBorder = Math.max(0, (minDimension - 1) / 2);
+        int outerBorder = 0;
+        if (showBorder.value()) {
+            int border = Math.min(borderThickness(), maxBorder);
+            int color = styledColor(borderColor());
+            if (border > 0) {
+                graphics.fill(x, y, x + width, y + border, color);
+                graphics.fill(x, y + height - border, x + width, y + height, color);
+                graphics.fill(x, y + border, x + border, y + height - border, color);
+                graphics.fill(x + width - border, y + border, x + width, y + height - border, color);
+                outerBorder = border;
+            }
+        }
+        if (innerBorder.value()) {
+            int inset = Math.min(maxBorder, outerBorder + GAP);
+            int innerWidth = width - inset * 2;
+            int innerHeight = height - inset * 2;
+            int border = Math.min(
+                    innerBorderThickness.value().intValue(),
+                    Math.max(0, (Math.min(innerWidth, innerHeight) - 1) / 2)
+            );
+            int color = styledColor(innerBorderColor.value());
+            if (border > 0 && innerWidth > 0 && innerHeight > 0) {
+                int innerX = x + inset;
+                int innerY = y + inset;
+                graphics.fill(innerX, innerY, innerX + innerWidth, innerY + border, color);
+                graphics.fill(innerX, innerY + innerHeight - border,
+                        innerX + innerWidth, innerY + innerHeight, color);
+                graphics.fill(innerX, innerY + border,
+                        innerX + border, innerY + innerHeight - border, color);
+                graphics.fill(innerX + innerWidth - border, innerY + border,
+                        innerX + innerWidth, innerY + innerHeight - border, color);
+            }
+        }
         HudDrawing.drawCenteredText(
                 this,
                 client,
@@ -106,7 +194,7 @@ public final class KeyStrokesModule extends HudModule {
                 label,
                 x + width / 2,
                 y + (height - client.font.lineHeight) / 2,
-                0xFFF0F0F2
+                styledColor(HudDrawing.blend(textColor(), pressedTextColor.value(), fade))
         );
     }
 
@@ -114,9 +202,13 @@ public final class KeyStrokesModule extends HudModule {
         if (now < nextMouseLabelUpdate) {
             return;
         }
-        leftMouseLabel = showCps.value() ? "L " + input.leftCps() : "LMB";
-        rightMouseLabel = showCps.value() ? "R " + input.rightCps() : "RMB";
+        leftMouseLabel = showCps.value() || showLmbCps.value() ? "L " + input.leftCps() : "LMB";
+        rightMouseLabel = showCps.value() || showRmbCps.value() ? "R " + input.rightCps() : "RMB";
         nextMouseLabelUpdate = now + 100;
+    }
+
+    private String movementLabel(String key, String arrow) {
+        return replaceNamesWithArrows.value() ? arrow : key;
     }
 
     private int keySize() {
