@@ -180,8 +180,10 @@ public record ThemeConfig(
         int opaqueAccent = 0xFF000000 | (accent & 0x00FFFFFF);
         int opaqueStart = 0xFF000000 | (gradientStart & 0x00FFFFFF);
         int opaqueEnd = 0xFF000000 | (gradientEnd & 0x00FFFFFF);
+        int middle = opaqueStart == gradientStartColor && opaqueEnd == gradientEndColor
+                ? gradientMiddleColor : mix(opaqueStart, opaqueEnd, 0.5);
         return new ThemeConfig(primaryColor, opaqueAccent, backgroundColor, boundedRadius,
-                opaqueStart, mix(opaqueStart, opaqueEnd, 0.5), opaqueEnd, gradientAngle,
+                opaqueStart, middle, opaqueEnd, gradientAngle,
                 fontFamily, blurEnabled, reduceMotion, updatedTokens, successColor, dangerColor,
                 ThemeRegistry.CUSTOM_ID);
     }

@@ -106,7 +106,7 @@ public final class IconTexture {
     }
 
     public static void drawIcon(GuiGraphics graphics, Icon icon, int centerX, int centerY, int size) {
-        drawIcon(graphics, icon, centerX, centerY, size, UiTheme.ACCENT);
+        drawIcon(graphics, icon, centerX, centerY, size, UiTheme.TEXT);
     }
 
     public static void drawIcon(
@@ -183,6 +183,39 @@ public final class IconTexture {
         if (size <= 0) {
             return;
         }
+        if (id.equals("keybinds-overlay") || id.equals("clip-recorder")
+                || id.equals("resource-pack-quick-switcher")) {
+            drawSnappedBox(graphics, centerX, centerY, size, 16, () -> {
+                int color = UiTheme.ACCENT;
+                if (id.equals("clip-recorder")) {
+                    graphics.fill(2, 3, 9, 13, color);
+                    graphics.fill(9, 5, 14, 8, color);
+                    graphics.fill(9, 8, 14, 11, color);
+                    graphics.fill(9, 5, 10, 11, color);
+                    graphics.fill(7, 7, 8, 8, UiTheme.TEXT);
+                } else if (id.equals("resource-pack-quick-switcher")) {
+                    for (int row = 0; row < 3; row++) {
+                        int left = 2 + row;
+                        int top = 2 + row * 4;
+                        int right = 14 - row;
+                        graphics.fill(left, top, right, top + 1, color);
+                        graphics.fill(left, top + 1, left + 1, top + 4, color);
+                        graphics.fill(right - 1, top + 1, right, top + 4, color);
+                        graphics.fill(left, top + 4, right, top + 5, color);
+                    }
+                } else {
+                    for (int row = 0; row < 3; row++) {
+                        int top = 2 + row * 5;
+                        graphics.fill(2, top, 7, top + 1, color);
+                        graphics.fill(2, top + 3, 7, top + 4, color);
+                        graphics.fill(2, top, 3, top + 4, color);
+                        graphics.fill(6, top, 7, top + 4, color);
+                        graphics.fill(9, top + 2, 14, top + 3, color);
+                    }
+                }
+            });
+            return;
+        }
         int iconSize = size > 32 ? 48 : 24;
         int index = moduleIconIndex(id);
         int u = (index % COLUMNS) * iconSize;
@@ -199,12 +232,13 @@ public final class IconTexture {
                 iconSize,
                 COLUMNS * iconSize,
                 ROWS * iconSize,
-                UiTheme.ACCENT
+                UiTheme.TEXT
         ));
     }
 
     public static boolean hasModuleIcon(String id) {
-        return MODULE_ICONS.containsKey(id);
+        return id.equals("keybinds-overlay") || id.equals("clip-recorder")
+                || id.equals("resource-pack-quick-switcher") || MODULE_ICONS.containsKey(id);
     }
 
     static int moduleIconIndex(String id) {

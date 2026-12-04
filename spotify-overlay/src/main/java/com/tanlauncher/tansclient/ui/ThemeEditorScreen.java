@@ -7,10 +7,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -32,8 +35,9 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
     private EditBox accentField;
     private EditBox gradientStartField;
     private EditBox gradientEndField;
-    private Button radiusLabel;
-    private Button opacityLabel;
+    private ThemeNumberBox radiusField;
+    private ThemeNumberBox opacityField;
+    private EditBox selectedColorField;
     private int[] saturationColors = new int[SV_STEPS];
     private int radius;
     private int panelOpacity;
@@ -100,6 +104,7 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
                 colorControlsLeft, 110, TansClient.currentTheme().gradientStartColor());
         accentField = createColorField(colorControlsLeft, 134, TansClient.currentTheme().accentColor());
         gradientEndField = createColorField(colorControlsLeft, 158, TansClient.currentTheme().gradientEndColor());
+        selectedColorField = accentField;
         addRenderableWidget(gradientStartField);
         addRenderableWidget(accentField);
         addRenderableWidget(gradientEndField);
@@ -108,19 +113,16 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
                 UiTheme.text("Decrease corner radius"),
                 IconTexture.Icon.MINUS, button -> {
                     radius = Math.max(2, radius - 1);
-                    radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
+                    radiusField.resetText();
                     previewFromFields();
                 }));
-        radiusLabel = Button.builder(UiTheme.text("Radius: " + radius), button -> {})
-                .bounds(colorControlsLeft + 22, 190, 66, UiButtonRenderer.BUTTON_HEIGHT)
-                .build();
-        radiusLabel.active = false;
-        addRenderableWidget(radiusLabel);
+        radiusField = new ThemeNumberBox(colorControlsLeft + 22, 190, false);
+        addRenderableWidget(radiusField);
         addRenderableWidget(new HtrIconButton(colorControlsLeft + 94, 190, 18,
                 UiTheme.text("Increase corner radius"),
                 IconTexture.Icon.PLUS, button -> {
                     radius = Math.min(20, radius + 1);
-                    radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
+                    radiusField.resetText();
                     previewFromFields();
                 }));
 
@@ -128,19 +130,16 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
                 UiTheme.text("Decrease panel opacity"),
                 IconTexture.Icon.MINUS, button -> {
                     panelOpacity = Math.max(60, panelOpacity - 5);
-                    opacityLabel.setMessage(UiTheme.text(panelOpacity + "%"));
+                    opacityField.resetText();
                     previewFromFields();
                 }));
-        opacityLabel = Button.builder(UiTheme.text(panelOpacity + "%"), button -> {})
-                .bounds(colorControlsLeft + 22, 214, 66, UiButtonRenderer.BUTTON_HEIGHT)
-                .build();
-        opacityLabel.active = false;
-        addRenderableWidget(opacityLabel);
+        opacityField = new ThemeNumberBox(colorControlsLeft + 22, 214, true);
+        addRenderableWidget(opacityField);
         addRenderableWidget(new HtrIconButton(colorControlsLeft + 94, 214, 18,
                 UiTheme.text("Increase panel opacity"),
                 IconTexture.Icon.PLUS, button -> {
                     panelOpacity = Math.min(100, panelOpacity + 5);
-                    opacityLabel.setMessage(UiTheme.text(panelOpacity + "%"));
+                    opacityField.resetText();
                     previewFromFields();
                 }));
         previewLeft = contentLeft + 12;
@@ -159,11 +158,82 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
     }
 
     private EditBox createColorField(int x, int y, int color) {
-        EditBox field = new EditBox(this.font, x, y, 120, 22, UiTheme.text("Hex color"));
+        EditBox field = new EditBox(this.font, x, y, 120, 22, UiTheme.text("Hex color")) {
+            @Override
+            public void setFocused(boolean focused) {
+                super.setFocused(focused);
+                if (focused) {
+                    selectColorField(this);
+                }
+            }
+        };
         field.setMaxLength(7);
         field.setValue(formatColor(color));
         field.setHint(UiTheme.text("#RRGGBB"));
         return field;
+    }
+
+    private void selectColorField(EditBox field) {
+        selectedColorField = field;
+        Integer color = parseColor(field.getValue());
+        if (color != null) {
+            setPickerColor(color);
+        }
+    }
+
+    private final class ThemeNumberBox extends EditBox {
+        private final boolean opacity;
+
+        private ThemeNumberBox(int x, int y, boolean opacity) {
+            super(ThemeEditorScreen.this.font, x, y, 66, UiButtonRenderer.BUTTON_HEIGHT,
+                    UiTheme.text(opacity ? "Panel opacity" : "Corner radius"));
+            this.opacity = opacity;
+            setMaxLength(8);
+            setTooltip(Tooltip.create(UiTheme.text("Type a whole number and press Enter")));
+            resetText();
+        }
+
+        private void resetText() {
+            setValue(opacity ? panelOpacity + "%" : Integer.toString(radius));
+        }
+
+        private boolean commit() {
+            int value;
+            try {
+                value = NumericInput.parseWholeNumber(getValue(), opacity ? 60 : 2,
+                        opacity ? 100 : 20, opacity);
+            } catch (IllegalArgumentException error) {
+                status = "Could not set " + (opacity ? "opacity" : "radius") + ": " + error.getMessage();
+                resetText();
+                return false;
+            }
+            if (opacity) {
+                panelOpacity = value;
+            } else {
+                radius = value;
+            }
+            resetText();
+            previewFromFields();
+            return true;
+        }
+
+        @Override
+        public void setFocused(boolean focused) {
+            if (!focused && isFocused()) {
+                commit();
+            }
+            super.setFocused(focused);
+        }
+
+        @Override
+        public boolean keyPressed(KeyEvent event) {
+            if (isFocused() && (event.key() == GLFW.GLFW_KEY_ENTER
+                    || event.key() == GLFW.GLFW_KEY_KP_ENTER)) {
+                commit();
+                return true;
+            }
+            return super.keyPressed(event);
+        }
     }
 
     private void selectPreset(String id) {
@@ -191,25 +261,48 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
             return;
         }
         ThemeConfig current = TansClient.currentTheme();
+        if (start == current.gradientStartColor()
+                && accent == current.accentColor()
+                && end == current.gradientEndColor()
+                && panelOpacity == current.designTokens().glass().surfaceOpacity()
+                && radius == current.cornerRadius()) {
+            return;
+        }
         ThemeConfig next = current.withThemeEditorValues(accent, start, end, panelOpacity, radius);
         if (!next.equals(current)) {
             TansClient.previewThemeOverride(next);
             dirty = true;
             status = "Custom theme preview.";
             updatePresetButtons();
-            setPickerColor(accent);
+            Integer selected = parseColor(selectedColorField.getValue());
+            if (selected != null) {
+                setPickerColor(selected);
+            }
         }
     }
 
     private void previewPickerColor() {
         int color = ThemeRegistry.hsvToColor(hue, saturation, brightness);
-        accentField.setValue(formatColor(color));
+        selectedColorField.setValue(formatColor(color));
         previewFromFields();
     }
 
     private void persistPreview() {
+        if (!validColorFields()) {
+            return;
+        }
         previewFromFields();
         persistTheme(TansClient.currentTheme());
+    }
+
+    private boolean validColorFields() {
+        if (parseColor(gradientStartField.getValue()) == null
+                || parseColor(accentField.getValue()) == null
+                || parseColor(gradientEndField.getValue()) == null) {
+            status = "Could not apply theme: enter colors as #RRGGBB.";
+            return false;
+        }
+        return true;
     }
 
     private void persistTheme(ThemeConfig theme) {
@@ -243,9 +336,9 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
         gradientEndField.setValue(formatColor(theme.gradientEndColor()));
         radius = theme.cornerRadius();
         panelOpacity = theme.designTokens().glass().surfaceOpacity();
-        radiusLabel.setMessage(UiTheme.text("Radius: " + radius));
-        opacityLabel.setMessage(UiTheme.text(panelOpacity + "%"));
-        setPickerColor(theme.accentColor());
+        radiusField.resetText();
+        opacityField.resetText();
+        selectColorField(selectedColorField);
         updatePresetButtons();
     }
 
@@ -338,6 +431,22 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
     protected boolean handleMouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
+        if (getFocused() instanceof ThemeNumberBox box && !box.isMouseOver(mouseX, mouseY)) {
+            if (!box.commit()) {
+                return true;
+            }
+            box.setFocused(false);
+        }
+        if (event.button() == 0 && mouseX >= colorControlsLeft - 24 && mouseX < colorControlsLeft - 4) {
+            EditBox field = mouseY >= 111 && mouseY < 131 ? gradientStartField
+                    : mouseY >= 135 && mouseY < 155 ? accentField
+                    : mouseY >= 159 && mouseY < 179 ? gradientEndField : null;
+            if (field != null) {
+                setFocused(field);
+                selectColorField(field);
+                return true;
+            }
+        }
         if (event.button() == 0 && mouseX >= pickerLeft && mouseX < pickerLeft + pickerWidth
                 && mouseY >= pickerTop && mouseY < pickerTop + pickerHeight) {
             dragTarget = DragTarget.SATURATION_BRIGHTNESS;
@@ -379,7 +488,8 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
                 UiMetrics.MENU_VIRTUAL_WIDTH, UiMetrics.MENU_VIRTUAL_HEIGHT,
                 "HTR CLIENT THEME", "PRESETS, COLORS, AND SURFACE DETAILS");
 
-        graphics.drawString(this.font, UiTheme.text("HUE PALETTE"), wheelLeft, wheelTop - 12, UiTheme.TEXT_MUTED);
+        graphics.drawString(this.font, UiTheme.text("HUE PALETTE - " + selectedColorName()),
+                wheelLeft, wheelTop - 12, UiTheme.TEXT_MUTED);
         graphics.pose().pushMatrix();
         graphics.pose().translate(wheelLeft, wheelTop);
         float wheelScale = wheelSize / 128.0F;
@@ -462,10 +572,23 @@ public final class ThemeEditorScreen extends MenuScaledScreen {
 
     @Override
     public void onClose() {
+        if (getFocused() instanceof ThemeNumberBox box && !box.commit()) {
+            return;
+        }
+        if (!validColorFields()) {
+            return;
+        }
+        previewFromFields();
         if (!persistIfDirty()) {
             return;
         }
+
         Minecraft.getInstance().setScreen(parent);
+    }
+
+    private String selectedColorName() {
+        return selectedColorField == gradientStartField ? "GRADIENT START"
+                : selectedColorField == gradientEndField ? "GRADIENT END" : "ACCENT";
     }
 
     private enum DragTarget {

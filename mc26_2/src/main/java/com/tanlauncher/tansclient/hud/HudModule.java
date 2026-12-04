@@ -319,6 +319,9 @@ public abstract class HudModule extends Module {
     }
 
     public final void render(Minecraft client, GuiGraphicsExtractor graphics, float tickDelta, float globalScale) {
+        if (!shouldRender(client)) {
+            return;
+        }
         int contentWidth = contentWidth(client);
         int contentHeight = contentHeight(client);
         float effectiveScale = scale * globalScale;
@@ -334,10 +337,15 @@ public abstract class HudModule extends Module {
             if (backgroundStyle.value() == BackgroundStyle.SOLID) {
                 HudDrawing.solidBackground(this, graphics, contentWidth, contentHeight);
             }
+
             renderContent(client, graphics, tickDelta);
         } finally {
             graphics.pose().popMatrix();
         }
+    }
+
+    protected boolean shouldRender(Minecraft client) {
+        return true;
     }
 
     public final int styledColor(int color) {

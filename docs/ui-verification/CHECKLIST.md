@@ -35,3 +35,10 @@ Only the 1.21.11 development client is in scope. Each DONE item must name a save
 ## Completion rule
 
 No item may remain TODO at handoff. Use BLOCKED with the exact environment or reproducible technical reason when the requested screenshot or behavior cannot be obtained. Do not claim visual correctness without the named screenshot.
+
+## Part E: Newly requested modules
+
+- [ ] E1 BLOCKED — Saved x2/x4 card and Options screenshots for all three modules, plus Keybinds Overlay and Resource Pack Quick Switcher action screenshots at both scales. Clip Recorder's saved-toast/action screenshot is missing because no OBS WebSocket server was available. Evidence is in `docs/ui-verification/1.21.11/` using the expected feature names.
+- [ ] E2 BLOCKED — Fullscreen 1.21.11 runtime checks verified the Keybinds Overlay in-world at x2/x4 and verified one resource reload per changed pack selection; the original pack selection, keybind, module state, and GUI scale were restored. OBS connection/clip saving, reload-failure rollback, restart/profile persistence, and 26.2 runtime visuals remain unverified.
+
+Expected screenshot pattern under `docs/ui-verification/` for each version (`1.21.11/` and `26.2/`): `<feature>-<card|options|action>-x<2|4>-1920x1080.png`. The 1.21.11 folder now has the captured matrix; Clip Recorder action and 26.2 runtime screenshots are still blocked as described above.

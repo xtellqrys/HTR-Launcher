@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.44
+
+### HTR Client
+- Add Keybinds Overlay, Clip Recorder using the OBS Replay Buffer, and Resource Pack Quick Switcher modules for Minecraft 1.21.11 and 26.2.
+- Improve option controls with editable numeric values, more visible sliders, compact buttons, and clickable theme color swatches.
+- Rebuild and embed both supported Minecraft client JARs.
+
 ## 1.0.43
 
 ### HTR Client UI

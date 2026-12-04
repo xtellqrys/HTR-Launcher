@@ -9,6 +9,7 @@ import com.tanlauncher.tansclient.core.ModuleKeybind;
 import com.tanlauncher.tansclient.hud.HudEditorScreen;
 import com.tanlauncher.tansclient.hud.HudModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
+import com.tanlauncher.tansclient.modules.utility.ResourcePackQuickSwitcherModule;
 import com.tanlauncher.tansclient.setting.OptionSection;
 import com.tanlauncher.tansclient.setting.BooleanSetting;
 import com.tanlauncher.tansclient.setting.ColorSetting;
@@ -183,7 +184,7 @@ public final class ModuleOptionsScreen extends Screen {
         });
         addRenderableWidget(searchBox);
         int sidebarContentLeft = 8;
-        int sidebarContentWidth = Math.max(1, sidebarWidth - 16);
+        int sidebarContentWidth = Math.max(1, Math.min(120, sidebarWidth - 16));
         int sidebarButtonHeight = UiTheme.SMALL_CONTROL_HEIGHT;
         int sidebarBottom = this.height - 8;
         int exportY = sidebarBottom - sidebarButtonHeight;
@@ -221,6 +222,13 @@ public final class ModuleOptionsScreen extends Screen {
                     })
                     .bounds(sidebarContentLeft, 84, sidebarContentWidth, sidebarButtonHeight)
                     .tooltip(Tooltip.create(UiTheme.text("Open the waypoint list and management tools.")))
+                    .build());
+        }
+        if (module instanceof ResourcePackQuickSwitcherModule) {
+            addRenderableWidget(Button.builder(UiTheme.text("OPEN PACK SWITCHER"), button ->
+                            ResourcePackQuickSwitcherModule.open(this))
+                    .bounds(sidebarContentLeft, 84, sidebarContentWidth, sidebarButtonHeight)
+                    .tooltip(Tooltip.create(UiTheme.text("Search, reorder, and apply installed resource packs.")))
                     .build());
         }
 
@@ -481,9 +489,10 @@ public final class ModuleOptionsScreen extends Screen {
             }
             int headerY = contentY - scrollPixels;
             controls.header().setPosition(panelLeft, headerY);
-            controls.header().setWidth(Math.max(1, panelWidth - 22));
+            int headerWidth = Math.max(1, Math.min(160, panelWidth - 22));
+            controls.header().setWidth(headerWidth);
             controls.header().setHeight(SECTION_HEADER_HEIGHT);
-            controls.reset().setPosition(panelLeft + panelWidth - 18, headerY);
+            controls.reset().setPosition(panelLeft + headerWidth + 4, headerY);
             controls.reset().setHeight(SECTION_HEADER_HEIGHT);
             controls.header().visible = headerY >= viewportTop
                     && headerY + SECTION_HEADER_HEIGHT <= viewportBottom;
@@ -604,8 +613,10 @@ public final class ModuleOptionsScreen extends Screen {
         } else if (row.setting() instanceof BooleanSetting) {
             widgets.get(0).setWidth(34);
             widgets.get(0).setPosition(controlsRight - 34, y);
-        } else if (row.setting() instanceof EnumSetting<?>) {
-            int valueWidth = Math.max(56, Math.min(140, width - 178));
+        } else if (row.setting() instanceof EnumSetting<?> enumSetting) {
+            int maxValueWidth = Math.max(1, Math.min(112, width - 178));
+            int labelWidth = UiButtonRenderer.measureLabel(formatEnumValue(enumSetting.value().name()));
+            int valueWidth = Math.min(maxValueWidth, Math.max(56, labelWidth + 16));
             int nextLeft = controlsRight - 14;
             int valueLeft = nextLeft - HtrMenuSpacing.XS - valueWidth;
             widgets.get(0).setPosition(valueLeft - 14 - HtrMenuSpacing.XS, y);

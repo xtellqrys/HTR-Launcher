@@ -41,11 +41,15 @@ public abstract class SliderThemeMixin {
         int trackRight = left + slider.getWidth() - 6;
         int trackY = bottom - 2;
         int thumbX = trackLeft + (int) Math.round((trackRight - trackLeft) * value);
+        int fill = UiButtonRenderer.buttonFillColor(slider.active, false, pressed, hover, 0);
+        int brightness = ((fill >> 16 & 255) * 299 + (fill >> 8 & 255) * 587
+                + (fill & 255) * 114) / 1000;
+        int indicator = brightness >= 150 ? 0xFF20232B : 0xFFF2F3F6;
         graphics.fill(trackLeft, trackY, trackRight, bottom - 1, UiTheme.SIDEBAR);
         graphics.fill(trackLeft, trackY, thumbX, bottom - 1,
-                slider.active ? UiTheme.ACCENT : UiTheme.TEXT_MUTED);
+                slider.active ? indicator : UiTheme.TEXT_MUTED);
         graphics.fill(thumbX - 2, bottom - 6, thumbX + 3, bottom - 1,
-                slider.active ? UiTheme.ACCENT : UiTheme.TEXT_MUTED);
+                slider.active ? indicator : UiTheme.TEXT_MUTED);
 
         UiButtonRenderer.drawWidgetLabel(graphics, slider, slider.getMessage());
         callbackInfo.cancel();

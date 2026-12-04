@@ -47,6 +47,9 @@ import com.tanlauncher.tansclient.util.ClientInputState;
 import com.tanlauncher.tansclient.modules.visual.HitboxModule;
 import com.tanlauncher.tansclient.modules.visual.BlockOverlayModule;
 import com.tanlauncher.tansclient.modules.hud.SpeedometerModule;
+import com.tanlauncher.tansclient.modules.hud.KeybindsOverlayModule;
+import com.tanlauncher.tansclient.modules.utility.ClipRecorderModule;
+import com.tanlauncher.tansclient.modules.utility.ResourcePackQuickSwitcherModule;
 
 public final class ClientModules {
     private ClientModules() {}
@@ -97,5 +100,8 @@ public final class ClientModules {
         manager.register(new HitboxModule());
         manager.register(new BlockOverlayModule());
         manager.register(new SpeedometerModule());
+        manager.register(new KeybindsOverlayModule());
+        manager.register(new ClipRecorderModule());
+        manager.register(new ResourcePackQuickSwitcherModule());
     }
 }

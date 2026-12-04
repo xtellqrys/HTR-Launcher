@@ -101,7 +101,7 @@ public final class IconTexture {
     }
 
     public static void drawIcon(GuiGraphicsExtractor graphics, Icon icon, int centerX, int centerY, int size) {
-        drawIcon(graphics, icon, centerX, centerY, size, UiTheme.ACCENT);
+        drawIcon(graphics, icon, centerX, centerY, size, UiTheme.TEXT);
     }
 
     public static void drawIcon(
@@ -168,6 +168,11 @@ public final class IconTexture {
     }
 
     public static void drawModule(GuiGraphicsExtractor graphics, String id, int centerX, int centerY, int size) {
+        if (id.equals("keybinds-overlay") || id.equals("clip-recorder")
+                || id.equals("resource-pack-quick-switcher")) {
+            drawCustomModuleIcon(graphics, id, centerX, centerY, size);
+            return;
+        }
         int iconSize = size > 32 ? 48 : 24;
         int index = moduleIconIndex(id);
         int x = centerX - iconSize / 2;
@@ -185,12 +190,58 @@ public final class IconTexture {
                 iconSize,
                 COLUMNS * iconSize,
                 ROWS * iconSize,
-                UiTheme.ACCENT
+                UiTheme.TEXT
         );
     }
 
     public static boolean hasModuleIcon(String id) {
-        return MODULE_ICONS.containsKey(id);
+        return id.equals("keybinds-overlay") || id.equals("clip-recorder")
+                || id.equals("resource-pack-quick-switcher") || MODULE_ICONS.containsKey(id);
+    }
+
+    private static void drawCustomModuleIcon(
+            GuiGraphicsExtractor graphics, String id, int centerX, int centerY, int size
+    ) {
+        int color = UiTheme.ACCENT;
+        int thickness = Math.max(1, size / 24);
+        int left = centerX - size / 2 + size / 8;
+        int top = centerY - size / 2 + size / 8;
+        int right = centerX + size / 2 - size / 8;
+        if (id.equals("clip-recorder")) {
+            int bottom = centerY + size / 2 - size / 8;
+            graphics.fill(left, top + thickness, left + size / 2, bottom - thickness, color);
+            graphics.fill(left + size / 2, top + size / 4, right, centerY, color);
+            graphics.fill(left + size / 2, centerY, right, bottom - size / 4, color);
+            graphics.fill(left + size / 2, top + size / 4, left + size / 2 + thickness, bottom - size / 4, color);
+            graphics.fill(centerX - thickness, centerY - thickness, centerX + thickness, centerY + thickness,
+                    UiTheme.TEXT);
+            return;
+        }
+        if (id.equals("resource-pack-quick-switcher")) {
+            int rowHeight = Math.max(thickness * 3, size / 5);
+            for (int row = 0; row < 3; row++) {
+                int rowTop = top + row * (rowHeight + thickness);
+                graphics.fill(left + row * thickness, rowTop, right - row * thickness, rowTop + thickness, color);
+                graphics.fill(left + row * thickness, rowTop + thickness, left + row * thickness + thickness,
+                        rowTop + rowHeight, color);
+                graphics.fill(right - row * thickness - thickness, rowTop + thickness,
+                        right - row * thickness, rowTop + rowHeight, color);
+                graphics.fill(left + row * thickness, rowTop + rowHeight,
+                        right - row * thickness, rowTop + rowHeight + thickness, color);
+            }
+            return;
+        }
+        int rowHeight = Math.max(thickness * 3, size / 5);
+        int capWidth = Math.max(thickness * 5, size / 3);
+        for (int row = 0; row < 3; row++) {
+            int y = top + row * (rowHeight + thickness);
+            graphics.fill(left, y, left + capWidth, y + thickness, color);
+            graphics.fill(left, y + rowHeight - thickness, left + capWidth, y + rowHeight, color);
+            graphics.fill(left, y, left + thickness, y + rowHeight, color);
+            graphics.fill(left + capWidth - thickness, y, left + capWidth, y + rowHeight, color);
+            int lineLeft = left + capWidth + size / 10;
+            graphics.fill(lineLeft, y + rowHeight / 2, right, y + rowHeight / 2 + thickness, color);
+        }
     }
 
     static int moduleIconIndex(String id) {

@@ -8,6 +8,7 @@ import com.tanlauncher.tansclient.TansClient;
 import com.tanlauncher.tansclient.config.ThemeRegistry;
 import com.tanlauncher.tansclient.modules.visual.FullbrightModule;
 import com.tanlauncher.tansclient.modules.visual.CursorScrollModule;
+import com.tanlauncher.tansclient.setting.NumberSetting;
 import com.tanlauncher.tansclient.waypoint.Waypoint;
 import com.tanlauncher.tansclient.waypoint.WaypointStore;
 import net.minecraft.client.Minecraft;
@@ -18,11 +19,14 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.lwjgl.glfw.GLFW;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -480,12 +484,8 @@ public final class ModuleMenuScreen extends Screen {
         positionCompactSettingButton(decreaseHudScale, settingControlLeft, y);
         decreaseHudScale.setTooltip(Tooltip.create(UiTheme.text("Decrease HUD scale")));
         addRenderableWidget(decreaseHudScale);
-        Button hudScaleValue = Button.builder(UiTheme.text(String.format(Locale.ROOT, "%.1f",
-                        TansClient.preferences().globalHudScale().value())), button -> {})
-                .bounds(settingControlLeft + 28, y, 68, buttonHeight)
-                .build();
-        hudScaleValue.active = false;
-        addRenderableWidget(hudScaleValue);
+        addRenderableWidget(new NumericSettingBox(settingControlLeft + 28, y, 68, buttonHeight,
+                TansClient.preferences().globalHudScale(), false));
         HtrIconButton increaseHudScale = new HtrIconButton(settingControlLeft + 100, y, buttonHeight,
                 UiTheme.text("Increase HUD scale"), IconTexture.Icon.PLUS, button -> {
                     var setting = TansClient.preferences().globalHudScale();
@@ -504,12 +504,8 @@ public final class ModuleMenuScreen extends Screen {
         positionCompactSettingButton(decreaseMenuSize, settingControlLeft, y);
         decreaseMenuSize.setTooltip(Tooltip.create(UiTheme.text("Decrease menu size")));
         addRenderableWidget(decreaseMenuSize);
-        Button menuSizeValue = Button.builder(UiTheme.text(String.format(Locale.ROOT, "%.2f",
-                        TansClient.preferences().menuScale().value())), button -> {})
-                .bounds(settingControlLeft + 28, y, 68, buttonHeight)
-                .build();
-        menuSizeValue.active = false;
-        addRenderableWidget(menuSizeValue);
+        addRenderableWidget(new NumericSettingBox(settingControlLeft + 28, y, 68, buttonHeight,
+                TansClient.preferences().menuScale(), false));
         HtrIconButton increaseMenuSize = new HtrIconButton(settingControlLeft + 100, y, buttonHeight,
                 UiTheme.text("Increase menu size"), IconTexture.Icon.PLUS,
                 button -> adjustMenuSetting(TansClient.preferences().menuScale(), 1));
@@ -524,12 +520,8 @@ public final class ModuleMenuScreen extends Screen {
         positionCompactSettingButton(decreaseMenuOpacity, settingControlLeft, y);
         decreaseMenuOpacity.setTooltip(Tooltip.create(UiTheme.text("Decrease menu opacity")));
         addRenderableWidget(decreaseMenuOpacity);
-        Button menuOpacityValue = Button.builder(UiTheme.text(String.format(Locale.ROOT, "%.0f%%",
-                        TansClient.preferences().menuOpacity().value() * 100.0)), button -> {})
-                .bounds(settingControlLeft + 28, y, 68, buttonHeight)
-                .build();
-        menuOpacityValue.active = false;
-        addRenderableWidget(menuOpacityValue);
+        addRenderableWidget(new NumericSettingBox(settingControlLeft + 28, y, 68, buttonHeight,
+                TansClient.preferences().menuOpacity(), true));
         HtrIconButton increaseMenuOpacity = new HtrIconButton(settingControlLeft + 100, y, buttonHeight,
                 UiTheme.text("Increase menu opacity"), IconTexture.Icon.PLUS,
                 button -> adjustMenuSetting(TansClient.preferences().menuOpacity(), 1));
@@ -609,6 +601,62 @@ public final class ModuleMenuScreen extends Screen {
                         Minecraft.getInstance().setScreen(new PerformanceBenchmarkScreen(this)))
                 .bounds(left, y, availableWidth, buttonHeight)
                 .build());
+    }
+
+    private final class NumericSettingBox extends EditBox {
+        private final NumberSetting setting;
+        private final boolean percentage;
+
+        private NumericSettingBox(int x, int y, int width, int height,
+                                  NumberSetting setting, boolean percentage) {
+            super(ModuleMenuScreen.this.font, x, y, width, height, UiTheme.text(setting.label()));
+            this.setting = setting;
+            this.percentage = percentage;
+            setMaxLength(24);
+            setTooltip(Tooltip.create(UiTheme.text("Type a value and press Enter")));
+            resetText();
+        }
+
+        private void resetText() {
+            BigDecimal value = BigDecimal.valueOf(setting.value());
+            setValue((percentage ? value.movePointRight(2) : value)
+                    .stripTrailingZeros().toPlainString() + (percentage ? "%" : ""));
+        }
+
+        private void commit() {
+            double value;
+            try {
+                value = NumericInput.parse(getValue(), setting.minimum(), setting.maximum(), percentage);
+            } catch (IllegalArgumentException error) {
+                statusMessage = "Could not set " + setting.label() + ": " + error.getMessage();
+                resetText();
+                return;
+            }
+            if (Double.compare(value, setting.value()) != 0) {
+                setting.setValue(value);
+                save.run();
+            }
+            statusMessage = "";
+            resetText();
+        }
+
+        @Override
+        public void setFocused(boolean focused) {
+            if (!focused && isFocused() && setting != null) {
+                commit();
+            }
+            super.setFocused(focused);
+        }
+
+        @Override
+        public boolean keyPressed(KeyEvent event) {
+            if (isFocused() && (event.key() == GLFW.GLFW_KEY_ENTER
+                    || event.key() == GLFW.GLFW_KEY_KP_ENTER)) {
+                commit();
+                return true;
+            }
+            return super.keyPressed(event);
+        }
     }
 
     private static void positionCompactSettingButton(HtrIconButton button, int x, int y) {
@@ -1252,6 +1300,9 @@ public final class ModuleMenuScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         MouseButtonEvent baseMapped = MenuScale.map(event, this.width, this.height);
         MouseButtonEvent mapped = baseMapped;
+        if (getFocused() instanceof NumericSettingBox box && !box.isMouseOver(mapped.x(), mapped.y())) {
+            box.setFocused(false);
+        }
         if (profileDropdownOpen) {
             if (event.button() == 0 && profileDropdownContains(mapped.x(), mapped.y())) {
                 List<String> names = TansClient.hudProfiles().profileNames();

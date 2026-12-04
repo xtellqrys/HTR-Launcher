@@ -113,9 +113,9 @@ public final class ModuleConfig {
             }
 
             JsonObject moduleJson = entry.getValue().getAsJsonObject();
-            loadEnabled(module, moduleJson, logger);
             loadFavorite(module, moduleJson, logger);
             loadSettings(module, moduleJson, logger);
+            loadEnabled(module, moduleJson, logger);
             if (module instanceof HudModule hudModule) {
                 loadHudPosition(hudModule, moduleJson, logger);
             }

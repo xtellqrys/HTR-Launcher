@@ -15,6 +15,9 @@ import com.tanlauncher.tansclient.hud.HudEditorScreen;
 import com.tanlauncher.tansclient.hud.HudLayoutResolver;
 import com.tanlauncher.tansclient.modules.ClientModules;
 import com.tanlauncher.tansclient.modules.hud.MediaPlayerModule;
+import com.tanlauncher.tansclient.modules.hud.KeybindsOverlayModule;
+import com.tanlauncher.tansclient.modules.utility.ClipRecorderModule;
+import com.tanlauncher.tansclient.modules.utility.ResourcePackQuickSwitcherModule;
 import com.tanlauncher.tansclient.modules.utility.ToggleSneakSprintModule;
 import com.tanlauncher.tansclient.modules.utility.ZoomModule;
 import com.tanlauncher.tansclient.modules.utility.ScreenshotHelperModule;
@@ -225,6 +228,24 @@ public final class TansClient implements ClientModInitializer {
             for (Module registeredModule : MODULES.all()) {
                 for (ModuleKeybind binding : registeredModule.keybinds()) {
                     boolean pressed = binding.mapping().consumeClick();
+                    if (registeredModule instanceof KeybindsOverlayModule overlay
+                            && binding.id().equals("display")) {
+                        overlay.handleDisplayKey(
+                                binding.mapping().isDown(),
+                                pressed,
+                                MinecraftScreenAdapter.getScreen(client) == null
+                        );
+                    }
+                    if (registeredModule instanceof ClipRecorderModule
+                            && binding.id().equals("save-clip") && pressed
+                            && MinecraftScreenAdapter.getScreen(client) == null) {
+                        ClipRecorderModule.triggerSave();
+                    }
+                    if (registeredModule instanceof ResourcePackQuickSwitcherModule
+                            && binding.id().equals("open-switcher") && pressed
+                            && MinecraftScreenAdapter.getScreen(client) == null) {
+                        ResourcePackQuickSwitcherModule.open(null);
+                    }
                     if (binding.isModuleToggle() && pressed
                             && MinecraftScreenAdapter.getScreen(client) == null && !registeredModule.isLocked()) {
                         registeredModule.setEnabled(!registeredModule.isEnabled());
@@ -464,6 +485,7 @@ public final class TansClient implements ClientModInitializer {
     }
 
     public static void saveModuleConfig() {
+        KeybindsOverlayModule.invalidateLayout();
         if (moduleConfigPath == null) {
             LOGGER.error("HTR Client Mod module configuration path is not initialized.");
             return;
@@ -533,6 +555,31 @@ public final class TansClient implements ClientModInitializer {
                 "hold-to-freelook", "Hold to freelook", "Hold the key to move the camera independently.", freelookKey, false)));
         MODULES.find("screenshot-helper").ifPresent(module -> module.registerKeybind(new ModuleKeybind(
                 "capture", "Take screenshot", "Capture a screenshot.", screenshotKey, false)));
+        KeyMapping overlayDisplay = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.tansclient.keybinds_overlay.display",
+                InputConstants.Type.KEYSYM,
+                -1,
+                category
+        ));
+        MODULES.find("keybinds-overlay").ifPresent(module -> module.registerKeybind(new ModuleKeybind(
+                "display", "Display overlay", "Hold or toggle the keybinds overlay.", overlayDisplay, false)));
+        KeyMapping saveClip = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.tansclient.clip_recorder.save",
+                InputConstants.Type.KEYSYM,
+                -1,
+                category
+        ));
+        MODULES.find("clip-recorder").ifPresent(module -> module.registerKeybind(new ModuleKeybind(
+                "save-clip", "Save clip", "Save the current OBS Replay Buffer clip.", saveClip, false)));
+        KeyMapping openResourcePacks = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.tansclient.resource_pack_quick_switcher.open",
+                InputConstants.Type.KEYSYM,
+                -1,
+                category
+        ));
+        MODULES.find("resource-pack-quick-switcher").ifPresent(module -> module.registerKeybind(new ModuleKeybind(
+                "open-switcher", "Open resource pack switcher",
+                "Open the resource pack quick switcher.", openResourcePacks, false)));
     }
 
     private static void requireModuleConfigPath() throws IOException {

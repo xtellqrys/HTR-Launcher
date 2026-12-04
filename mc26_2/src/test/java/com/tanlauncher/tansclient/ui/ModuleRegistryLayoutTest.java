@@ -24,7 +24,8 @@ class ModuleRegistryLayoutTest {
             "hit-color", "particle-changer", "time-changer", "toggle-sneak-sprint", "zoom",
             "waypoints", "tab-editor", "chat", "nick-hider", "custom-skies", "nametags",
             "fullbright", "low-fire", "screenshot-helper", "performance-preset", "freelook",
-            "hit-animation", "cursor-scroll", "hitbox", "block-overlay", "speedometer"
+            "hit-animation", "cursor-scroll", "hitbox", "block-overlay", "speedometer",
+            "keybinds-overlay", "clip-recorder", "resource-pack-quick-switcher"
     );
 
     @Test
@@ -38,14 +39,17 @@ class ModuleRegistryLayoutTest {
                 .map(Module::id)
                 .collect(Collectors.toSet());
         assertEquals(EXPECTED_MODULE_IDS, registeredIds);
-        assertEquals(45, manager.all().size());
+        assertEquals(48, manager.all().size());
 
         for (Module module : manager.all()) {
             boolean isHud = module instanceof HudModule;
             assertEquals(isHud, ModuleOptionsScreen.hasHudControls(module), module.id());
         }
 
-        for (String id : Set.of("hitbox", "block-overlay", "speedometer")) {
+        for (String id : Set.of(
+                "hitbox", "block-overlay", "speedometer", "keybinds-overlay", "clip-recorder",
+                "resource-pack-quick-switcher"
+        )) {
             assertTrue(manager.find(id).orElseThrow().isNew(), id + " must have the NEW badge");
         }
     }
