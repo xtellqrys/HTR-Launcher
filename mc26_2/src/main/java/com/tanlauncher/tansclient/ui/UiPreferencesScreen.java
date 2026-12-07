@@ -10,6 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.HumanoidArm;
 
 import java.util.Locale;
 
@@ -118,6 +119,26 @@ public final class UiPreferencesScreen extends MenuScaledScreen {
                 })
                 .bounds(controlLeft, rowY(8), controlWidth, UiTheme.CONTROL_HEIGHT)
                 .build());
+            addRenderableWidget(Button.builder(UiTheme.text(mainHandLabel()), button -> {
+                    Minecraft client = Minecraft.getInstance();
+                    HumanoidArm current = client.options.mainHand().get();
+                    client.options.mainHand().set(
+                            current == HumanoidArm.LEFT ? HumanoidArm.RIGHT : HumanoidArm.LEFT);
+                    client.options.save();
+                    button.setMessage(UiTheme.text(mainHandLabel()));
+                })
+                .bounds(controlLeft, rowY(9), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .build());
+            addRenderableWidget(Button.builder(UiTheme.text(mainHandLabel()), button -> {
+                    Minecraft client = Minecraft.getInstance();
+                    HumanoidArm current = client.options.mainHand().get();
+                    client.options.mainHand().set(
+                            current == HumanoidArm.LEFT ? HumanoidArm.RIGHT : HumanoidArm.LEFT);
+                    client.options.save();
+                    button.setMessage(UiTheme.text(mainHandLabel()));
+                })
+                .bounds(controlLeft, rowY(9), controlWidth, UiTheme.CONTROL_HEIGHT)
+                .build());
         }
         addRenderableWidget(Button.builder(UiTheme.text("Back"), button -> onClose())
                 .bounds(panel.left() + panel.width() - 96, panel.top() + panel.height() - 26,
@@ -158,7 +179,8 @@ public final class UiPreferencesScreen extends MenuScaledScreen {
                 "Text size",
                 "Advanced",
                 "Screen text shadow",
-                "Unicode font"
+                "Unicode font",
+                "Main hand"
         };
         int visibleLabels = advancedOpen ? labels.length : 7;
         for (int index = 0; index < visibleLabels; index++) {
@@ -210,6 +232,11 @@ public final class UiPreferencesScreen extends MenuScaledScreen {
     private static String unicodeFontLabel() {
         return "Unicode font: "
                 + (Minecraft.getInstance().options.forceUnicodeFont().get() ? "On" : "Off");
+    }
+
+    private static String mainHandLabel() {
+        HumanoidArm arm = Minecraft.getInstance().options.mainHand().get();
+        return "Main hand: " + (arm == HumanoidArm.LEFT ? "Left" : "Right");
     }
 
 }

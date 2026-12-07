@@ -865,6 +865,10 @@ fn launch_inner(
     let mut jvm_args = vec![
         format!("-Xms{}M", memory.min),
         format!("-Xmx{}M", memory.max),
+        "-XX:+UseG1GC".into(),
+        "-XX:+ParallelRefProcEnabled".into(),
+        "-XX:+DisableExplicitGC".into(),
+        "-XX:MaxGCPauseMillis=200".into(),
     ];
     let libraries_classpath = classpath.join(if cfg!(windows) { ";" } else { ":" });
     let mut game_args = Vec::new();

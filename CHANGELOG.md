@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.45
+
+### HTR Client
+- Add a direct Main hand switch (Left/Right) to HTR game UI advanced settings.
+- Expand the FPS Preset with temporary render-distance reduction and automatic option restoration.
+- Harden visual render modules and preserve the user's vanilla Minecraft hand-side setting.
+
+### Launcher
+- Add balanced G1 garbage-collector JVM defaults for lower pause spikes and more predictable memory use.
+- Improve startup and mod-launch stability while preserving custom profile JVM arguments.
+
 ## 1.0.44
 
 ### HTR Client

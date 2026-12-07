@@ -73,7 +73,6 @@ public final class HitboxModule extends Module {
         if (module == null || !module.isEnabled() || client.player == null || client.level == null) {
             return;
         }
-        Vec3 cameraPosition = client.gameRenderer.mainCamera().position();
         DrawableGizmoPrimitives gizmos = new DrawableGizmoPrimitives();
         double limit = module.renderDistance.value();
         for (Entity entity : client.level.entitiesForRendering()) {
